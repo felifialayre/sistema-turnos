@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.springframework.security.core.GrantedAuthority;
@@ -15,9 +16,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Entity(name = "users")
 @NoArgsConstructor
+@Getter
+@Setter
 public class User implements UserDetails, UserCredentials {
 
     @Id
@@ -25,18 +29,31 @@ public class User implements UserDetails, UserCredentials {
     private Long id;
 
     @Column(unique = true, nullable = false)
-    @Getter
     private String username;
 
     @Column(nullable = false)
-    @Getter
     private String password;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
-    @Getter
     private UserRole role;
 
+    // Logica para bloqueo de cuenta 
+    private String nombre;
+    private String rubro;
+    private int failedAttempts = 0;
+    private LocalDateTime lockUntil;
+
+    //  Constructor para el registro del Prestador
+    public User(String username, String password, UserRole role, String nombre, String rubro) {        
+        this.username = username;
+        this.password = password;
+        this.role = role;
+        this.nombre = nombre;
+        this.rubro = rubro;
+    }
+
+    // Constructor Original para mantener la compatibilidad con los Tests
     public User(String username, String password, UserRole role) {
         this.username = username;
         this.password = password;
