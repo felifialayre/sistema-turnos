@@ -50,8 +50,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/brands").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.POST, "/products").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.DELETE, "/products").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers(HttpMethod.POST, "/catalog-services").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers(HttpMethod.PATCH, "/catalog-services/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers("/brands/**").authenticated()
                         .requestMatchers("/products/**").authenticated()
+                        .requestMatchers("/catalog-services", "/catalog-services/**").authenticated()
                         .anyRequest().denyAll())
                 .sessionManagement(sessionManager -> sessionManager
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
