@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -49,13 +50,15 @@ class UserServiceTest {
 
     @Test
     void loginWithWrongPassword() {
-        var response = userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD + "_wrong"));
-        assertEquals(Optional.empty(), response);
+        assertThrows(ResponseStatusException.class, () -> {
+            userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD + "_wrong"));
+        });
     }
 
     @Test
     void loginNonexistentUser() {
-        var response = userService.loginUser(new UserLoginDTO(USERNAME + "_wrong", PASSWORD));
-        assertEquals(Optional.empty(), response);
+        assertThrows(ResponseStatusException.class, () -> {
+            userService.loginUser(new UserLoginDTO(USERNAME + "_wrong", PASSWORD));
+        });
     }
 }
