@@ -3,6 +3,9 @@ import { Redirect, Route, Switch } from "wouter";
 import { BrandCreateScreen } from "@/screens/BrandCreateScreen";
 import { BrandDetailScreen } from "@/screens/BrandDetailScreen";
 import { BrandListScreen } from "@/screens/BrandListScreen";
+import { CatalogServiceCreateScreen } from "@/screens/CatalogServiceCreateScreen";
+import { CatalogServiceEditScreen } from "@/screens/CatalogServiceEditScreen";
+import { CatalogServiceListScreen } from "@/screens/CatalogServiceListScreen";
 import { LoginScreen } from "@/screens/LoginScreen";
 import { MainScreen } from "@/screens/MainScreen";
 import { SignupScreen } from "@/screens/SignupScreen";
@@ -22,6 +25,13 @@ export const Navigation = () => {
             <BrandCreateScreen />
           </Route>
           <Route path="/brands/:id">{({ id }) => <BrandDetailScreen id={id} />}</Route>
+          <Route path="/catalog-services">
+            <CatalogServiceListScreen />
+          </Route>
+          <Route path="/catalog-services/new">
+            <CatalogServiceCreateScreen />
+          </Route>
+          <Route path="/catalog-services/:id/edit">{({ id }) => <CatalogServiceEditScreen id={id} />}</Route>
           <Route path="/">
             <MainScreen />
           </Route>

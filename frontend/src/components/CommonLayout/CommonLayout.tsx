@@ -46,6 +46,9 @@ const LoggedInLinks = () => {
       </li>
       <li>Products</li>
       <li>
+        <Link href="/catalog-services">Services</Link>
+      </li>
+      <li>
         <Link href="/brands">Brands</Link>
       </li>
       <li>
