@@ -31,12 +31,12 @@ export const SignupScreen = () => {
       });
     },      
   });
-  const errorMessage = (error as any)?.response?.data || error?.message;
+  const submitError = error ? new Error(error.message) : null;
   return (
     <CommonLayout>
       <h1>Registro de Prestador</h1>
       <formData.AppForm>
-        <formData.FormContainer extraError={errorMessage}>
+        <formData.FormContainer extraError={submitError}>
           
           <formData.AppField 
             name="nombre" 
