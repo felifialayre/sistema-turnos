@@ -1,18 +1,19 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 
 record CatalogServiceCreateDTO(
-        @NotBlank String name,
-        @NotNull @Min(1) Integer durationMinutes,
-        @NotNull @DecimalMin(value = "0.00") BigDecimal price
-) {
-    public CatalogService asCatalogService() {
-        return new CatalogService(name, durationMinutes, price);
-    }
-}
+        @NotBlank(message = "El nombre es obligatorio")
+        @Size(max = 100)
+        String name,
+
+        @NotNull
+        @Positive(message = "La duración debe ser mayor a 0") // No acepta 0 ni negativos
+        Integer durationMinutes,
+
+        @NotNull
+        @Positive(message = "El precio debe ser mayor a 0")
+        BigDecimal price
+) {}

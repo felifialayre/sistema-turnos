@@ -41,6 +41,7 @@ public class User implements UserDetails, UserCredentials {
     // Logica para bloqueo de cuenta 
     private String nombre;
     private String rubro;
+    @Column(nullable = false)
     private int failedAttempts = 0;
     private LocalDateTime lockUntil;
 
