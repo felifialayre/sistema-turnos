@@ -22,11 +22,11 @@ export const SignupScreen = () => {
     },
     onSubmit: async ({ value }) => {
       // Usamos el email como username para no pedirle al prestador que invente uno
-      const payload = { ...value, username: value.email };
+      const payload = { ...value, username: value.email, role: "USER" as const };
       
       mutate(payload, {
         onSuccess: () => {
-          setLocation("/onboarding"); //  Redireccion automatica al onboarding
+          setLocation("/catalog-services");
         }
       });
     },      

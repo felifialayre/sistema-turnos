@@ -5,10 +5,12 @@ import { CatalogServiceForm } from "@/components/CatalogServiceForm/CatalogServi
 import { CommonLayout } from "@/components/CommonLayout/CommonLayout";
 import { CatalogServiceUpdateRequest } from "@/models/CatalogService";
 import { useCatalogServiceCreate } from "@/services/CatalogServiceServices";
+import { useUserRole } from "@/services/TokenContext";
 
 export const CatalogServiceCreateScreen = () => {
   const { mutate, error } = useCatalogServiceCreate();
   const [, navigate] = useLocation();
+  const canManageServices = useUserRole() === "ADMIN";
 
   const onSubmit = useCallback(
     async ({ active, ...data }: CatalogServiceUpdateRequest) => {
@@ -22,12 +24,16 @@ export const CatalogServiceCreateScreen = () => {
 
   return (
     <CommonLayout>
-      <CatalogServiceForm
-        title="Create a catalog service"
-        defaultValues={{ name: "", durationMinutes: 30, price: "0.00", active: true }}
-        onSubmit={onSubmit}
-        submitError={error}
-      />
+      {canManageServices ? (
+        <CatalogServiceForm
+          title="Create a catalog service"
+          defaultValues={{ name: "", durationMinutes: 30, price: "", active: true }}
+          onSubmit={onSubmit}
+          submitError={error}
+        />
+      ) : (
+        "Only admins can manage catalog services"
+      )}
     </CommonLayout>
   );
 };

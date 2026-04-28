@@ -27,36 +27,28 @@ class CatalogServiceServiceTest {
     private static final String NAME = "Corte";
     private static final Integer DURATION_MINUTES = 30;
     private static final BigDecimal PRICE = new BigDecimal("1200.50");
-    private static final String EMAIL = "test@prestador.com";
+    private static final String EMAIL = "admin@mail.com";
 
-    private User testUser;
+    private User adminUser;
 
     @BeforeEach
     void setup() {
         catalogServiceRepository = mock(CatalogServiceRepository.class);
         userRepository = mock(UserRepository.class);
 
-        // 1. Creamos un usuario de prueba (hardcodeado)
-        testUser = new User(EMAIL, "password123", UserRole.PRESTADOR, "Juan", "Peluquería");
+        adminUser = new User(EMAIL, "password123", UserRole.ADMIN, "Admin", "Peluquería");
 
-        // 2. Simulamos el Token de seguridad (hacemos de cuenta que Juan se logueó)
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn(EMAIL);
         SecurityContext securityContext = mock(SecurityContext.class);
         when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        // 3. Simulamos que cuando el Service busque al usuario, el repo devuelva nuestro testUser
-        when(userRepository.findByUsername(EMAIL)).thenReturn(Optional.of(testUser));
+        when(userRepository.findByUsername(EMAIL)).thenReturn(Optional.of(adminUser));
+        when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(NAME, adminUser)).thenReturn(false);
+        when(catalogServiceRepository.save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser)))
+                .thenReturn(new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true));
 
-        // 4. Simulamos que NO existe un servicio con ese nombre para este usuario
-        when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(NAME, testUser)).thenReturn(false);
-
-        // 5. Ajustamos el mock del save para que incluya al testUser en el constructor
-        when(catalogServiceRepository.save(new CatalogService(NAME, DURATION_MINUTES, PRICE, testUser)))
-                .thenReturn(new CatalogService(ID, testUser, NAME, DURATION_MINUTES, PRICE, true));
-
-        // 6. Inyectamos ambos repositorios al crear el Service
         catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository);
     }
 
@@ -64,7 +56,7 @@ class CatalogServiceServiceTest {
     void createWritesToDatabase() {
         var newService = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE);
         catalogServiceService.createService(newService);
-        verify(catalogServiceRepository).save(new CatalogService(NAME, DURATION_MINUTES, PRICE, testUser));
+        verify(catalogServiceRepository).save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser));
     }
 
     @Test
@@ -76,12 +68,10 @@ class CatalogServiceServiceTest {
 
     @Test
     void deactivateKeepsServiceAndMarksItInactive() {
-        // En Java, Lombok genera el constructor con todos los atributos en el orden que aparecen en la clase.
-        // El orden es: id, user, name, durationMinutes, price, active
-        var service = new CatalogService(ID, testUser, NAME, DURATION_MINUTES, PRICE, true);
-        when(catalogServiceRepository.findById(ID)).thenReturn(Optional.of(service));
+        var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
 
-        var savedService = new CatalogService(ID, testUser, NAME, DURATION_MINUTES, PRICE, false);
+        var savedService = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, false);
         when(catalogServiceRepository.save(savedService)).thenReturn(savedService);
 
         var response = catalogServiceService.updateService(
@@ -90,6 +80,7 @@ class CatalogServiceServiceTest {
         );
 
         assertEquals(false, response.orElseThrow().active());
+        verify(catalogServiceRepository).findByIdAndUser(ID, adminUser);
         verify(catalogServiceRepository).save(savedService);
     }
 }

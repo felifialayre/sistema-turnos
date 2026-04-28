@@ -6,7 +6,7 @@ export const SignupRequestSchema = z.object({
   nombre: z.string().min(1, "El nombre es obligatorio"),
   rubro: z.string().min(1, "El rubro es obligatorio"),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
-  role: z.string(),
+  role: z.enum(["USER", "ADMIN"]),
 });
 
 export type SignupRequest = z.infer<typeof SignupRequestSchema>;

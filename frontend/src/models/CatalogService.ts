@@ -10,7 +10,10 @@ export const CatalogServiceSchema = z.object({
 
 export type CatalogService = z.infer<typeof CatalogServiceSchema>;
 
-const PriceSchema = z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid amount");
+const PriceSchema = z
+  .string()
+  .regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid amount")
+  .refine((price) => Number(price) > 0, "Price must be greater than zero");
 
 export const CatalogServiceCreateRequestSchema = z.object({
   name: z.string().min(1, "Name must not be empty"),

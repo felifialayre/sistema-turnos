@@ -5,11 +5,13 @@ import { CatalogServiceForm } from "@/components/CatalogServiceForm/CatalogServi
 import { CommonLayout } from "@/components/CommonLayout/CommonLayout";
 import { CatalogServiceUpdateRequest } from "@/models/CatalogService";
 import { useCatalogService, useCatalogServiceUpdate } from "@/services/CatalogServiceServices";
+import { useUserRole } from "@/services/TokenContext";
 
 export const CatalogServiceEditScreen = ({ id }: { id: string }) => {
   const catalogService = useCatalogService(id);
   const { mutate, error } = useCatalogServiceUpdate();
   const [, navigate] = useLocation();
+  const canManageServices = useUserRole() === "ADMIN";
 
   const onSubmit = useCallback(
     async (data: CatalogServiceUpdateRequest) => {
@@ -25,7 +27,9 @@ export const CatalogServiceEditScreen = ({ id }: { id: string }) => {
 
   return (
     <CommonLayout>
-      {catalogService.isLoading ? (
+      {!canManageServices ? (
+        "Only admins can manage catalog services"
+      ) : catalogService.isLoading ? (
         "Loading..."
       ) : !catalogService.data ? (
         "Data load failed"
