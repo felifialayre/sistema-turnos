@@ -4,13 +4,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import ar.uba.fi.ingsoft1.product_example.user.User;
 
 import java.math.BigDecimal;
 
@@ -25,7 +25,7 @@ public class CatalogService {
     @GeneratedValue
     private Long id;
 
-    @ManyToOne // Muchos servicios para un solo usuario
+    @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 

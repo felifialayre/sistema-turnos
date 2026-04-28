@@ -1,10 +1,11 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,32 +22,42 @@ class CatalogServiceService {
     private final UserRepository userRepository;
 
     public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
+        User currentUser = getCurrentUser();
+
+        if (currentUser.getRole() == UserRole.ADMIN) {
+            return filter.active()
+                    .map(active -> catalogServiceRepository.findByUserAndActive(currentUser, active))
+                    .orElseGet(() -> catalogServiceRepository.findByUser(currentUser))
+                    .stream()
+                    .map(CatalogServiceDTO::new)
+                    .toList();
+        }
+
         return filter.active()
                 .map(catalogServiceRepository::findByActive)
-                .orElseGet(catalogServiceRepository::findAll)
+                .orElseGet(() -> catalogServiceRepository.findByActive(true))
                 .stream()
                 .map(CatalogServiceDTO::new)
                 .toList();
     }
 
     public Optional<CatalogServiceDTO> getServiceById(long id) {
-        return catalogServiceRepository.findById(id).map(CatalogServiceDTO::new);
+        User currentUser = getCurrentUser();
+
+        if (currentUser.getRole() == UserRole.ADMIN) {
+            return catalogServiceRepository.findByIdAndUser(id, currentUser).map(CatalogServiceDTO::new);
+        }
+
+        return catalogServiceRepository.findByIdAndActive(id, true).map(CatalogServiceDTO::new);
     }
 
     public CatalogServiceDTO createService(CatalogServiceCreateDTO data) {
-        // 1. Obtenemos el email del usuario desde el Token de seguridad
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = getCurrentUser();
 
-        // 2. Buscamos al usuario en la BD usando el UserRepository
-        User currentUser = userRepository.findByUsername(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-
-        // 3. Regla de negocio: nombre único por perfil
         if (catalogServiceRepository.existsByNameIgnoreCaseAndUser(data.name(), currentUser)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya tienes un servicio con ese nombre");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un servicio con ese nombre");
         }
 
-        // 4. Creamos y guardamos
         CatalogService newService = new CatalogService(
                 data.name(),
                 data.durationMinutes(),
@@ -57,9 +68,17 @@ class CatalogServiceService {
     }
 
     public Optional<CatalogServiceDTO> updateService(Long id, CatalogServiceUpdateDTO update) {
-        return catalogServiceRepository.findById(id)
+        User currentUser = getCurrentUser();
+
+        return catalogServiceRepository.findByIdAndUser(id, currentUser)
                 .map(update::applyTo)
                 .map(catalogServiceRepository::save)
                 .map(CatalogServiceDTO::new);
+    }
+
+    private User getCurrentUser() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepository.findByUsername(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 }
