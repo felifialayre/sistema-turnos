@@ -11,6 +11,7 @@ const navItems = [
   { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: false },
   { to: "/clientes", label: "Clientes", icon: "👥", ready: false },
   { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: false },
+  { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
   { to: "/telegram", label: "Telegram", icon: "💬", ready: false },
 ];
 
