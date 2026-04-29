@@ -47,7 +47,14 @@ function readUser(): SessionUser | null {
 }
 
 function parseToken(accessToken: string): SessionUser {
-  const payload = JSON.parse(atob(accessToken.split(".")[1]));
+  const base64 = accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const json = decodeURIComponent(
+    atob(base64)
+      .split("")
+      .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+      .join("")
+  );
+  const payload = JSON.parse(json);
   return {
     username: payload.sub,
     nombre: payload.name ?? payload.sub.split("@")[0],
