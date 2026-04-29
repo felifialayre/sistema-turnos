@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.schedule;
 
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -18,8 +18,8 @@ public class ScheduleConfig {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @JoinColumn(name = "catalog_service_id", nullable = false)
+    private CatalogService catalogService;
 
     @Column(nullable = false)
     private Integer dayOfWeek;

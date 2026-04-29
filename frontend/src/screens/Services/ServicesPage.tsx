@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Modal, Alert } from "react-bootstrap";
 import { servicesApi } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
+import { Link } from "react-router-dom";
 
 interface FormState { name: string; durationMin: string; price: string }
 const empty: FormState = { name: "", durationMin: "30", price: "" };
@@ -80,6 +81,15 @@ export default function ServicesPage() {
                     <td>${s.price.toLocaleString("es-AR")}</td>
                     <td><span className={`chip ${s.active ? "" : "chip-muted"}`}>{s.active ? "activo" : "inactivo"}</span></td>
                     <td className="text-end pe-4">
+                      {s.active && (
+                          <Link
+                              to={`/servicios/${s.id}/jornada`}
+                              className="btn btn-link p-0 me-3 fw-bold"
+                              style={{ color: "var(--navy-500)", textDecoration: "none" }}
+                          >
+                            🕒 Jornada
+                          </Link>
+                      )}
                       <button className="btn btn-link p-0 me-3" style={{ color: "var(--teal-600)" }} onClick={() => openEdit(s)}>Editar</button>
                       <button className="btn btn-link p-0" style={{ color: "var(--gray-600)" }} onClick={() => toggle(s)}>
                         {s.active ? "Desactivar" : "Activar"}

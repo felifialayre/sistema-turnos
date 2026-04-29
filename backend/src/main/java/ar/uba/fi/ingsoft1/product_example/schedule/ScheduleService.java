@@ -1,5 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.schedule;
 
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -12,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalTime;
 import java.util.List;
-import java.util.ArrayList;
 
 @Service
 @Transactional
@@ -21,30 +22,42 @@ public class ScheduleService {
 
     private final ScheduleConfigRepository scheduleRepository;
     private final UserRepository userRepository;
+    private final CatalogServiceRepository catalogServiceRepository;
 
-    // Obtiene la configuración de horarios del usuario logueado.
-        // Si el usuario todavía no tiene horarios configurados, crea automáticamente los 7 días con valores por defecto.
-    public List<ScheduleConfigDTO> getMySchedule() {
+    public List<ScheduleConfigDTO> getSchedule(Long serviceId) {
         User user = getCurrentUser();
-        List<ScheduleConfig> configs = scheduleRepository.findByUserOrderByDayOfWeekAsc(user);
-        
+        CatalogService service = catalogServiceRepository.findById(serviceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (!service.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
+        List<ScheduleConfig> configs = scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
+
         if (configs.isEmpty()) {
-            List<ScheduleConfig> newConfigs = new ArrayList<>();
+            List<ScheduleConfig> nuevosHorarios = new java.util.ArrayList<>();
             for (int i = 1; i <= 7; i++) {
                 boolean isWeekend = (i == 6 || i == 7);
-                ScheduleConfig sc = new ScheduleConfig(null, user, i, !isWeekend, 
-                        LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0);
-                configs.add(scheduleRepository.save(sc));
+                ScheduleConfig sc = new ScheduleConfig(null, service, i, !isWeekend,
+                        LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0);
+                nuevosHorarios.add(scheduleRepository.save(sc));
             }
-            configs = newConfigs; // Reasignamos para devolverla
+            return nuevosHorarios.stream().map(ScheduleConfigDTO::new).toList();
         }
         return configs.stream().map(ScheduleConfigDTO::new).toList();
     }
 
-    // Actualiza los horarios del usuario logueado usando la lista enviada desde el cliente.
-    public List<ScheduleConfigDTO> updateMySchedule(List<ScheduleConfigDTO> updates) {
+    public List<ScheduleConfigDTO> updateSchedule(Long serviceId, List<ScheduleConfigDTO> updates) {
         User user = getCurrentUser();
-        List<ScheduleConfig> existingConfigs = scheduleRepository.findByUserOrderByDayOfWeekAsc(user);
+        CatalogService service = catalogServiceRepository.findById(serviceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (!service.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
+        List<ScheduleConfig> existingConfigs = scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
 
         for (ScheduleConfigDTO update : updates) {
             existingConfigs.stream()
@@ -59,10 +72,9 @@ public class ScheduleService {
                         scheduleRepository.save(c);
                     });
         }
-        return getMySchedule();
+        return getSchedule(serviceId);
     }
 
-    // Obtiene el usuario actualmente autenticado leyendo la información guardada en el JWT.
     private User getCurrentUser() {
         JwtUserDetails userDetails = (JwtUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return userRepository.findByUsername(userDetails.username())
