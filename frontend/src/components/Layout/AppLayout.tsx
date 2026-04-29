@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { Dropdown, Offcanvas } from "react-bootstrap";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+
+import { useAuth } from "@/models/auth/AuthContext";
+
+const navItems = [
+  { to: "/", label: "Dashboard", icon: "🏠", ready: true },
+  { to: "/agenda", label: "Agenda", icon: "📅", ready: false },
+  { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
+  { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: false },
+  { to: "/clientes", label: "Clientes", icon: "👥", ready: false },
+  { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: false },
+  { to: "/telegram", label: "Telegram", icon: "💬", ready: false },
+];
+
+export default function AppLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [unread] = useState(0);
+  const [showSide, setShowSide] = useState(false);
+
+  const sidebar = (
+    <aside className="app-sidebar">
+      <div className="d-flex align-items-center gap-2 mb-4 px-2">
+        <div className="brand-logo">📅</div>
+        <div>
+          <div className="brand-title">TurnosApp</div>
+          <div className="brand-sub">Panel prestador</div>
+        </div>
+      </div>
+      <nav className="d-flex flex-column gap-1">
+        {navItems.map((it) =>
+          it.ready ? (
+            <NavLink
+              key={it.to}
+              to={it.to}
+              end={it.to === "/"}
+              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+              onClick={() => setShowSide(false)}
+            >
+              <span>{it.icon}</span>
+              <span>{it.label}</span>
+              {it.to === "/notificaciones" && unread > 0 && (
+                <span className="ms-auto chip" style={{ background: "var(--teal-200)", color: "#fff" }}>
+                  {unread}
+                </span>
+              )}
+            </NavLink>
+          ) : (
+            <span key={it.to} className="nav-link disabled" style={{ opacity: 0.4, cursor: "not-allowed" }}>
+              <span>{it.icon}</span>
+              <span>{it.label}</span>
+              <span className="ms-auto" style={{ fontSize: 10 }}>
+                Próximamente
+              </span>
+            </span>
+          ),
+        )}
+      </nav>
+    </aside>
+  );
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
+  return (
+    <div className="d-flex" style={{ minHeight: "100vh" }}>
+      <div className="d-none d-lg-block">{sidebar}</div>
+
+      <Offcanvas
+        show={showSide}
+        onHide={() => setShowSide(false)}
+        className="d-lg-none"
+        style={{ background: "var(--navy-900)" }}
+      >
+        <Offcanvas.Body className="p-0">{sidebar}</Offcanvas.Body>
+      </Offcanvas>
+
+      <div className="flex-grow-1 d-flex flex-column" style={{ minWidth: 0 }}>
+        <header className="app-topbar">
+          <button className="btn btn-link d-lg-none p-0 me-2" onClick={() => setShowSide(true)} aria-label="Abrir menú">
+            <span style={{ fontSize: 22 }}>☰</span>
+          </button>
+          <div className="fw-semibold">Hola, {user?.nombre} 👋</div>
+          <div className="d-flex align-items-center gap-3">
+            <Link
+              to="/notificaciones"
+              className="position-relative text-decoration-none"
+              style={{ color: "var(--gray-600)" }}
+            >
+              <span style={{ fontSize: 20 }}>🔔</span>
+              {unread > 0 && (
+                <span
+                  className="position-absolute top-0 start-100 translate-middle rounded-circle"
+                  style={{ background: "var(--error)", color: "#fff", fontSize: 10, padding: "2px 6px" }}
+                >
+                  {unread}
+                </span>
+              )}
+            </Link>
+            <Dropdown align="end">
+              <Dropdown.Toggle variant="link" className="text-decoration-none p-0" style={{ color: "var(--navy-900)" }}>
+                <span
+                  className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                  style={{
+                    width: 36,
+                    height: 36,
+                    background: "var(--teal-50)",
+                    color: "var(--teal-600)",
+                    fontWeight: 600,
+                  }}
+                >
+                  {user?.nombre?.[0]?.toUpperCase() ?? "U"}
+                </span>
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Header>{user?.username}</Dropdown.Header>
+                <Dropdown.Divider />
+                <Dropdown.Item onClick={handleLogout}>Cerrar sesión</Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+          </div>
+        </header>
+        <main className="app-content flex-grow-1">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
