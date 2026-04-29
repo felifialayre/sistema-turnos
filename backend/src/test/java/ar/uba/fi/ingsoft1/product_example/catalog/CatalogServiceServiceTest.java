@@ -1,22 +1,27 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 class CatalogServiceServiceTest {
 
@@ -49,31 +54,19 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser)))
                 .thenReturn(new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true));
 
-        // Por defecto el contexto es el ADMIN
-        mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN);
+        mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
         catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository);
     }
 
-    // ─── Helper ──────────────────────────────────────────────────────────────
-
-    /**
-     * Simula el SecurityContext con un JwtUserDetails como principal.
-     * El nuevo CatalogServiceService hace getPrincipal() y lo castea a JwtUserDetails,
-     * por eso ya no alcanza con mockear getName() — hay que mockear getPrincipal().
-     */
-    private void mockSecurityContext(String email, UserRole role) {
-        JwtUserDetails principal = new JwtUserDetails(email, role);
+    private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {
+        JwtUserDetails principal = new JwtUserDetails(email, role, rubro, nombre);
         Authentication auth = mock(Authentication.class);
         when(auth.getPrincipal()).thenReturn(principal);
         SecurityContext ctx = mock(SecurityContext.class);
         when(ctx.getAuthentication()).thenReturn(auth);
         SecurityContextHolder.setContext(ctx);
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // createService
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     void createWritesToDatabase() {
@@ -120,11 +113,6 @@ class CatalogServiceServiceTest {
         assertEquals(401, ex.getStatusCode().value());
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // getServiceById
-    // ADMIN → findByIdAndUser | USER → findByIdAndActive(id, true)
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void adminGetServiceByIdReturnsOwnService() {
         var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
@@ -146,7 +134,7 @@ class CatalogServiceServiceTest {
 
     @Test
     void userGetServiceByIdReturnsActiveService() {
-        mockSecurityContext(USER_EMAIL, UserRole.USER);
+        mockSecurityContext(USER_EMAIL, UserRole.USER, "Cliente", "Ana");
 
         var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
         when(catalogServiceRepository.findByIdAndActive(ID, true)).thenReturn(Optional.of(service));
@@ -159,16 +147,11 @@ class CatalogServiceServiceTest {
 
     @Test
     void userGetServiceByIdReturnsEmptyForInactiveService() {
-        mockSecurityContext(USER_EMAIL, UserRole.USER);
+        mockSecurityContext(USER_EMAIL, UserRole.USER, "Cliente", "Ana");
         when(catalogServiceRepository.findByIdAndActive(ID, true)).thenReturn(Optional.empty());
 
         assertTrue(catalogServiceService.getServiceById(ID).isEmpty());
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // getServices
-    // ADMIN → findByUser / findByUserAndActive | USER → findByActive(true)
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     void adminGetServicesNoFilterReturnsOwnServices() {
@@ -216,7 +199,7 @@ class CatalogServiceServiceTest {
 
     @Test
     void userGetServicesAlwaysReturnsOnlyActive() {
-        mockSecurityContext(USER_EMAIL, UserRole.USER);
+        mockSecurityContext(USER_EMAIL, UserRole.USER, "Cliente", "Ana");
 
         var active = new CatalogService(1L, adminUser, "Corte", 30, new BigDecimal("1200"), true);
         when(catalogServiceRepository.findByActive(true)).thenReturn(List.of(active));
@@ -226,10 +209,6 @@ class CatalogServiceServiceTest {
         assertEquals(1, result.size());
         verify(catalogServiceRepository).findByActive(true);
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // updateService — usa findByIdAndUser
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     void deactivateKeepsServiceAndMarksItInactive() {
