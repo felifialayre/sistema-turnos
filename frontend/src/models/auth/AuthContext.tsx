@@ -1,16 +1,16 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { DEMO_FALLBACK, LS_ACCESS, LS_REFRESH, LS_USER } from "@/config";
-import { ApiError, api } from "@/services/apiClient";
+import { LS_ACCESS, LS_REFRESH, LS_USER } from "@/config";
+import { api } from "@/services/apiClient";
 
 export type UserRole = "ADMIN" | "USER";
 
 export interface SessionUser {
-  username: string; // email
+  username: string;
   nombre: string;
-  rubro: string; // ej: "Peluquería", "Médico", etc
+  rubro: string;
   role: UserRole;
-  hasEmployees?: boolean; // flag dinámico para mostrar/ocultar cards
+  hasEmployees?: boolean;
 }
 
 interface TokenResponse {
@@ -28,7 +28,7 @@ interface AuthCtx {
 }
 
 export interface SignupPayload {
-  username: string; // email
+  username: string;
   password: string;
   nombre: string;
   rubro: string;
@@ -46,11 +46,20 @@ function readUser(): SessionUser | null {
   }
 }
 
+function parseToken(accessToken: string): SessionUser {
+  const payload = JSON.parse(atob(accessToken.split(".")[1]));
+  return {
+    username: payload.sub,
+    nombre: payload.name ?? payload.sub.split("@")[0],
+    rubro: payload.rubro ?? "Sin definir",
+    role: payload.role ?? "USER",
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(() => readUser());
   const [loading, setLoading] = useState(false);
 
-  // Si hay token pero no user, intentamos rehidratar.
   useEffect(() => {
     if (!user) {
       const u = readUser();
@@ -68,34 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     setLoading(true);
     try {
-      let tk: TokenResponse;
-      try {
-        tk = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
-      } catch (err) {
-        if (DEMO_FALLBACK && err instanceof ApiError && err.status === 0) {
-          // Modo demo: validamos contra usuarios registrados localmente.
-          const demoUsers = JSON.parse(localStorage.getItem("ta_demo_users") ?? "[]") as Array<
-            SessionUser & { password: string }
-          >;
-          const found = demoUsers.find((u) => u.username === username && u.password === password);
-          if (!found) throw new ApiError(401, "Email o contraseña incorrectos.");
-          const u: SessionUser = {
-            username: found.username,
-            nombre: found.nombre,
-            rubro: found.rubro,
-            role: found.role,
-            hasEmployees: found.hasEmployees,
-          };
-          persist(u, { accessToken: "demo-token-" + Date.now() });
-          return;
-        }
-        throw err;
-      }
-      const previous = readUser();
-      const u: SessionUser =
-        previous && previous.username === username
-          ? previous
-          : { username, nombre: username.split("@")[0], rubro: "Sin definir", role: "USER" };
+      const tk = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
+      const u = parseToken(tk.accessToken);
       persist(u, tk);
     } finally {
       setLoading(false);
@@ -105,26 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signup = useCallback(async (data: SignupPayload) => {
     setLoading(true);
     try {
-      const payload = { ...data, role: data.role ?? "USER" };
-      let tk: TokenResponse;
-      try {
-        tk = await api.post<TokenResponse>("/users", payload, { auth: false });
-      } catch (err) {
-        if (DEMO_FALLBACK && err instanceof ApiError && err.status === 0) {
-          // Modo demo: guardamos al usuario en localStorage.
-          const demoUsers = JSON.parse(localStorage.getItem("ta_demo_users") ?? "[]") as Array<
-            SessionUser & { password: string }
-          >;
-          if (demoUsers.some((u) => u.username === data.username)) {
-            throw new ApiError(409, "Ya existe una cuenta con ese email.");
-          }
-          demoUsers.push({ ...data, role: payload.role, password: data.password });
-          localStorage.setItem("ta_demo_users", JSON.stringify(demoUsers));
-          tk = { accessToken: "demo-token-" + Date.now() };
-        } else {
-          throw err;
-        }
-      }
+      const payload = { ...data, role: data.role ?? "ADMIN" };
+      const tk = await api.post<TokenResponse>("/users", payload, { auth: false });
       const u: SessionUser = {
         username: data.username,
         nombre: data.nombre,
