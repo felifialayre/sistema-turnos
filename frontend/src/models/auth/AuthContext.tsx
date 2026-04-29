@@ -51,7 +51,7 @@ function parseToken(accessToken: string): SessionUser {
   return {
     username: payload.sub,
     nombre: payload.name ?? payload.sub.split("@")[0],
-    rubro: payload.rubro ?? "Sin definir",
+    rubro: payload.category ?? "Sin definir",
     role: payload.role ?? "USER",
   };
 }
