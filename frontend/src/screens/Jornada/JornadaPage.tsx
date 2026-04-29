@@ -104,6 +104,12 @@ export default function JornadaPage() {
   };
 
   if (loadingServices) return <div className="p-4">Cargando datos...</div>;
+  const sortedServices = [...services].sort((a, b) => {
+    // 1. Los activos van arriba (true < false en este contexto)
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    // 2. Si el estado es el mismo, ordenamos por nombre para que no bailen
+    return a.name.localeCompare(b.name);
+  });
 
   return (
       <div className="container-fluid p-0">
@@ -128,7 +134,7 @@ export default function JornadaPage() {
         ) : (
             <div className="d-flex flex-column gap-3">
               {/* Tarjetas de Servicios (Acordeón) */}
-              {services.map((s) => (
+              {sortedServices.map((s) => (
                   <div key={s.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
                     {/* Encabezado Clickable de la tarjeta */}
                     <div

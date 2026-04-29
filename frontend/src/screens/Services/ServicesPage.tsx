@@ -47,6 +47,12 @@ export default function ServicesPage() {
   };
 
   const toggle = async (s: Service) => { await servicesApi.toggleActive(s.id); reload(); };
+    const sortedItems = [...items].sort((a, b) => {
+    // 1. Los activos van arriba (true < false en este contexto)
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    // 2. Si el estado es el mismo, ordenamos por nombre para que no bailen
+    return a.name.localeCompare(b.name);
+  });
 
   return (
     <div className="container-fluid p-0">
@@ -73,7 +79,7 @@ export default function ServicesPage() {
                 <th className="ps-4">Servicio</th><th>Duración</th><th>Precio</th><th>Estado</th><th className="text-end pe-4">Acciones</th>
               </tr></thead>
               <tbody>
-                {items.map((s) => (
+                {sortedItems.map((s) => (
                   <tr key={s.id} style={{ opacity: s.active ? 1 : 0.55 }}>
                     <td className="ps-4 fw-medium">{s.name}</td>
                     <td>{s.durationMinutes} min</td>
