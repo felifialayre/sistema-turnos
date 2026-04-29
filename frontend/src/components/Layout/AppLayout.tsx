@@ -5,14 +5,13 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/models/auth/AuthContext";
 
 const navItems = [
-  { to: "/", label: "Dashboard", icon: "🏠", ready: true },
-  { to: "/agenda", label: "Agenda", icon: "📅", ready: false },
-  { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
-  { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: false },
-  { to: "/clientes", label: "Clientes", icon: "👥", ready: false },
-  { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: false },
-  { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
-  { to: "/telegram", label: "Telegram", icon: "💬", ready: false },
+    { to: "/", label: "Dashboard", icon: "🏠", ready: true },
+    { to: "/agenda", label: "Agenda", icon: "📅", ready: false },
+    { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
+    { to: "/clientes", label: "Clientes", icon: "👥", ready: false },
+    { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: false },
+    { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
+    { to: "/telegram", label: "Telegram", icon: "💬", ready: false },
 ];
 
 export default function AppLayout() {

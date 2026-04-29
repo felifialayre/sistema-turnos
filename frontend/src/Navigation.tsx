@@ -21,11 +21,11 @@ export default function Navigation() {
       <Route path="/login"  element={<PublicOnly><LoginPage /></PublicOnly>} />
       <Route path="/signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
 
-      <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-        <Route path="/"               element={<DashboardPage />} />
-        <Route path="/servicios"      element={<ServicesPage />} />
-        <Route path="/servicios/:serviceId/jornada" element={<JornadaPage />} />
-      </Route>
+        <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+            <Route path="/"               element={<DashboardPage />} />
+            <Route path="/servicios"      element={<ServicesPage />} />
+            <Route path="/jornada"        element={<JornadaPage />} />
+        </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
