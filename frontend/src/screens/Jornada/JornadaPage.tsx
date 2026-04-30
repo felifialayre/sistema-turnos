@@ -73,7 +73,11 @@ export default function JornadaPage() {
         });
   };
 
-  const handleChange = (dayOfWeek: number, field: keyof ScheduleConfig, value: any) => {
+  const handleChange = (
+      dayOfWeek: number,
+      field: keyof ScheduleConfig,
+      value: ScheduleConfig[keyof ScheduleConfig],
+  ) => {
     setConfigs((prev) =>
         prev.map((c) => (c.dayOfWeek === dayOfWeek ? { ...c, [field]: value } : c))
     );
@@ -96,8 +100,8 @@ export default function JornadaPage() {
       setConfigs(updated);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (err: any) {
-      setError(err.message || "Error al guardar");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setSaving(false);
     }

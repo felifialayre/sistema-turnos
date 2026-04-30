@@ -38,8 +38,48 @@ export interface SignupPayload {
 
 const Ctx = createContext<AuthCtx | null>(null);
 
+function clearStoredSession() {
+  localStorage.removeItem(LS_ACCESS);
+  localStorage.removeItem(LS_REFRESH);
+  localStorage.removeItem(LS_USER);
+}
+
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const json = decodeURIComponent(
+      atob(paddedBase64)
+        .split("")
+        .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+        .join("")
+    );
+    return JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function hasActiveAccessToken(): boolean {
+  const token = localStorage.getItem(LS_ACCESS);
+  if (!token) return false;
+
+  const payload = decodeJwtPayload(token);
+  if (!payload) return false;
+
+  return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
+}
+
 function readUser(): SessionUser | null {
   try {
+    if (!hasActiveAccessToken()) {
+      clearStoredSession();
+      return null;
+    }
+
     const raw = localStorage.getItem(LS_USER);
     return raw ? (JSON.parse(raw) as SessionUser) : null;
   } catch {
@@ -48,19 +88,16 @@ function readUser(): SessionUser | null {
 }
 
 function parseToken(accessToken: string): SessionUser {
-  const base64 = accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-  const json = decodeURIComponent(
-    atob(base64)
-      .split("")
-      .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
-      .join("")
-  );
-  const payload = JSON.parse(json);
+  const payload = decodeJwtPayload(accessToken);
+  if (!payload || typeof payload.sub !== "string") {
+    throw new Error("Token de sesión inválido");
+  }
+
   return {
     username: payload.sub,
-    nombre: payload.name ?? payload.sub.split("@")[0],
-    rubro: payload.category ?? "Sin definir",
-    role: payload.role ?? "USER",
+    nombre: typeof payload.name === "string" ? payload.name : payload.sub.split("@")[0],
+    rubro: typeof payload.category === "string" ? payload.category : "Sin definir",
+    role: payload.role === "ADMIN" ? "ADMIN" : "USER",
   };
 }
 
@@ -104,9 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(LS_ACCESS);
-    localStorage.removeItem(LS_REFRESH);
-    localStorage.removeItem(LS_USER);
+    clearStoredSession();
     setUser(null);
   }, []);
 
