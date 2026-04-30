@@ -15,6 +15,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class UserServiceTest {
@@ -31,19 +33,18 @@ class UserServiceTest {
 
     private String passwordHash;
 
-    @BeforeEach
+   @BeforeEach
     void setup() {
         passwordEncoder = new BCryptPasswordEncoder();
         passwordHash = passwordEncoder.encode(PASSWORD);
 
         userRepository = mock(UserRepository.class);
-        emailService = mock(EmailService.class); // Mock del servicio de mail
+        emailService = mock(EmailService.class);
 
         when(userRepository.findByUsername(anyString())).thenReturn(Optional.empty());
 
-        // El usuario de test ya está habilitado (constructor de 3 args pone enabled=true)
         when(userRepository.findByUsername(USERNAME))
-                .thenReturn(Optional.of(new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO)));
+                .thenReturn(Optional.of(new User(USERNAME, passwordHash, UserRole.USER)));
 
         var key = "0".repeat(64);
         userService = new UserService(

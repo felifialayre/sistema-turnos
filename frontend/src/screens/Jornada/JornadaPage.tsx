@@ -100,7 +100,7 @@ export default function JornadaPage() {
       setConfigs(updated);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (err) {
+    } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setSaving(false);

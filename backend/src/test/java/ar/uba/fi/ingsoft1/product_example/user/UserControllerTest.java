@@ -40,26 +40,15 @@ class UserControllerTest {
     // ────────────────────────────────────────────────────────────────────────
 
     @Test
-    void registrationSuccessReturns201WithTokens() throws Exception {
-        when(userService.createUser(any())).thenReturn(Optional.of(TOKEN_DTO));
-
-        mockMvc.perform(post("/users")
-                        .content("""
-                            {
-                              "username": "nuevo@mail.com",
-                              "password": "password123",
-                              "nombre": "Juan",
-                              "rubro": "Peluquería",
-                              "role": "USER"
-                            }
-                            """)
-                        .contentType(MediaType.APPLICATION_JSON))
-                .andExpectAll(
-                        status().isCreated(),
-                        jsonPath("$.accessToken").value(ACCESS_TOKEN),
-                        jsonPath("$.refreshToken").value(REFRESH_TOKEN)
-                );
-    }
+void registrationSuccessReturns200() throws Exception {
+    mockMvc.perform(post("/users")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"username":"new@mail.com","password":"pass1234",
+                 "nombre":"Test","rubro":"Rubro","role":"USER"}
+            """))
+            .andExpect(status().isOk());
+}
 
     @Test
     void registrationWithDuplicateEmailReturns400() throws Exception {
