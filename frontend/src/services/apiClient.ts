@@ -39,7 +39,11 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
   let data: unknown = null;
   const text = await res.text();
   if (text) {
-    try { data = JSON.parse(text); } catch { data = text; }
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
   }
 
   if (!res.ok) {
@@ -48,11 +52,7 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
     }
 
     if (res.status === 409) {
-      throw new ApiError(
-        409, 
-        "Ya existe un servicio con ese nombre. Elegí otro nombre para continuar.", 
-        data
-      );
+      throw new ApiError(409, "Ya existe un servicio con ese nombre. Elegí otro nombre para continuar.", data);
     }
 
     const msg =
@@ -65,9 +65,9 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
 }
 
 export const api = {
-  get:   <T>(path: string, opts?: Options) => request<T>(path, { ...opts, method: "GET" }),
-  post:  <T>(path: string, body?: unknown, opts?: Options) => request<T>(path, { ...opts, method: "POST", body }),
-  put:   <T>(path: string, body?: unknown, opts?: Options) => request<T>(path, { ...opts, method: "PUT", body }),
+  get: <T>(path: string, opts?: Options) => request<T>(path, { ...opts, method: "GET" }),
+  post: <T>(path: string, body?: unknown, opts?: Options) => request<T>(path, { ...opts, method: "POST", body }),
+  put: <T>(path: string, body?: unknown, opts?: Options) => request<T>(path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: Options) => request<T>(path, { ...opts, method: "PATCH", body }),
-  del:   <T>(path: string, opts?: Options) => request<T>(path, { ...opts, method: "DELETE" }),
+  del: <T>(path: string, opts?: Options) => request<T>(path, { ...opts, method: "DELETE" }),
 };

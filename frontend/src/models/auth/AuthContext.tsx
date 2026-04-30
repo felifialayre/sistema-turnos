@@ -55,7 +55,7 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
       atob(paddedBase64)
         .split("")
         .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
-        .join("")
+        .join(""),
     );
     return JSON.parse(json) as Record<string, unknown>;
   } catch {
@@ -111,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event.key === LS_ACCESS && !event.newValue) {
         setUser(null);
       }
-      
+
       // Si se inició sesión en otra pestaña, sincronizar el usuario
       if (event.key === LS_USER && event.newValue) {
         setUser(JSON.parse(event.newValue) as SessionUser);

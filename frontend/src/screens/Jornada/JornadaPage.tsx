@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert } from "react-bootstrap";
+
 import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
 import { servicesApi } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
@@ -15,7 +16,9 @@ function generatePreviewSlots(start: string, end: string, duration: number, paus
   const endMinutes = eh * 60 + em;
 
   while (currentMinutes + duration <= endMinutes) {
-    const hh = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
+    const hh = Math.floor(currentMinutes / 60)
+      .toString()
+      .padStart(2, "0");
     const mm = (currentMinutes % 60).toString().padStart(2, "0");
     slots.push(`${hh}:${mm}`);
     currentMinutes += duration + pause;
@@ -39,15 +42,16 @@ export default function JornadaPage() {
 
   // 1. Cargar la lista de servicios al entrar a la página
   useEffect(() => {
-    servicesApi.list()
-        .then((res) => {
-          setServices(res);
-          setLoadingServices(false);
-        })
-        .catch(() => {
-          setErrorServices("Error al cargar los servicios.");
-          setLoadingServices(false);
-        });
+    servicesApi
+      .list()
+      .then((res) => {
+        setServices(res);
+        setLoadingServices(false);
+      })
+      .catch(() => {
+        setErrorServices("Error al cargar los servicios.");
+        setLoadingServices(false);
+      });
   }, []);
 
   // 2. Al hacer clic en un servicio, cargar su jornada
@@ -62,25 +66,24 @@ export default function JornadaPage() {
     setError(null);
     setSuccess(false);
 
-    scheduleApi.getByService(id)
-        .then((res) => {
-          setConfigs(res);
-          setLoadingSchedule(false);
-        })
-        .catch(() => {
-          setError("Error al cargar la jornada de este servicio.");
-          setLoadingSchedule(false);
-        });
+    scheduleApi
+      .getByService(id)
+      .then((res) => {
+        setConfigs(res);
+        setLoadingSchedule(false);
+      })
+      .catch(() => {
+        setError("Error al cargar la jornada de este servicio.");
+        setLoadingSchedule(false);
+      });
   };
 
   const handleChange = (
-      dayOfWeek: number,
-      field: keyof ScheduleConfig,
-      value: ScheduleConfig[keyof ScheduleConfig],
+    dayOfWeek: number,
+    field: keyof ScheduleConfig,
+    value: ScheduleConfig[keyof ScheduleConfig],
   ) => {
-    setConfigs((prev) =>
-        prev.map((c) => (c.dayOfWeek === dayOfWeek ? { ...c, [field]: value } : c))
-    );
+    setConfigs((prev) => prev.map((c) => (c.dayOfWeek === dayOfWeek ? { ...c, [field]: value } : c)));
   };
 
   const handleSave = async () => {
@@ -90,8 +93,8 @@ export default function JornadaPage() {
     setSuccess(false);
 
     try {
-      const valid = configs.every(c => {
-        if(!c.active) return true;
+      const valid = configs.every((c) => {
+        if (!c.active) return true;
         return c.endTime > c.startTime;
       });
       if (!valid) throw new Error("La hora de fin debe ser posterior a la de inicio en los días activos.");
@@ -116,155 +119,210 @@ export default function JornadaPage() {
   });
 
   return (
-      <div className="container-fluid p-0">
-        <div className="mb-4">
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">Jornada Laboral</h1>
-          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
-            Seleccioná un servicio para configurar sus días y horarios de atención.
+    <div className="container-fluid p-0">
+      <div className="mb-4">
+        <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+          Jornada Laboral
+        </h1>
+        <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+          Seleccioná un servicio para configurar sus días y horarios de atención.
+        </p>
+      </div>
+
+      {errorServices && <Alert variant="danger">{errorServices}</Alert>}
+
+      {/* Cartel si el usuario todavía no tiene servicios */}
+      {services.length === 0 && !errorServices ? (
+        <div className="card-soft p-5 text-center">
+          <span style={{ fontSize: 40, display: "block", marginBottom: 12 }}>🛎️</span>
+          <h5 className="fw-bold mb-2" style={{ color: "var(--navy-900)" }}>
+            Aún no tenés servicios creados
+          </h5>
+          <p style={{ color: "var(--gray-600)", maxWidth: 400, margin: "0 auto" }}>
+            Para configurar tu jornada laboral y horarios de atención, primero necesitás ir a la pestaña{" "}
+            <b>Servicios</b> y crear al menos uno.
           </p>
         </div>
-
-        {errorServices && <Alert variant="danger">{errorServices}</Alert>}
-
-        {/* Cartel si el usuario todavía no tiene servicios */}
-        {services.length === 0 && !errorServices ? (
-            <div className="card-soft p-5 text-center">
-              <span style={{ fontSize: 40, display: "block", marginBottom: 12 }}>🛎️</span>
-              <h5 className="fw-bold mb-2" style={{ color: "var(--navy-900)" }}>Aún no tenés servicios creados</h5>
-              <p style={{ color: "var(--gray-600)", maxWidth: 400, margin: "0 auto" }}>
-                Para configurar tu jornada laboral y horarios de atención, primero necesitás ir a la pestaña <b>Servicios</b> y crear al menos uno.
-              </p>
-            </div>
-        ) : (
-            <div className="d-flex flex-column gap-3">
-              {/* Tarjetas de Servicios (Acordeón) */}
-              {sortedServices.map((s) => (
-                  <div key={s.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
-                    {/* Encabezado Clickable de la tarjeta */}
-                    <div
-                        className="p-3 d-flex justify-content-between align-items-center"
-                        style={{
-                          cursor: "pointer",
-                          background: selectedServiceId === s.id ? "var(--teal-50)" : "transparent",
-                          transition: "background 0.2s"
-                        }}
-                        onClick={() => handleSelectService(s.id)}
-                    >
-                      <div>
-                        <div className="fw-bold" style={{ color: "var(--navy-900)", fontSize: 16 }}>{s.name}</div>
-                        <div style={{ fontSize: 13, color: "var(--gray-600)" }}>
-                          {s.durationMinutes} min · ${s.price.toLocaleString("es-AR")}
-                        </div>
-                      </div>
-                      <div className="d-flex align-items-center gap-3">
-                  <span className={`chip ${s.active ? "" : "chip-muted"}`}>
-                    {s.active ? "Activo" : "Inactivo"}
-                  </span>
-                        <span style={{
-                          color: "var(--gray-400)",
-                          transform: selectedServiceId === s.id ? "rotate(180deg)" : "rotate(0deg)",
-                          transition: "transform 0.2s"
-                        }}>
+      ) : (
+        <div className="d-flex flex-column gap-3">
+          {/* Tarjetas de Servicios (Acordeón) */}
+          {sortedServices.map((s) => (
+            <div key={s.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
+              {/* Encabezado Clickable de la tarjeta */}
+              <div
+                className="p-3 d-flex justify-content-between align-items-center"
+                style={{
+                  cursor: "pointer",
+                  background: selectedServiceId === s.id ? "var(--teal-50)" : "transparent",
+                  transition: "background 0.2s",
+                }}
+                onClick={() => handleSelectService(s.id)}
+              >
+                <div>
+                  <div className="fw-bold" style={{ color: "var(--navy-900)", fontSize: 16 }}>
+                    {s.name}
+                  </div>
+                  <div style={{ fontSize: 13, color: "var(--gray-600)" }}>
+                    {s.durationMinutes} min · ${s.price.toLocaleString("es-AR")}
+                  </div>
+                </div>
+                <div className="d-flex align-items-center gap-3">
+                  <span className={`chip ${s.active ? "" : "chip-muted"}`}>{s.active ? "Activo" : "Inactivo"}</span>
+                  <span
+                    style={{
+                      color: "var(--gray-400)",
+                      transform: selectedServiceId === s.id ? "rotate(180deg)" : "rotate(0deg)",
+                      transition: "transform 0.2s",
+                    }}
+                  >
                     ▼
                   </span>
-                      </div>
+                </div>
+              </div>
+
+              {/* Panel Desplegable (Solo se muestra si este servicio está seleccionado) */}
+              {selectedServiceId === s.id && (
+                <div className="p-4 border-top" style={{ background: "#fff" }}>
+                  {loadingSchedule ? (
+                    <div className="text-center p-3" style={{ color: "var(--gray-400)" }}>
+                      Cargando horarios...
                     </div>
+                  ) : (
+                    <>
+                      <div className="d-flex justify-content-between align-items-center mb-4">
+                        <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
+                          Horarios para {s.name}
+                        </h5>
+                        <button className="btn-teal" onClick={handleSave} disabled={saving}>
+                          {saving ? "Guardando..." : "Guardar cambios"}
+                        </button>
+                      </div>
 
-                    {/* Panel Desplegable (Solo se muestra si este servicio está seleccionado) */}
-                    {selectedServiceId === s.id && (
-                        <div className="p-4 border-top" style={{ background: "#fff" }}>
-                          {loadingSchedule ? (
-                              <div className="text-center p-3" style={{ color: "var(--gray-400)" }}>Cargando horarios...</div>
-                          ) : (
-                              <>
-                                <div className="d-flex justify-content-between align-items-center mb-4">
-                                  <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>Horarios para {s.name}</h5>
-                                  <button className="btn-teal" onClick={handleSave} disabled={saving}>
-                                    {saving ? "Guardando..." : "Guardar cambios"}
-                                  </button>
+                      {error && <Alert variant="danger">{error}</Alert>}
+                      {success && <Alert variant="success">¡Jornada guardada con éxito!</Alert>}
+
+                      <div>
+                        {configs.map((config) => {
+                          const slots = config.active
+                            ? generatePreviewSlots(
+                                config.startTime,
+                                config.endTime,
+                                config.slotDurationMinutes,
+                                config.pauseMinutes,
+                              )
+                            : [];
+                          return (
+                            <div key={config.dayOfWeek} className="row align-items-center mb-4 pb-4 border-bottom">
+                              <div className="col-12 col-md-2 mb-2 mb-md-0">
+                                <div className="form-check form-switch d-flex align-items-center gap-2">
+                                  <input
+                                    className="form-check-input mt-0"
+                                    type="checkbox"
+                                    role="switch"
+                                    checked={config.active}
+                                    onChange={(e) => handleChange(config.dayOfWeek, "active", e.target.checked)}
+                                  />
+                                  <label
+                                    className="form-check-label fw-medium"
+                                    style={{ opacity: config.active ? 1 : 0.5 }}
+                                  >
+                                    {DAYS_ES[config.dayOfWeek]}
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div
+                                className="col-12 col-md-10"
+                                style={{
+                                  opacity: config.active ? 1 : 0.4,
+                                  pointerEvents: config.active ? "auto" : "none",
+                                }}
+                              >
+                                <div className="row g-2 align-items-end">
+                                  <div className="col-6 col-sm-auto">
+                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio</label>
+                                    <input
+                                      type="time"
+                                      className="form-control"
+                                      value={config.startTime.slice(0, 5)}
+                                      onChange={(e) =>
+                                        handleChange(config.dayOfWeek, "startTime", e.target.value + ":00")
+                                      }
+                                    />
+                                  </div>
+                                  <div className="col-6 col-sm-auto">
+                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin</label>
+                                    <input
+                                      type="time"
+                                      className="form-control"
+                                      value={config.endTime.slice(0, 5)}
+                                      onChange={(e) =>
+                                        handleChange(config.dayOfWeek, "endTime", e.target.value + ":00")
+                                      }
+                                    />
+                                  </div>
+                                  <div className="col-6 col-sm-auto">
+                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Duración turno</label>
+                                    <select
+                                      className="form-select"
+                                      value={config.slotDurationMinutes}
+                                      onChange={(e) =>
+                                        handleChange(config.dayOfWeek, "slotDurationMinutes", Number(e.target.value))
+                                      }
+                                    >
+                                      <option value={30}>30 min</option>
+                                      <option value={45}>45 min</option>
+                                      <option value={60}>60 min</option>
+                                    </select>
+                                  </div>
+                                  <div className="col-6 col-sm-auto">
+                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Pausa</label>
+                                    <select
+                                      className="form-select"
+                                      value={config.pauseMinutes}
+                                      onChange={(e) =>
+                                        handleChange(config.dayOfWeek, "pauseMinutes", Number(e.target.value))
+                                      }
+                                    >
+                                      <option value={0}>Sin pausa</option>
+                                      <option value={5}>5 min</option>
+                                      <option value={10}>10 min</option>
+                                      <option value={15}>15 min</option>
+                                    </select>
+                                  </div>
                                 </div>
 
-                                {error && <Alert variant="danger">{error}</Alert>}
-                                {success && <Alert variant="success">¡Jornada guardada con éxito!</Alert>}
-
-                                <div>
-                                  {configs.map((config) => {
-                                    const slots = config.active ? generatePreviewSlots(config.startTime, config.endTime, config.slotDurationMinutes, config.pauseMinutes) : [];
-                                    return (
-                                        <div key={config.dayOfWeek} className="row align-items-center mb-4 pb-4 border-bottom">
-                                          <div className="col-12 col-md-2 mb-2 mb-md-0">
-                                            <div className="form-check form-switch d-flex align-items-center gap-2">
-                                              <input
-                                                  className="form-check-input mt-0" type="checkbox" role="switch"
-                                                  checked={config.active}
-                                                  onChange={(e) => handleChange(config.dayOfWeek, "active", e.target.checked)}
-                                              />
-                                              <label className="form-check-label fw-medium" style={{ opacity: config.active ? 1 : 0.5 }}>
-                                                {DAYS_ES[config.dayOfWeek]}
-                                              </label>
-                                            </div>
-                                          </div>
-
-                                          <div className="col-12 col-md-10" style={{ opacity: config.active ? 1 : 0.4, pointerEvents: config.active ? 'auto' : 'none' }}>
-                                            <div className="row g-2 align-items-end">
-                                              <div className="col-6 col-sm-auto">
-                                                <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio</label>
-                                                <input type="time" className="form-control" value={config.startTime.slice(0,5)}
-                                                       onChange={(e) => handleChange(config.dayOfWeek, "startTime", e.target.value + ":00")} />
-                                              </div>
-                                              <div className="col-6 col-sm-auto">
-                                                <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin</label>
-                                                <input type="time" className="form-control" value={config.endTime.slice(0,5)}
-                                                       onChange={(e) => handleChange(config.dayOfWeek, "endTime", e.target.value + ":00")} />
-                                              </div>
-                                              <div className="col-6 col-sm-auto">
-                                                <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Duración turno</label>
-                                                <select className="form-select" value={config.slotDurationMinutes}
-                                                        onChange={(e) => handleChange(config.dayOfWeek, "slotDurationMinutes", Number(e.target.value))}>
-                                                  <option value={30}>30 min</option>
-                                                  <option value={45}>45 min</option>
-                                                  <option value={60}>60 min</option>
-                                                </select>
-                                              </div>
-                                              <div className="col-6 col-sm-auto">
-                                                <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Pausa</label>
-                                                <select className="form-select" value={config.pauseMinutes}
-                                                        onChange={(e) => handleChange(config.dayOfWeek, "pauseMinutes", Number(e.target.value))}>
-                                                  <option value={0}>Sin pausa</option>
-                                                  <option value={5}>5 min</option>
-                                                  <option value={10}>10 min</option>
-                                                  <option value={15}>15 min</option>
-                                                </select>
-                                              </div>
-                                            </div>
-
-                                            {config.active && (
-                                                <div className="mt-3">
-                                                  <div style={{ fontSize: 12, color: "var(--gray-600)", marginBottom: 8 }}>
-                                                    Preview de turnos ({slots.length}):
-                                                  </div>
-                                                  <div className="d-flex flex-wrap gap-2">
-                                                    {slots.length > 0 ? slots.map((s) => (
-                                                        <span key={s} className="chip">{s}</span>
-                                                    )) : (
-                                                        <span className="chip chip-error">Rango inválido</span>
-                                                    )}
-                                                  </div>
-                                                </div>
-                                            )}
-                                          </div>
-                                        </div>
-                                    );
-                                  })}
-                                </div>
-                              </>
-                          )}
-                        </div>
-                    )}
-                  </div>
-              ))}
+                                {config.active && (
+                                  <div className="mt-3">
+                                    <div style={{ fontSize: 12, color: "var(--gray-600)", marginBottom: 8 }}>
+                                      Preview de turnos ({slots.length}):
+                                    </div>
+                                    <div className="d-flex flex-wrap gap-2">
+                                      {slots.length > 0 ? (
+                                        slots.map((s) => (
+                                          <span key={s} className="chip">
+                                            {s}
+                                          </span>
+                                        ))
+                                      ) : (
+                                        <span className="chip chip-error">Rango inválido</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
-        )}
-      </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { type FormEvent, useState } from "react";
 import { Alert } from "react-bootstrap";
+import { Link, useNavigate } from "react-router-dom";
+
 import SplitBranding from "@/components/Branding/SplitBranding";
 import { useAuth } from "@/models/auth/AuthContext";
 import { ApiError } from "@/services/apiClient";
@@ -43,36 +44,56 @@ export default function LoginPage() {
   return (
     <div className="container-fluid p-0">
       <div className="row g-0">
-        <div className="col-lg-6 d-none d-lg-block"><SplitBranding /></div>
+        <div className="col-lg-6 d-none d-lg-block">
+          <SplitBranding />
+        </div>
         <div className="col-12 col-lg-6">
           <div className="split-right">
             <form className="w-100" style={{ maxWidth: 380 }} onSubmit={onSubmit} noValidate>
-              <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">Bienvenido de vuelta</h2>
+              <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+                Bienvenido de vuelta
+              </h2>
               <p style={{ fontSize: 14, color: "var(--gray-400)" }} className="mb-4">
                 ¿No tenés cuenta?{" "}
-                <Link to="/signup" style={{ color: "var(--teal-400)", textDecoration: "none", fontWeight: 500 }}>Registrate gratis</Link>
+                <Link to="/signup" style={{ color: "var(--teal-400)", textDecoration: "none", fontWeight: 500 }}>
+                  Registrate gratis
+                </Link>
               </p>
 
-              {error && <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>{error}</Alert>}
+              {error && (
+                <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+                  {error}
+                </Alert>
+              )}
 
               <div className="mb-3">
-                <label className="form-label fw-medium" style={{ fontSize: 12 }}>Correo electrónico</label>
+                <label className="form-label fw-medium" style={{ fontSize: 12 }}>
+                  Correo electrónico
+                </label>
                 <input
-                  type="email" autoComplete="email"
+                  type="email"
+                  autoComplete="email"
                   className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
-                  placeholder="usuario@mail.com" value={email}
-                  onChange={(e) => setEmail(e.target.value)} required
+                  placeholder="usuario@mail.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
                 />
                 {touched && !emailValid && <div className="invalid-feedback d-block">Ingresá un email válido.</div>}
               </div>
 
               <div className="mb-4">
-                <label className="form-label fw-medium" style={{ fontSize: 12 }}>Contraseña</label>
+                <label className="form-label fw-medium" style={{ fontSize: 12 }}>
+                  Contraseña
+                </label>
                 <input
-                  type="password" autoComplete="current-password"
+                  type="password"
+                  autoComplete="current-password"
                   className={`form-control ${touched && !password ? "is-invalid" : ""}`}
-                  placeholder="••••••••" value={password}
-                  onChange={(e) => setPassword(e.target.value)} required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
                 />
                 {touched && !password && <div className="invalid-feedback d-block">Ingresá tu contraseña.</div>}
               </div>

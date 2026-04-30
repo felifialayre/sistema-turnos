@@ -12,5 +12,6 @@ export interface ScheduleConfig {
 
 export const scheduleApi = {
   getByService: (serviceId: string) => api.get<ScheduleConfig[]>(`/catalog-services/${serviceId}/schedules`),
-  updateAll: (serviceId: string, data: ScheduleConfig[]) => api.put<ScheduleConfig[]>(`/catalog-services/${serviceId}/schedules`, data),
+  updateAll: (serviceId: string, data: ScheduleConfig[]) =>
+    api.put<ScheduleConfig[]>(`/catalog-services/${serviceId}/schedules`, data),
 };

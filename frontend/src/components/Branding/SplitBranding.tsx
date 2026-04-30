@@ -16,7 +16,11 @@ export default function SplitBranding() {
         </div>
       </div>
       <div className="position-relative" style={{ zIndex: 1 }}>
-        <h1 className="headline-xl mb-3">Gestioná tus<br/>turnos <span>sin fricción</span></h1>
+        <h1 className="headline-xl mb-3">
+          Gestioná tus
+          <br />
+          turnos <span>sin fricción</span>
+        </h1>
         <p style={{ color: "var(--navy-300)", maxWidth: 320, lineHeight: 1.7 }}>
           Una plataforma completa para coordinar agenda, clientes y profesionales en un solo lugar.
         </p>
@@ -29,7 +33,9 @@ export default function SplitBranding() {
           ))}
         </ul>
       </div>
-      <div style={{ color: "var(--navy-300)", fontFamily: "var(--mono)", fontSize: 12, position: "relative", zIndex: 1 }}>
+      <div
+        style={{ color: "var(--navy-300)", fontFamily: "var(--mono)", fontSize: 12, position: "relative", zIndex: 1 }}
+      >
         © 2026 TurnosApp · v1.0.0
       </div>
     </div>

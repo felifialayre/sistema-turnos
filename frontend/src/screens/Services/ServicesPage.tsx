@@ -125,27 +125,27 @@ export default function ServicesPage() {
               <tbody>
                 {sortedItems.map((s) => (
                   <tr key={s.id}>
-                    <td className="ps-4 fw-medium" style={{ opacity: s.active ? 1 : 0.5 }}>{s.name}</td>
+                    <td className="ps-4 fw-medium" style={{ opacity: s.active ? 1 : 0.5 }}>
+                      {s.name}
+                    </td>
                     <td style={{ opacity: s.active ? 1 : 0.5 }}>{s.durationMinutes} min</td>
                     <td style={{ opacity: s.active ? 1 : 0.5 }}>${s.price.toLocaleString("es-AR")}</td>
-                    
+
                     <td>
-                      <span className={`chip ${s.active ? "" : "chip-muted"}`}>
-                        {s.active ? "activo" : "inactivo"}
-                      </span>
+                      <span className={`chip ${s.active ? "" : "chip-muted"}`}>{s.active ? "activo" : "inactivo"}</span>
                     </td>
 
                     <td className="text-end pe-4">
-                      <button 
-                        className="btn btn-link p-0 me-3" 
-                        style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }} 
+                      <button
+                        className="btn btn-link p-0 me-3"
+                        style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
                         onClick={() => openEdit(s)}
                       >
                         Editar
                       </button>
-                      <button 
-                        className="btn btn-link p-0" 
-                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }} 
+                      <button
+                        className="btn btn-link p-0"
+                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
                         onClick={() => toggle(s)}
                       >
                         {s.active ? "Desactivar" : "Activar"}

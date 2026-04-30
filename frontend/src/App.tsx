@@ -1,6 +1,7 @@
 import { BrowserRouter } from "react-router-dom";
-import { AuthProvider } from "@/models/auth/AuthContext";
+
 import Navigation from "@/Navigation";
+import { AuthProvider } from "@/models/auth/AuthContext";
 
 export default function App() {
   return (
