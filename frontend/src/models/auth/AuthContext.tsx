@@ -106,11 +106,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      const u = readUser();
-      if (u) setUser(u);
-    }
-  }, [user]);
+    const handleStorageChange = (event: StorageEvent) => {
+      // Si el cambio viene de LS_ACCESS y es nulo, significa que hubo un logout en otra pestaña
+      if (event.key === LS_ACCESS && !event.newValue) {
+        setUser(null);
+      }
+      
+      // Si se inició sesión en otra pestaña, sincronizar el usuario
+      if (event.key === LS_USER && event.newValue) {
+        setUser(JSON.parse(event.newValue) as SessionUser);
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
 
   const persist = (u: SessionUser, tk: TokenResponse) => {
     localStorage.setItem(LS_ACCESS, tk.accessToken);
