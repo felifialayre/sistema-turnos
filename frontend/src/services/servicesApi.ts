@@ -10,6 +10,5 @@ export const servicesApi = {
     const target = list.find((s) => s.id === id);
     if (!target) throw new Error("Servicio no encontrado");
     return servicesApi.update(id, { active: !target.active });
-  },
-  remove: (id: string) => api.del(`/catalog-services/${id}`),
+  }
 };
