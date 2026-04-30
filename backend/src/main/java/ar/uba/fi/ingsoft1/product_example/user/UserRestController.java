@@ -47,7 +47,7 @@ class UserRestController {
     @ApiResponse(responseCode = "302", description = "Redirect to frontend after confirmation")
     ResponseEntity<Void> confirm(@RequestParam("token") String token) {
         TokenDTO tokens = userService.confirmUser(token);
-        String url = "http://localhost:5173/email-confirmed"
+        String url = "http://localhost:20000/email-confirmed"
                 + "?access=" + tokens.accessToken()
                 + "&refresh=" + tokens.refreshToken();
         return ResponseEntity.status(HttpStatus.FOUND)

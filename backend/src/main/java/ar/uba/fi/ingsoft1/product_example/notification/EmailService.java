@@ -21,7 +21,8 @@ public class EmailService {
             message.setTo(to);
             message.setSubject("¡Bienvenido/a!"); 
             
-            String url = "http://localhost:8080/users/confirm?token=" + token;
+            String url = "http://localhost:20000/api/users/confirm?token=" + token;
+            // String url = "http://localhost:8080/users/confirm?token=" + token;
             
             // cuerpo del mensaje 
             message.setText(
