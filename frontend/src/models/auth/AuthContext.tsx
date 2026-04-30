@@ -25,6 +25,7 @@ interface AuthCtx {
   signup: (data: SignupPayload) => Promise<void>;
   logout: () => void;
   updateUser: (patch: Partial<SessionUser>) => void;
+  loginWithTokens: (accessToken: string, refreshToken: string) => void;
 }
 
 export interface SignupPayload {
@@ -96,14 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const payload = { ...data, role: data.role ?? "ADMIN" };
-      const tk = await api.post<TokenResponse>("/users", payload, { auth: false });
-      const u: SessionUser = {
-        username: data.username,
-        nombre: data.nombre,
-        rubro: data.rubro,
-        role: payload.role,
-      };
-      persist(u, tk);
+      await api.post<string>("/users", payload, { auth: false });
     } finally {
       setLoading(false);
     }
@@ -125,9 +119,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const loginWithTokens = useCallback((accessToken: string, refreshToken: string) => {
+    const u = parseToken(accessToken);
+    persist(u, { accessToken, refreshToken });
+  }, []);
+
   const value = useMemo<AuthCtx>(
-    () => ({ user, loading, login, signup, logout, updateUser }),
-    [user, loading, login, signup, logout, updateUser],
+    () => ({ user, loading, login, signup, logout, updateUser, loginWithTokens }),
+    [user, loading, login, signup, logout, updateUser, loginWithTokens],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.user;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
+import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ class UserServiceTest {
     private UserService userService;
     private UserRepository userRepository;
     private BCryptPasswordEncoder passwordEncoder;
+    private EmailService emailService;
 
     private static final String USERNAME = "prestador@mail.com";
     private static final String PASSWORD = "password123";
@@ -35,8 +37,11 @@ class UserServiceTest {
         passwordHash = passwordEncoder.encode(PASSWORD);
 
         userRepository = mock(UserRepository.class);
+        emailService = mock(EmailService.class); // Mock del servicio de mail
 
         when(userRepository.findByUsername(anyString())).thenReturn(Optional.empty());
+
+        // El usuario de test ya está habilitado (constructor de 3 args pone enabled=true)
         when(userRepository.findByUsername(USERNAME))
                 .thenReturn(Optional.of(new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO)));
 
@@ -45,7 +50,8 @@ class UserServiceTest {
                 new JwtService(key, 1L),
                 passwordEncoder,
                 userRepository,
-                new RefreshTokenService(1L, 20, mock())
+                new RefreshTokenService(1L, 20, mock()),
+                emailService
         );
     }
 
@@ -54,19 +60,26 @@ class UserServiceTest {
     // ────────────────────────────────────────────────────────────────────────
 
     @Test
-    void registrationSuccessReturnsTokens() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
-        var result = userService.createUser(dto);
-
-        assertTrue(result.isPresent());
-        assertNotNull(result.get().accessToken());
-    }
-
-    @Test
     void registrationSavesUserToDatabase() {
         var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
         userService.createUser(dto);
         verify(userRepository).save(any(User.class));
+    }
+
+    @Test
+    void registrationSendsConfirmationEmail() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        userService.createUser(dto);
+        // Verificamos que el mail fue enviado exactamente una vez
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString());
+    }
+
+    @Test
+    void registrationReturnsEmptyBecauseEmailMustBeConfirmed() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var result = userService.createUser(dto);
+        // El registro ya no devuelve tokens — el usuario debe confirmar primero
+        assertTrue(result.isEmpty());
     }
 
     @Test
@@ -85,6 +98,13 @@ class UserServiceTest {
     }
 
     @Test
+    void registrationWithDuplicateEmailDoesNotSendEmail() {
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
+        verify(emailService, never()).sendConfirmationEmail(anyString(), anyString());
+    }
+
+    @Test
     void registrationHashesPassword() {
         var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
         userService.createUser(dto);
@@ -95,15 +115,37 @@ class UserServiceTest {
         ));
     }
 
+    @Test
+    void registrationSavesUserWithEnabledFalse() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        userService.createUser(dto);
+
+        verify(userRepository).save(argThat(user -> !user.isEnabled()));
+    }
+
     // ────────────────────────────────────────────────────────────────────────
     // loginUser — Login
     // ────────────────────────────────────────────────────────────────────────
 
     @Test
     void loginSuccessReturnsTokens() {
+        // El usuario del setup usa el constructor de 3 args → enabled=true
         var result = userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD));
         assertTrue(result.isPresent());
         assertNotNull(result.get().accessToken());
+    }
+
+    @Test
+    void loginWithUnconfirmedAccountThrowsForbidden() {
+        // Usuario creado con el constructor normal (enabled=false)
+        var unconfirmed = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
+        // enabled=false por defecto en ese constructor
+        when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(unconfirmed));
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
@@ -122,7 +164,7 @@ class UserServiceTest {
 
     @Test
     void loginSuccessResetsFailedAttempts() {
-        var user = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
+        var user = new User(USERNAME, passwordHash, UserRole.USER);
         user.setFailedAttempts(3);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
@@ -134,7 +176,7 @@ class UserServiceTest {
 
     @Test
     void loginWithWrongPasswordIncrementsFailedAttempts() {
-        var user = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
+        var user = new User(USERNAME, passwordHash, UserRole.USER);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
         assertThrows(ResponseStatusException.class,
@@ -145,7 +187,7 @@ class UserServiceTest {
 
     @Test
     void loginLocksAccountAfterFiveFailedAttempts() {
-        var user = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
+        var user = new User(USERNAME, passwordHash, UserRole.USER);
         user.setFailedAttempts(4);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
@@ -158,7 +200,7 @@ class UserServiceTest {
 
     @Test
     void loginWithLockedAccountThrowsLocked() {
-        var user = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
+        var user = new User(USERNAME, passwordHash, UserRole.USER);
         user.setFailedAttempts(5);
         user.setLockUntil(LocalDateTime.now().plusMinutes(10));
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
@@ -171,7 +213,7 @@ class UserServiceTest {
 
     @Test
     void loginWithExpiredLockAllowsAccess() {
-        var user = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
+        var user = new User(USERNAME, passwordHash, UserRole.USER);
         user.setFailedAttempts(5);
         user.setLockUntil(LocalDateTime.now().minusMinutes(1));
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));

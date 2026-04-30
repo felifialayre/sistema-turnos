@@ -38,27 +38,34 @@ public class User implements UserDetails, UserCredentials {
     @Enumerated(EnumType.STRING)
     private UserRole role;
 
-    // Logica para bloqueo de cuenta 
     private String nombre;
     private String rubro;
+
     @Column(nullable = false)
     private int failedAttempts = 0;
+
     private LocalDateTime lockUntil;
 
-    //  Constructor para el registro del Prestador
-    public User(String username, String password, UserRole role, String nombre, String rubro) {        
+    // false hasta que confirme el email
+    @Column(nullable = false)
+    private boolean enabled = false;
+
+    // Constructor para el registro del Prestador
+    public User(String username, String password, UserRole role, String nombre, String rubro) {
         this.username = username;
         this.password = password;
         this.role = role;
         this.nombre = nombre;
         this.rubro = rubro;
+        this.enabled = false;
     }
 
-    // Constructor Original para mantener la compatibilidad con los Tests
+    // Constructor para tests (habilitado por defecto)
     public User(String username, String password, UserRole role) {
         this.username = username;
         this.password = password;
         this.role = role;
+        this.enabled = true;
     }
 
     @Override
@@ -74,5 +81,10 @@ public class User implements UserDetails, UserCredentials {
     @Override
     public @NonNull Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority(role.toStringWithPrefix()));
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return this.enabled;
     }
 }

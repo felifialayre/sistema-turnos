@@ -47,6 +47,7 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/users/confirm").permitAll()
                         .requestMatchers(HttpMethod.POST, "/brands").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.POST, "/products").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.DELETE, "/products").hasRole(UserRole.ADMIN.toString())
@@ -55,7 +56,6 @@ public class SecurityConfig {
                         .requestMatchers("/brands/**").authenticated()
                         .requestMatchers("/products/**").authenticated()
                         .requestMatchers("/catalog-services", "/catalog-services/**").authenticated()
-                        .requestMatchers("/schedules", "/schedules/**").authenticated()
                         .anyRequest().denyAll())
                 .sessionManagement(sessionManager -> sessionManager
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
