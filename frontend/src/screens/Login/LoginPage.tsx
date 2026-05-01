@@ -1,0 +1,116 @@
+import { type FormEvent, useState } from "react";
+import { Alert } from "react-bootstrap";
+import { Link, useNavigate } from "react-router-dom";
+
+import SplitBranding from "@/components/Branding/SplitBranding";
+import { useAuth } from "@/models/auth/AuthContext";
+import { ApiError } from "@/services/apiClient";
+
+const MAX_ATTEMPTS = 5;
+
+export default function LoginPage() {
+  const { login, loading } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState(0);
+
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const blocked = attempts >= MAX_ATTEMPTS;
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    setError(null);
+    if (!emailValid || !password || blocked) return;
+    try {
+      await login(email.trim(), password);
+      navigate("/", { replace: true });
+    } catch (err) {
+      const next = attempts + 1;
+      setAttempts(next);
+      if (err instanceof ApiError && err.status === 0) {
+        setError("No se pudo conectar con el servidor. Verificá que el backend esté corriendo en localhost:8080.");
+      } else if (next >= MAX_ATTEMPTS) {
+        setError("Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar.");
+      } else {
+        setError("Email o contraseña incorrectos.");
+      }
+    }
+  };
+
+  return (
+    <div className="container-fluid p-0">
+      <div className="row g-0">
+        <div className="col-lg-6 d-none d-lg-block">
+          <SplitBranding />
+        </div>
+        <div className="col-12 col-lg-6">
+          <div className="split-right">
+            <form className="w-100" style={{ maxWidth: 380 }} onSubmit={onSubmit} noValidate>
+              <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+                Bienvenido de vuelta
+              </h2>
+              <p style={{ fontSize: 14, color: "var(--gray-400)" }} className="mb-4">
+                ¿No tenés cuenta?{" "}
+                <Link to="/signup" style={{ color: "var(--teal-400)", textDecoration: "none", fontWeight: 500 }}>
+                  Registrate gratis
+                </Link>
+              </p>
+
+              {error && (
+                <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+                  {error}
+                </Alert>
+              )}
+
+              <div className="mb-3">
+                <label className="form-label fw-medium" style={{ fontSize: 12 }}>
+                  Correo electrónico
+                </label>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
+                  placeholder="usuario@mail.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+                {touched && !emailValid && <div className="invalid-feedback d-block">Ingresá un email válido.</div>}
+              </div>
+
+              <div className="mb-4">
+                <label className="form-label fw-medium" style={{ fontSize: 12 }}>
+                  Contraseña
+                </label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  className={`form-control ${touched && !password ? "is-invalid" : ""}`}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                {touched && !password && <div className="invalid-feedback d-block">Ingresá tu contraseña.</div>}
+              </div>
+
+              <button type="submit" className="btn-teal" disabled={loading || blocked}>
+                {loading ? "Ingresando…" : "Iniciar sesión"}
+              </button>
+
+              {attempts > 0 && !blocked && (
+                <p className="mt-3 mb-0" style={{ fontSize: 12, color: "var(--gray-400)" }}>
+                  Intentos fallidos: {attempts}/{MAX_ATTEMPTS}
+                </p>
+              )}
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

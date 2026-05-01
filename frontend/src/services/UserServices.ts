@@ -38,12 +38,22 @@ export function useRefresh() {
 }
 
 export function useSignup() {
-  const [, setToken] = useToken();
-
+  //el usuario debe confirmar su email primero.
   return useMutation({
     mutationFn: async (req: SignupRequest) => {
-      const tokens = await auth("POST", "/users", req);
-      setToken({ state: "LOGGED_IN", tokens });
+      const response = await fetch(BASE_API_URL + "/users", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(req),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed with status ${response.status}: ${await response.text()}`);
+      }
+      // el backend devuelve 200 + texto plano, no tokens. No hacemos nada con la respuesta.
     },
   });
 }

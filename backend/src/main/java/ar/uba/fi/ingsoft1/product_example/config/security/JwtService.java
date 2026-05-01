@@ -1,19 +1,21 @@
 package ar.uba.fi.ingsoft1.product_example.config.security;
 
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import java.util.Date;
+import java.util.Optional;
+
+import javax.crypto.SecretKey;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import javax.crypto.SecretKey;
-import java.util.Date;
-import java.util.Optional;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 
 @Service
 public class JwtService {
@@ -36,11 +38,13 @@ public class JwtService {
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .claim("role", claims.role())
+                .claim("category", claims.category())
+                .claim("name", claims.name())
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
     }
 
-    Optional<JwtUserDetails> extractVerifiedUserDetails(String token) {
+    public Optional<JwtUserDetails> extractVerifiedUserDetails(String token) {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(getSigningKey())
@@ -49,8 +53,10 @@ public class JwtService {
                     .getPayload();
             if (claims.getSubject() instanceof String subject
                     && claims.get("role") instanceof String role
+                    && claims.get("category") instanceof String category
+                    && claims.get("name") instanceof String name
             ) {
-                return Optional.of(new JwtUserDetails(subject, UserRole.valueOf(role)));
+                return Optional.of(new JwtUserDetails(subject, UserRole.valueOf(role), category, name));
             }
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

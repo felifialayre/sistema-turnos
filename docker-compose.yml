@@ -33,7 +33,7 @@ services:
     image: "${BACKEND_IMAGE:-}"
     depends_on:
       db:
-        condition: service_started
+        condition: service_healthy
     environment:
       SERVER_SERVLET_CONTEXT_PATH: /api
       SPRING_DATASOURCE_USERNAME: postgres

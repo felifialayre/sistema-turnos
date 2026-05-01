@@ -1,66 +1,116 @@
 package ar.uba.fi.ingsoft1.product_example.user;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshToken;
-import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Optional;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
+import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshToken;
+import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 
 @Service
-@Transactional
+@Transactional(noRollbackFor = ResponseStatusException.class)
 class UserService implements UserDetailsService {
 
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final RefreshTokenService refreshTokenService;
+    private final EmailService emailService;
 
     @Autowired
     UserService(
             JwtService jwtService,
             PasswordEncoder passwordEncoder,
             UserRepository userRepository,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            EmailService emailService
     ) {
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.refreshTokenService = refreshTokenService;
+        this.emailService = emailService;
     }
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         return userRepository
                 .findByUsername(username)
-                .orElseThrow(() -> {
-                    var msg = String.format("Username '%s' not found", username);
-                    return new UsernameNotFoundException(msg);
-                });
+                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
     }
 
     Optional<TokenDTO> createUser(UserCreateDTO data) {
         if (userRepository.findByUsername(data.username()).isPresent()) {
-            return loginUser(data);
-        } else {
-            var user = data.asUser(passwordEncoder::encode);
-            userRepository.save(user);
-            return Optional.of(generateTokens(user));
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El email ya se encuentra registrado.");
         }
+        var user = data.asUser(passwordEncoder::encode);
+        user.setEnabled(false);
+        userRepository.save(user);
+
+        String confirmationToken = jwtService.createToken(
+                new JwtUserDetails(user.getUsername(), user.getRole(), user.getRubro(), user.getNombre())
+        );
+        emailService.sendConfirmationEmail(user.getUsername(), confirmationToken);
+
+        return Optional.empty();
     }
 
     Optional<TokenDTO> loginUser(UserCredentials data) {
-        Optional<User> maybeUser = userRepository.findByUsername(data.username());
-        return maybeUser
-                .filter(user -> passwordEncoder.matches(data.password(), user.getPassword()))
-                .map(this::generateTokens);
+        User user = userRepository.findByUsername(data.username())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas."));
+
+        if (!user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Tu cuenta aún no ha sido confirmada. Revisá tu email.");
+        }
+
+        if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.LOCKED, "Cuenta bloqueada. Intente de nuevo en 15 minutos.");
+        }
+
+        if (!passwordEncoder.matches(data.password(), user.getPassword())) {
+            int attempts = user.getFailedAttempts() + 1;
+            user.setFailedAttempts(attempts);
+
+            if (attempts >= 5) {
+                user.setLockUntil(LocalDateTime.now().plusMinutes(15));
+                userRepository.save(user);
+                throw new ResponseStatusException(HttpStatus.LOCKED, "Demasiados intentos. Cuenta bloqueada por 15 min.");
+            }
+
+            userRepository.save(user);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clave incorrecta. Intento " + attempts + " de 5.");
+        }
+
+        user.setFailedAttempts(0);
+        user.setLockUntil(null);
+        userRepository.save(user);
+        return Optional.of(generateTokens(user));
+    }
+
+    TokenDTO confirmUser(String token) {
+        JwtUserDetails details = jwtService.extractVerifiedUserDetails(token)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token inválido o expirado."));
+
+        User user = userRepository.findByUsername(details.username())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
+
+        user.setEnabled(true);
+        userRepository.save(user);
+
+        return generateTokens(user);
     }
 
     Optional<TokenDTO> refresh(RefreshDTO data) {
@@ -72,7 +122,9 @@ class UserService implements UserDetailsService {
     private TokenDTO generateTokens(User user) {
         String accessToken = jwtService.createToken(new JwtUserDetails(
                 user.getUsername(),
-                user.getRole()
+                user.getRole(),
+                user.getRubro(),
+                user.getNombre()
         ));
         RefreshToken refreshToken = refreshTokenService.createFor(user);
         return new TokenDTO(accessToken, refreshToken.value());

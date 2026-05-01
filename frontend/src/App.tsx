@@ -1,15 +1,14 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter } from "react-router-dom";
 
-import { Navigation } from "@/Navigation";
-import { appQueryClient } from "@/config/app-query-client";
-import { TokenProvider } from "@/services/TokenContext";
+import Navigation from "@/Navigation";
+import { AuthProvider } from "@/models/auth/AuthContext";
 
-export function App() {
+export default function App() {
   return (
-    <QueryClientProvider client={appQueryClient}>
-      <TokenProvider>
+    <BrowserRouter>
+      <AuthProvider>
         <Navigation />
-      </TokenProvider>
-    </QueryClientProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

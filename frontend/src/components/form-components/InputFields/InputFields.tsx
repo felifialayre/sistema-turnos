@@ -13,6 +13,54 @@ export const PasswordField = ({ label }: { label: string }) => {
   return <FieldWithType type="password" label={label} />;
 };
 
+export const NumberField = ({ label, step = "1" }: { label: string; step?: string }) => {
+  const id = useId();
+  const field = useFieldContext<number>();
+  return (
+    <>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      <div className={styles.dataContainer}>
+        <input
+          id={id}
+          name={field.name}
+          value={field.state.value}
+          className={styles.input}
+          type="number"
+          step={step}
+          onBlur={field.handleBlur}
+          onChange={(e) => field.handleChange(Number(e.target.value))}
+        />
+        <ErrorContainer errors={field.state.meta.errors} />
+      </div>
+    </>
+  );
+};
+
+export const CheckboxField = ({ label }: { label: string }) => {
+  const id = useId();
+  const field = useFieldContext<boolean>();
+  return (
+    <>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
+      <div className={styles.dataContainer}>
+        <input
+          id={id}
+          name={field.name}
+          checked={field.state.value}
+          type="checkbox"
+          onBlur={field.handleBlur}
+          onChange={(e) => field.handleChange(e.target.checked)}
+        />
+        <ErrorContainer errors={field.state.meta.errors} />
+      </div>
+    </>
+  );
+};
+
 const FieldWithType = ({ label, type }: { label: string; type: string }) => {
   const id = useId();
   const field = useFieldContext<string>();

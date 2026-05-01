@@ -1,51 +1,55 @@
-import { Redirect, Route, Switch } from "wouter";
+import { Navigate, Route, Routes } from "react-router-dom";
 
-import { BrandCreateScreen } from "@/screens/BrandCreateScreen";
-import { BrandDetailScreen } from "@/screens/BrandDetailScreen";
-import { BrandListScreen } from "@/screens/BrandListScreen";
-import { LoginScreen } from "@/screens/LoginScreen";
-import { MainScreen } from "@/screens/MainScreen";
-import { SignupScreen } from "@/screens/SignupScreen";
-import { useToken } from "@/services/TokenContext";
+import AppLayout from "@/components/Layout/AppLayout";
+import { useAuth } from "@/models/auth/AuthContext";
+import ProtectedRoute from "@/models/auth/ProtectedRoute";
+import DashboardPage from "@/screens/Dashboard/DashboardPage";
+import EmailConfirmedPage from "@/screens/EmailConfirmed/EmailConfirmedPage";
+import JornadaPage from "@/screens/Jornada/JornadaPage";
+import LoginPage from "@/screens/Login/LoginPage";
+import ServicesPage from "@/screens/Services/ServicesPage";
+import SignupPage from "@/screens/Signup/SignupPage";
 
-export const Navigation = () => {
-  const [tokenState] = useToken();
-  switch (tokenState.state) {
-    case "LOGGED_IN":
-    case "REFRESHING":
-      return (
-        <Switch>
-          <Route path="/brands">
-            <BrandListScreen />
-          </Route>
-          <Route path="/brands/new">
-            <BrandCreateScreen />
-          </Route>
-          <Route path="/brands/:id">{({ id }) => <BrandDetailScreen id={id} />}</Route>
-          <Route path="/">
-            <MainScreen />
-          </Route>
-          <Route>
-            <Redirect href="/" />
-          </Route>
-        </Switch>
-      );
-    case "LOGGED_OUT":
-      return (
-        <Switch>
-          <Route path="/login">
-            <LoginScreen />
-          </Route>
-          <Route path="/signup">
-            <SignupScreen />
-          </Route>
-          <Route>
-            <Redirect href="/signup" />
-          </Route>
-        </Switch>
-      );
-    default:
-      // Make the compiler check this is unreachable
-      return tokenState satisfies never;
-  }
-};
+function PublicOnly({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (user) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+export default function Navigation() {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicOnly>
+            <LoginPage />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnly>
+            <SignupPage />
+          </PublicOnly>
+        }
+      />
+      <Route path="/email-confirmed" element={<EmailConfirmedPage />} />
+
+      <Route
+        element={
+          <ProtectedRoute>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/servicios" element={<ServicesPage />} />
+        <Route path="/jornada" element={<JornadaPage />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

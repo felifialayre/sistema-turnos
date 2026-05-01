@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.springframework.security.core.GrantedAuthority;
@@ -15,9 +16,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Entity(name = "users")
 @NoArgsConstructor
+@Getter
+@Setter
 public class User implements UserDetails, UserCredentials {
 
     @Id
@@ -25,22 +29,43 @@ public class User implements UserDetails, UserCredentials {
     private Long id;
 
     @Column(unique = true, nullable = false)
-    @Getter
     private String username;
 
     @Column(nullable = false)
-    @Getter
     private String password;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
-    @Getter
     private UserRole role;
 
+    private String nombre;
+    private String rubro;
+
+    @Column(nullable = false)
+    private int failedAttempts = 0;
+
+    private LocalDateTime lockUntil;
+
+    // false hasta que confirme el email
+    @Column(nullable = false)
+    private boolean enabled = false;
+
+    // Constructor para el registro del Prestador
+    public User(String username, String password, UserRole role, String nombre, String rubro) {
+        this.username = username;
+        this.password = password;
+        this.role = role;
+        this.nombre = nombre;
+        this.rubro = rubro;
+        this.enabled = false;
+    }
+
+    // Constructor para tests (habilitado por defecto)
     public User(String username, String password, UserRole role) {
         this.username = username;
         this.password = password;
         this.role = role;
+        this.enabled = true;
     }
 
     @Override
@@ -56,5 +81,10 @@ public class User implements UserDetails, UserCredentials {
     @Override
     public @NonNull Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority(role.toStringWithPrefix()));
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return this.enabled;
     }
 }

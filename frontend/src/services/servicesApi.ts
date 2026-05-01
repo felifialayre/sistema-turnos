@@ -1,0 +1,31 @@
+import { api } from "@/services/apiClient";
+
+import type { Service } from "./types";
+
+{
+  /* Sirve para sincronizar pestañas */
+}
+export const LS_SERVICES_SYNC = "sync_services_list";
+
+export const servicesApi = {
+  list: () => api.get<Service[]>("/catalog-services"),
+
+  create: async (data: Omit<Service, "id" | "active">) => {
+    const res = await api.post<Service>("/catalog-services", data);
+    localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString());
+    return res;
+  },
+
+  update: async (id: string, patch: Partial<Service>) => {
+    const res = await api.patch<Service>(`/catalog-services/${id}`, patch);
+    localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString());
+    return res;
+  },
+
+  async toggleActive(id: string): Promise<Service> {
+    const list = await servicesApi.list();
+    const target = list.find((s) => s.id === id);
+    if (!target) throw new Error("Servicio no encontrado");
+    return servicesApi.update(id, { active: !target.active });
+  },
+};
