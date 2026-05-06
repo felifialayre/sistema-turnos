@@ -3,7 +3,6 @@ import { api } from "@/services/apiClient";
 import type { Service } from "./types";
 
 {
-  /* Sirve para sincronizar pestañas */
 }
 export const LS_SERVICES_SYNC = "sync_services_list";
 
@@ -27,5 +26,11 @@ export const servicesApi = {
     const target = list.find((s) => s.id === id);
     if (!target) throw new Error("Servicio no encontrado");
     return servicesApi.update(id, { active: !target.active });
+  },
+
+  del: async (id: string) => {
+    const res = await api.del(`/catalog-services/${id}`);
+    localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString());
+    return res;
   },
 };
