@@ -85,4 +85,11 @@ class CatalogServiceService {
         return userRepository.findByUsername(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
+
+    public void deleteService(Long id) {
+        User currentUser = getCurrentUser();
+        CatalogService service = catalogServiceRepository.findByIdAndUser(id, currentUser)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        catalogServiceRepository.delete(service);
+    }
 }
