@@ -58,6 +58,22 @@ public class ScheduleService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
+        for (ScheduleConfigDTO update : updates) {
+            if (update.active() != null && update.active()) {
+                if (update.endTime().compareTo(update.startTime()) <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
+                }
+                if (update.hasBreak() != null && update.hasBreak()) {
+                    if (update.breakEndTime().compareTo(update.breakStartTime()) <= 0) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El fin del descanso debe ser posterior al inicio.");
+                    }
+                    if (update.breakStartTime().isBefore(update.startTime()) || update.breakEndTime().isAfter(update.endTime())) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El descanso debe estar dentro del horario de la jornada.");
+                    }
+                }
+            }
+        }
+
         List<ScheduleConfig> existingConfigs = scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
 
         for (ScheduleConfigDTO update : updates) {
