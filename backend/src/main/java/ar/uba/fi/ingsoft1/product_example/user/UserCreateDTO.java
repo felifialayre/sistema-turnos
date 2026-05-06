@@ -2,12 +2,16 @@ package ar.uba.fi.ingsoft1.product_example.user;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.NonNull;
-
+import jakarta.validation.constraints.Size;
 import java.util.function.Function;
 
 public record UserCreateDTO(
         @NotBlank String username,
-        @NotBlank String password,
+
+        @NotBlank 
+        @Size(min = 8, message = "La contraseña debe tener al menos 8 caracteres")
+        String password,
+        
         @NotBlank String nombre,
         @NotBlank String rubro,
         @NonNull UserRole role

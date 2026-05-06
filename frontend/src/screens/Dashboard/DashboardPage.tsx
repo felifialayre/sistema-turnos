@@ -16,7 +16,7 @@ export default function DashboardPage() {
       setShowVerified(true);
       setSearchParams({}, { replace: true });
     }
-  }, []);
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     servicesApi

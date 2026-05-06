@@ -76,10 +76,22 @@ export default function ServicesPage() {
     await servicesApi.toggleActive(s.id);
     reload();
   };
+
+  const handleDelete = async (s: Service) => {
+    if (!window.confirm(`¿Estás seguro que querés eliminar el servicio "${s.name}"?`)) return;
+    setLoading(true);
+    try {
+      await servicesApi.del(s.id);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al eliminar el servicio");
+    } finally {
+      setLoading(false);
+    }
+  };
+  
   const sortedItems = [...items].sort((a, b) => {
-    // 1. Los activos van arriba (true < false en este contexto)
     if (a.active !== b.active) return a.active ? -1 : 1;
-    // 2. Si el estado es el mismo, ordenamos por nombre para que no bailen
     return a.name.localeCompare(b.name);
   });
 
@@ -138,11 +150,20 @@ export default function ServicesPage() {
                     <td className="text-end pe-4">
                       <button
                         className="btn btn-link p-0 me-3"
+                        style={{ color: "var(--error)", fontWeight: 500, textDecoration: "none" }}
+                        onClick={() => handleDelete(s)}
+                      >
+                        Eliminar
+                      </button>
+
+                      <button
+                        className="btn btn-link p-0 me-3"
                         style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
                         onClick={() => openEdit(s)}
                       >
                         Editar
                       </button>
+                      
                       <button
                         className="btn btn-link p-0"
                         style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}

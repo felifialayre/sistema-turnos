@@ -19,7 +19,7 @@ export default function EmailConfirmedPage() {
     } else {
       setError(true);
     }
-  }, []);
+  }, [searchParams, loginWithTokens, navigate]);
 
   if (error) {
     return (

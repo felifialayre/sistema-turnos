@@ -1,12 +1,20 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 record CatalogServiceUpdateDTO(
-        String name,
-        Integer durationMinutes,
-        BigDecimal price,
-        Boolean active
+    @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
+    String name,
+
+    @Positive(message = "La duración debe ser mayor a 0")
+    Integer durationMinutes,
+
+    @Positive(message = "El precio debe ser mayor a 0")
+    BigDecimal price,
+
+    Boolean active
 ) {
     public CatalogService applyTo(CatalogService service) {
         if (name != null) {

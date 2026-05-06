@@ -8,6 +8,9 @@ export interface ScheduleConfig {
   endTime: string;
   slotDurationMinutes: number;
   pauseMinutes: number;
+  hasBreak: boolean;
+  breakStartTime: string;
+  breakEndTime: string;
 }
 
 export const scheduleApi = {
