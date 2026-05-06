@@ -7,7 +7,9 @@ import type { Service } from "@/services/types";
 
 const DAYS_ES = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
-function generatePreviewSlots(start: string, end: string, duration: number, pause: number) {
+function generatePreviewSlots(start: string, end: string, duration: number, pause: number, 
+  hasBreak: boolean, breakStart: string, breakEnd: string) {
+
   const slots: string[] = [];
   const [sh, sm] = start.split(":").map(Number);
   const [eh, em] = end.split(":").map(Number);
@@ -15,12 +17,27 @@ function generatePreviewSlots(start: string, end: string, duration: number, paus
   let currentMinutes = sh * 60 + sm;
   const endMinutes = eh * 60 + em;
 
+  let bStartMin = 0;
+  let bEndMin = 0;
+  if (hasBreak && breakStart && breakEnd) {
+    const [bsh, bsm] = breakStart.split(":").map(Number);
+    const [beh, bem] = breakEnd.split(":").map(Number);
+    bStartMin = bsh * 60 + bsm;
+    bEndMin = beh * 60 + bem;
+  }
+
   while (currentMinutes + duration <= endMinutes) {
-    const hh = Math.floor(currentMinutes / 60)
-      .toString()
-      .padStart(2, "0");
+    const slotEndMinutes = currentMinutes + duration;
+
+    if (hasBreak && currentMinutes < bEndMin && slotEndMinutes > bStartMin) {
+      currentMinutes = bEndMin;
+      continue; 
+    }
+
+    const hh = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
     const mm = (currentMinutes % 60).toString().padStart(2, "0");
     slots.push(`${hh}:${mm}`);
+
     currentMinutes += duration + pause;
   }
   return slots;
@@ -40,7 +57,6 @@ export default function JornadaPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  // 1. Cargar la lista de servicios al entrar a la página
   useEffect(() => {
     servicesApi
       .list()
@@ -54,10 +70,9 @@ export default function JornadaPage() {
       });
   }, []);
 
-  // 2. Al hacer clic en un servicio, cargar su jornada
   const handleSelectService = (id: string) => {
     if (selectedServiceId === id) {
-      setSelectedServiceId(null); // Si ya estaba abierto, lo cerramos
+      setSelectedServiceId(null);
       return;
     }
 
@@ -95,7 +110,12 @@ export default function JornadaPage() {
     try {
       const valid = configs.every((c) => {
         if (!c.active) return true;
-        return c.endTime > c.startTime;
+        if (c.endTime <= c.startTime) return false;
+        if (c.hasBreak) {
+          if (c.breakEndTime <= c.breakStartTime) return false;
+          if (c.breakStartTime < c.startTime || c.breakEndTime > c.endTime) return false;
+        }
+        return true;
       });
       if (!valid) throw new Error("La hora de fin debe ser posterior a la de inicio en los días activos.");
 
@@ -112,9 +132,7 @@ export default function JornadaPage() {
 
   if (loadingServices) return <div className="p-4">Cargando datos...</div>;
   const sortedServices = [...services].sort((a, b) => {
-    // 1. Los activos van arriba (true < false en este contexto)
     if (a.active !== b.active) return a.active ? -1 : 1;
-    // 2. Si el estado es el mismo, ordenamos por nombre para que no bailen
     return a.name.localeCompare(b.name);
   });
 
@@ -209,6 +227,9 @@ export default function JornadaPage() {
                                 config.endTime,
                                 config.slotDurationMinutes,
                                 config.pauseMinutes,
+                                config.hasBreak,
+                                config.breakStartTime,
+                                config.breakEndTime
                               )
                             : [];
                           return (
@@ -291,7 +312,49 @@ export default function JornadaPage() {
                                     </select>
                                   </div>
                                 </div>
-
+                                <div className="row g-2 align-items-end mt-3">
+                                  <div className="col-12 col-sm-auto">
+                                    <div className="form-check form-switch d-flex align-items-center gap-2 mb-2 mb-sm-0">
+                                      <input
+                                        className="form-check-input mt-0"
+                                        type="checkbox"
+                                        role="switch"
+                                        checked={config.hasBreak}
+                                        onChange={(e) => handleChange(config.dayOfWeek, "hasBreak", e.target.checked)}
+                                      />
+                                      <label className="form-check-label" style={{ fontSize: 13, color: "var(--navy-900)" }}>
+                                        Añadir almuerzo/descanso
+                                      </label>
+                                    </div>
+                                  </div>
+                                  
+                                  {config.hasBreak && (
+                                    <>
+                                      <div className="col-6 col-sm-auto ms-sm-3">
+                                        <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio descanso</label>
+                                        <input
+                                          type="time"
+                                          className="form-control"
+                                          value={config.breakStartTime?.slice(0, 5) || "13:00"}
+                                          onChange={(e) =>
+                                            handleChange(config.dayOfWeek, "breakStartTime", e.target.value + ":00")
+                                          }
+                                        />
+                                      </div>
+                                      <div className="col-6 col-sm-auto">
+                                        <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin descanso</label>
+                                        <input
+                                          type="time"
+                                          className="form-control"
+                                          value={config.breakEndTime?.slice(0, 5) || "14:00"}
+                                          onChange={(e) =>
+                                            handleChange(config.dayOfWeek, "breakEndTime", e.target.value + ":00")
+                                          }
+                                        />
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
                                 {config.active && (
                                   <div className="mt-3">
                                     <div style={{ fontSize: 12, color: "var(--gray-600)", marginBottom: 8 }}>
