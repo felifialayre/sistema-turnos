@@ -72,7 +72,15 @@ class CatalogServiceService {
         User currentUser = getCurrentUser();
 
         return catalogServiceRepository.findByIdAndUser(id, currentUser)
-                .map(update::applyTo)
+                .map(service -> {
+                    if (update.name() != null && !update.name().equalsIgnoreCase(service.getName())) {
+                        if (catalogServiceRepository.existsByNameIgnoreCaseAndUser(update.name(), currentUser)) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un servicio con ese nombre");
+                        }
+                    }
+                    return update.applyTo(service);
+                })
+
                 .map(catalogServiceRepository::save)
                 .map(CatalogServiceDTO::new);
     }
