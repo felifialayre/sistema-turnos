@@ -2,8 +2,6 @@ import { api } from "@/services/apiClient";
 
 import type { Service } from "./types";
 
-{
-}
 export const LS_SERVICES_SYNC = "sync_services_list";
 
 export const servicesApi = {
