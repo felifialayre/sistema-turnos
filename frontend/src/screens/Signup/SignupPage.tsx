@@ -15,6 +15,27 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const [showPassword, setShowPassword] = useState(false);
+  const calculateStrength = (pass: string) => {
+    let score = 0;
+    if (!pass) return 0;
+    if (pass.length >= 8) score += 25;
+    if (pass.match(/[A-Z]/)) score += 25;
+    if (pass.match(/[0-9]/)) score += 25;
+    if (pass.match(/[^A-Za-z0-9]/)) score += 25;
+    return score;
+  };
+
+  const strengthScore = calculateStrength(form.password);
+  let strengthColor = "var(--gray-200)";
+  let strengthLabel = "";
+  if (form.password.length > 0) {
+    if (strengthScore <= 25) { strengthColor = "var(--error)"; strengthLabel = "Débil"; }
+    else if (strengthScore <= 50) { strengthColor = "#f59e0b"; strengthLabel = "Regular"; }
+    else if (strengthScore <= 75) { strengthColor = "var(--teal-400)"; strengthLabel = "Buena"; }
+    else { strengthColor = "var(--teal-600)"; strengthLabel = "Fuerte"; }
+  }
+
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
   const passValid = form.password.length >= 8;
   const nombreValid = form.nombre.trim().length > 0;
@@ -153,16 +174,53 @@ export default function SignupPage() {
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>
                   Contraseña
                 </label>
-                <input
-                  type="password"
-                  className={`form-control ${touched && !passValid ? "is-invalid" : ""}`}
-                  value={form.password}
-                  onChange={(e) => set("password", e.target.value)}
-                  placeholder="Mínimo 8 caracteres"
-                />
+                <div className="input-group">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    className={`form-control ${touched && !passValid ? "is-invalid" : ""}`}
+                    value={form.password}
+                    onChange={(e) => set("password", e.target.value)}
+                    style={{ borderRight: "none" }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    style={{ 
+                      borderColor: touched && !passValid ? "var(--error)" : "var(--gray-200)", 
+                      background: "#fff", 
+                      color: "var(--gray-600)",
+                      borderLeft: "none"
+                    }}
+                    onClick={() => setShowPassword(!showPassword)}
+                    tabIndex={-1}
+                  >
+                    {showPassword ? "Ocultar" : "Mostrar"}
+                  </button>
+                </div>
+
                 {touched && !passValid && (
-                  <div className="invalid-feedback d-block">La contraseña debe tener al menos 8 caracteres.</div>
+                  <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>La contraseña debe tener al menos 8 caracteres.</div>
                 )}
+
+                {form.password.length > 0 && (
+                  <div className="mt-2">
+                    <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: 11, color: "var(--gray-600)" }}>
+                      <span>Seguridad de la contraseña</span>
+                      <span style={{ color: strengthColor, fontWeight: 600 }}>{strengthLabel}</span>
+                    </div>
+                    <div className="progress" style={{ height: 6, backgroundColor: "var(--gray-200)" }}>
+                      <div
+                        className="progress-bar"
+                        role="progressbar"
+                        style={{
+                          width: `${strengthScore}%`,
+                          backgroundColor: strengthColor,
+                          transition: "width 0.3s ease, background-color 0.3s ease"
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}                
               </div>
 
               <button type="submit" className="btn-teal" disabled={loading}>
