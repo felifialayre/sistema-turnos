@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.user;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.NonNull;
-
+import jakarta.validation.constraints.Size;
 import java.util.function.Function;
 
 public record UserCreateDTO(
