@@ -11,7 +11,11 @@ import ar.uba.fi.ingsoft1.product_example.user.User;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.OneToMany;
+import java.util.List;
+import java.util.ArrayList;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import java.math.BigDecimal;
 
 @Entity
@@ -41,11 +45,25 @@ public class CatalogService {
     @Column(nullable = false)
     private Boolean active;
 
+    @OneToMany(mappedBy = "catalogService", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ScheduleConfig> schedules = new ArrayList<>();
+
     public CatalogService(String name, Integer durationMinutes, BigDecimal price, User user) {
         this.name = name;
         this.durationMinutes = durationMinutes;
         this.price = price;
         this.user = user;
         this.active = true;
+        this.schedules = new ArrayList<>();
+    }
+
+    public CatalogService(Long id, User user, String name, Integer durationMinutes, BigDecimal price, Boolean active) {
+        this.id = id;
+        this.user = user;
+        this.name = name;
+        this.durationMinutes = durationMinutes;
+        this.price = price;
+        this.active = active;
+        this.schedules = new ArrayList<>();
     }
 }
