@@ -40,7 +40,8 @@ public class ScheduleService {
             for (int i = 1; i <= 7; i++) {
                 boolean isWeekend = (i == 6 || i == 7);
                 ScheduleConfig sc = new ScheduleConfig(null, service, i, !isWeekend,
-                        LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0);
+                        LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0,
+                        false, LocalTime.of(13, 0), LocalTime.of(14, 0));
                 nuevosHorarios.add(scheduleRepository.save(sc));
             }
             return nuevosHorarios.stream().map(ScheduleConfigDTO::new).toList();
@@ -69,6 +70,9 @@ public class ScheduleService {
                         c.setEndTime(update.endTime());
                         c.setSlotDurationMinutes(update.slotDurationMinutes());
                         c.setPauseMinutes(update.pauseMinutes());
+                        c.setHasBreak(update.hasBreak());
+                        c.setBreakStartTime(update.breakStartTime());
+                        c.setBreakEndTime(update.breakEndTime());
                         scheduleRepository.save(c);
                     });
         }
