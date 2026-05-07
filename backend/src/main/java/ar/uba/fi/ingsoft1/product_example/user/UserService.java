@@ -91,6 +91,12 @@ class UserService implements UserDetailsService {
             }
 
             userRepository.save(user);
+
+            if (data.password().length() < 8) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "La contraseña debe tener al menos 8 caracteres. Intento " + attempts + " de 5.");
+            }
+
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clave incorrecta. Intento " + attempts + " de 5.");
         }
 

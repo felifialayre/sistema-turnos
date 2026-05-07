@@ -17,25 +17,41 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
-  
+
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const passwordValid = password.length >= 8;
   const blocked = attempts >= MAX_ATTEMPTS;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
     setError(null);
-    if (!emailValid || !password || blocked) return;
+    if (!emailValid || !passwordValid || blocked) return;
+
     try {
       await login(email.trim(), password);
       navigate("/", { replace: true });
     } catch (err) {
-      const next = attempts + 1;
-      setAttempts(next);
-      if (err instanceof ApiError && err.status === 0) {
-        setError("No se pudo conectar con el servidor. Verificá que el backend esté corriendo en localhost:8080.");
-      } else if (next >= MAX_ATTEMPTS) {
-        setError("Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar.");
+      if (err instanceof ApiError) {
+        if (err.status === 423) {
+          setError("La cuenta se encuentra bloqueada por varios intentos fallidos. Intente más tarde.");
+          setAttempts(MAX_ATTEMPTS);
+        } else if (err.status === 401) {
+          const match = err.message?.match(/Intento (\d+) de 5/);
+          const realAttempts = match ? parseInt(match[1]) : attempts + 1;
+          setAttempts(realAttempts);
+          if (realAttempts >= MAX_ATTEMPTS) {
+            setError("Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar.");
+          } else if (err.message?.includes("al menos 8 caracteres")) {
+            setError("La contraseña debe tener al menos 8 caracteres.");
+          } else {
+            setError("Email o contraseña incorrectos.");
+          }
+        } else if (err.status === 0) {
+          setError("No se pudo conectar con el servidor. Verificá que el backend esté corriendo en localhost:8080.");
+        } else {
+          setError(err.message ?? "Email o contraseña incorrectos.");
+        }
       } else {
         setError("Email o contraseña incorrectos.");
       }
@@ -77,10 +93,12 @@ export default function LoginPage() {
                   className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
                   placeholder="usuario@mail.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setAttempts(0); setError(null); }}
                   required
                 />
-                {touched && !emailValid && <div className="invalid-feedback d-block">Ingresá un email válido.</div>}
+                {touched && !emailValid && (
+                  <div className="invalid-feedback d-block">Ingresá un email válido.</div>
+                )}
               </div>
 
               <div className="mb-4">
@@ -92,18 +110,18 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    className={`form-control ${touched && !password ? "is-invalid" : ""}`}
+                    className={`form-control ${touched && !passwordValid ? "is-invalid" : ""}`}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); setAttempts(0); setError(null); }}
                     required
                     style={{ borderRight: "none" }}
                   />
                   <button
                     type="button"
                     className="btn btn-outline-secondary"
-                    style={{ 
-                      borderColor: touched && !password ? "var(--error)" : "var(--gray-200)", 
-                      background: "#fff", 
+                    style={{
+                      borderColor: touched && !passwordValid ? "var(--bs-danger)" : "var(--gray-200)",
+                      background: "#fff",
                       color: "var(--gray-600)",
                       borderLeft: "none"
                     }}
@@ -114,10 +132,13 @@ export default function LoginPage() {
                   </button>
                 </div>
 
-                {touched && !password && (
-                  <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>Ingresá tu contraseña.</div>
+                {touched && !passwordValid && (
+                  <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>
+                    La contraseña debe tener al menos 8 caracteres.
+                  </div>
                 )}
               </div>
+
               <button type="submit" className="btn-teal" disabled={loading || blocked}>
                 {loading ? "Ingresando…" : "Iniciar sesión"}
               </button>
