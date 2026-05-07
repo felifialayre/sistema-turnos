@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -25,10 +26,15 @@ import java.net.URI;
 class UserRestController {
 
     private final UserService userService;
+    private final String frontendUrl;
 
     @Autowired
-    UserRestController(UserService userService) {
+    UserRestController(
+            UserService userService,
+            @Value("${app.frontend.url}") String frontendUrl
+    ) {
         this.userService = userService;
+        this.frontendUrl = frontendUrl;
     }
 
     @PostMapping(produces = "application/json")
@@ -47,7 +53,7 @@ class UserRestController {
     @ApiResponse(responseCode = "302", description = "Redirect to frontend after confirmation")
     ResponseEntity<Void> confirm(@RequestParam("token") String token) {
         TokenDTO tokens = userService.confirmUser(token);
-        String url = "http://localhost:20000/email-confirmed"
+        String url = frontendUrl + "/email-confirmed"
                 + "?access=" + tokens.accessToken()
                 + "&refresh=" + tokens.refreshToken();
         return ResponseEntity.status(HttpStatus.FOUND)
