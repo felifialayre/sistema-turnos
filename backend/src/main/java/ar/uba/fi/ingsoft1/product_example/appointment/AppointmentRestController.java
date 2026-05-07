@@ -1,0 +1,44 @@
+package ar.uba.fi.ingsoft1.product_example.appointment;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/appointments")
+@Tag(name = "5 - Appointments")
+@RequiredArgsConstructor
+class AppointmentRestController {
+
+    private final AppointmentService appointmentService;
+
+    @PostMapping(produces = "application/json")
+    @Operation(summary = "Create a manual appointment for a walk-in client")
+    ResponseEntity<AppointmentDTO> create(@Valid @NonNull @RequestBody AppointmentCreateDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createAppointment(dto));
+    }
+
+    @GetMapping(produces = "application/json")
+    @Operation(summary = "Get appointments by date")
+    ResponseEntity<List<AppointmentDTO>> getByDate(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(appointmentService.getAppointmentsByDate(date));
+    }
+
+    @GetMapping("/range")
+    @Operation(summary = "Get appointments within a date range")
+    ResponseEntity<List<AppointmentDTO>> getByRange(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(appointmentService.getAppointmentsByRange(from, to));
+    }
+}
