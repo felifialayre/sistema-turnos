@@ -89,7 +89,7 @@ export default function ServicesPage() {
       setLoading(false);
     }
   };
-  
+
   const sortedItems = [...items].sort((a, b) => {
     if (a.active !== b.active) return a.active ? -1 : 1;
     return a.name.localeCompare(b.name);
@@ -99,10 +99,10 @@ export default function ServicesPage() {
     <div className="container-fluid p-0">
       <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+          <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
             Servicios
           </h1>
-          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+          <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
             {items.length} {items.length === 1 ? "servicio" : "servicios"} · {items.filter((s) => s.active).length}{" "}
             activos
           </p>
@@ -114,63 +114,61 @@ export default function ServicesPage() {
 
       {items.length === 0 ? (
         <div className="card-soft p-4 text-center">
-          <p className="mb-3" style={{ color: "var(--gray-600)" }}>
-            Todavía no creaste ningún servicio.
-          </p>
+          <p className="mb-3 text-muted">Todavía no creaste ningún servicio.</p>
           <button className="btn-teal" onClick={openCreate}>
             Crear el primero
           </button>
         </div>
       ) : (
-        <div className="card-soft p-0">
+        <div className="card-soft p-0 overflow-hidden border">
           <div className="table-responsive">
             <table className="table align-middle mb-0">
-              <thead>
-                <tr style={{ fontSize: 12, color: "var(--gray-400)", textTransform: "uppercase" }}>
-                  <th className="ps-4">Servicio</th>
-                  <th>Duración</th>
-                  <th>Precio</th>
-                  <th>Estado</th>
-                  <th className="text-end pe-4">Acciones</th>
+              <thead className="bg-light">
+                <tr className="text-uppercase text-muted" style={{ fontSize: 12 }}>
+                  <th className="ps-4 py-3">Servicio</th>
+                  <th className="py-3">Duración</th>
+                  <th className="py-3">Precio</th>
+                  <th className="py-3">Estado</th>
+                  <th className="text-end pe-4 py-3">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedItems.map((s) => (
                   <tr key={s.id}>
-                    <td className="ps-4 fw-medium" style={{ opacity: s.active ? 1 : 0.5 }}>
-                      {s.name}
-                    </td>
-                    <td style={{ opacity: s.active ? 1 : 0.5 }}>{s.durationMinutes} min</td>
-                    <td style={{ opacity: s.active ? 1 : 0.5 }}>${s.price.toLocaleString("es-AR")}</td>
+                    <td className={`ps-4 fw-medium ${!s.active && "opacity-50"}`}>{s.name}</td>
+                    <td className={`${!s.active && "opacity-50"}`}>{s.durationMinutes} min</td>
+                    <td className={`${!s.active && "opacity-50"}`}>${s.price.toLocaleString("es-AR")}</td>
 
                     <td>
-                      <span className={`chip ${s.active ? "" : "chip-muted"}`}>{s.active ? "activo" : "inactivo"}</span>
+                      <span className={`chip ${!s.active && "chip-muted"}`}>{s.active ? "activo" : "inactivo"}</span>
                     </td>
 
                     <td className="text-end pe-4">
-                      <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--error)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => handleDelete(s)}
-                      >
-                        Eliminar
-                      </button>
+                      <div className="d-flex justify-content-end gap-3">
+                        <button
+                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => handleDelete(s)}
+                        >
+                          Eliminar
+                        </button>
 
-                      <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => openEdit(s)}
-                      >
-                        Editar
-                      </button>
-                      
-                      <button
-                        className="btn btn-link p-0"
-                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => toggle(s)}
-                      >
-                        {s.active ? "Desactivar" : "Activar"}
-                      </button>
+                        <button
+                          className="btn btn-link p-0 text-decoration-none fw-medium"
+                          style={{ color: "var(--teal-600)", fontSize: 14 }}
+                          onClick={() => openEdit(s)}
+                        >
+                          Editar
+                        </button>
+
+                        <button
+                          className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => toggle(s)}
+                        >
+                          {s.active ? "Desactivar" : "Activar"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
