@@ -5,3 +5,11 @@ export interface Service {
   price: number;
   active: boolean;
 }
+
+export interface Employee {
+  id: string;
+  name: string;
+  role: string;
+  contact: string;
+  active: boolean;
+}
