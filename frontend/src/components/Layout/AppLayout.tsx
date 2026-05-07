@@ -4,22 +4,22 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
-const navItems = [
-  { to: "/", label: "Dashboard", icon: "🏠", ready: true },
-  { to: "/agenda", label: "Agenda", icon: "📅", ready: true },
-  { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
-  { to: "/empleados", label: "Empleados", icon: "👤", ready: true },
-  { to: "/clientes", label: "Clientes", icon: "👥", ready: true },
-  { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: true },
-  { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
-  { to: "/telegram", label: "Telegram", icon: "💬", ready: true },
-];
-
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [unread] = useState(0);
   const [showSide, setShowSide] = useState(false);
+
+  const navItems = [
+    { to: "/", label: "Dashboard", icon: "🏠", ready: true },
+    { to: "/agenda", label: "Agenda", icon: "📅", ready: true },
+    { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
+    ...(user?.hasEmployees ? [{ to: "/empleados", label: "Empleados", icon: "👤", ready: true }] : []),
+    { to: "/clientes", label: "Clientes", icon: "👥", ready: true },
+    { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: true },
+    { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
+    { to: "/telegram", label: "Telegram", icon: "💬", ready: true },
+  ];
 
   const sidebar = (
     <aside className="app-sidebar">

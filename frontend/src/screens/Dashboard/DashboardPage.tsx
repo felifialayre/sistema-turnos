@@ -80,7 +80,7 @@ function LinkBox({ value, placeholder }: { value: string; placeholder?: string }
 
 // ─── DashboardPage ────────────────────────────────────────────────────────────
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, updateHasEmployees } = useAuth(); // Asumiendo que añadiremos esto al context
   const [searchParams, setSearchParams] = useSearchParams();
   const [showVerified, setShowVerified] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
@@ -148,7 +148,7 @@ export default function DashboardPage() {
       {/* ── Header ── */}
       <div className="d-flex flex-wrap align-items-end justify-content-between mb-4 gap-2">
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1 text-dark">
             Dashboard
           </h1>
           <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
@@ -174,8 +174,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Links rápidos ── */}
-      <div className="row g-3">
-        {/* Bot Telegram */}
+      <div className="row g-3 mb-4">
         <div className="col-12 col-lg-6">
           <div className="card-soft p-4 h-100">
             <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
@@ -201,7 +200,7 @@ export default function DashboardPage() {
                   href={user.telegramBotLink}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none" }}
+                  style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}
                 >
                   Probar mi bot →
                 </a>
@@ -234,7 +233,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Página pública */}
         <div className="col-12 col-lg-6">
           <div className="card-soft p-4 h-100">
             <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
@@ -251,11 +249,58 @@ export default function DashboardPage() {
                 href={user.publicBookingUrl}
                 target="_blank"
                 rel="noreferrer"
-                style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none" }}
+                style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}
               >
                 Ver mi página →
               </a>
             )}
+          </div>
+        </div>
+      </div>
+
+      <div className="row g-3">
+        {user?.hasEmployees && (
+          <div className="col-12">
+            <div className="card-soft p-4 mb-3 border-0 shadow-sm">
+              <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
+                Tu equipo
+              </h5>
+              <p className="mb-3" style={{ fontSize: 13, color: "var(--gray-400)" }}>
+                Tenés profesionales a cargo. Gestioná sus agendas y permisos.
+              </p>
+              <Link to="/empleados" className="btn btn-outline-teal btn-sm fw-bold px-3">
+                Ver empleados
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <div className="col-12">
+          <div className="card-soft p-4 border-0 shadow-sm">
+            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
+              Configuración rápida
+            </h5>
+            <div className="form-check form-switch mt-3 d-flex align-items-center gap-2 ps-0">
+              <input
+                className="form-check-input ms-0"
+                type="checkbox"
+                role="switch"
+                id="employeeSwitch"
+                checked={user?.hasEmployees || false}
+                onChange={(e) => updateHasEmployees?.(e.target.checked)}
+                style={{ width: "40px", height: "20px", cursor: "pointer" }}
+              />
+              <label
+                className="form-check-label fw-medium ps-1"
+                htmlFor="employeeSwitch"
+                style={{ fontSize: 14, cursor: "pointer" }}
+              >
+                Tengo empleados / profesionales a cargo
+              </label>
+            </div>
+            <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
+              Activalo para mostrar la sección de equipo en el dashboard y el menú lateral.
+            </p>
           </div>
         </div>
       </div>

@@ -10,7 +10,7 @@ export interface SessionUser {
   nombre: string;
   rubro: string;
   role: UserRole;
-  hasEmployees?: boolean;
+  hasEmployees?: boolean; // Aseguramos que esté en la interfaz
   telegramBotLink?: string;
   publicBookingUrl?: string;
 }
@@ -27,6 +27,7 @@ interface AuthCtx {
   signup: (data: SignupPayload) => Promise<void>;
   logout: () => void;
   updateUser: (patch: Partial<SessionUser>) => void;
+  updateHasEmployees: (value: boolean) => void; // Nueva función
   loginWithTokens: (accessToken: string, refreshToken: string) => void;
 }
 
@@ -40,6 +41,7 @@ export interface SignupPayload {
 
 const Ctx = createContext<AuthCtx | null>(null);
 
+// --- Helpers de JWT y Storage ---
 function clearStoredSession() {
   localStorage.removeItem(LS_ACCESS);
   localStorage.removeItem(LS_REFRESH);
@@ -50,7 +52,6 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split(".")[1];
     if (!payload) return null;
-
     const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
     const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const json = decodeURIComponent(
@@ -68,10 +69,8 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 function hasActiveAccessToken(): boolean {
   const token = localStorage.getItem(LS_ACCESS);
   if (!token) return false;
-
   const payload = decodeJwtPayload(token);
   if (!payload) return false;
-
   return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
 }
 
@@ -81,7 +80,6 @@ function readUser(): SessionUser | null {
       clearStoredSession();
       return null;
     }
-
     const raw = localStorage.getItem(LS_USER);
     return raw ? (JSON.parse(raw) as SessionUser) : null;
   } catch {
@@ -94,7 +92,6 @@ function parseToken(accessToken: string): SessionUser {
   if (!payload || typeof payload.sub !== "string") {
     throw new Error("Token de sesión inválido");
   }
-
   return {
     username: payload.sub,
     nombre: typeof payload.name === "string" ? payload.name : payload.sub.split("@")[0],
@@ -102,6 +99,7 @@ function parseToken(accessToken: string): SessionUser {
     role: payload.role === "ADMIN" ? "ADMIN" : "USER",
     telegramBotLink: payload.telegramBotLink as string,
     publicBookingUrl: payload.publicBookingUrl as string,
+    hasEmployees: !!payload.hasEmployees, // Mapeo inicial desde el token si existiera
   };
 }
 
@@ -111,17 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      // Si el cambio viene de LS_ACCESS y es nulo, significa que hubo un logout en otra pestaña
-      if (event.key === LS_ACCESS && !event.newValue) {
-        setUser(null);
-      }
-
-      // Si se inició sesión en otra pestaña, sincronizar el usuario
-      if (event.key === LS_USER && event.newValue) {
-        setUser(JSON.parse(event.newValue) as SessionUser);
-      }
+      if (event.key === LS_ACCESS && !event.newValue) setUser(null);
+      if (event.key === LS_USER && event.newValue) setUser(JSON.parse(event.newValue) as SessionUser);
     };
-
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
@@ -168,14 +158,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const updateHasEmployees = useCallback(
+    (value: boolean) => {
+      updateUser({ hasEmployees: value });
+    },
+    [updateUser],
+  );
+
   const loginWithTokens = useCallback((accessToken: string, refreshToken: string) => {
     const u = parseToken(accessToken);
     persist(u, { accessToken, refreshToken });
   }, []);
 
   const value = useMemo<AuthCtx>(
-    () => ({ user, loading, login, signup, logout, updateUser, loginWithTokens }),
-    [user, loading, login, signup, logout, updateUser, loginWithTokens],
+    () => ({ user, loading, login, signup, logout, updateUser, updateHasEmployees, loginWithTokens }),
+    [user, loading, login, signup, logout, updateUser, updateHasEmployees, loginWithTokens],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
