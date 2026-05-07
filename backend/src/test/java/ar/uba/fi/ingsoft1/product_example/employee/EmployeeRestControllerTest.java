@@ -142,6 +142,24 @@ class EmployeeRestControllerTest {
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectsUpdateWithBlankName() throws Exception {
+        mockMvc.perform(patch("/employees/1")
+                        .content("{\"name\":\"\"}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectsUpdateWithInvalidContact() throws Exception {
+        mockMvc.perform(patch("/employees/1")
+                        .content("{\"contact\":\"contacto-invalido\"}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createAcceptsPhoneContact() throws Exception {
         var create = new EmployeeCreateDTO("Maria Lopez", "Recepcionista", "+54 11 2233-4455");
         var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "+54 11 2233-4455", true);
