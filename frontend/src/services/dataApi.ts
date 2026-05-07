@@ -1,14 +1,10 @@
 import { api } from "@/services/apiClient";
-import type { Appointment, Client, AppNotification } from "./types";
-
-export const appointmentsApi = {
-  list: () => api.get<Appointment[]>("/appointments"),
-};
-
+import type { Client, AppNotification } from "./types";
+ 
 export const clientsApi = {
   list: () => api.get<Client[]>("/clients"),
 };
-
+ 
 export const notificationsApi = {
   list: () => api.get<AppNotification[]>("/notifications"),
   markAllRead: () => api.post("/notifications/read-all"),
