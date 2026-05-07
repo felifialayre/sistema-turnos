@@ -8,6 +8,7 @@ const navItems = [
   { to: "/", label: "Dashboard", icon: "🏠", ready: true },
   { to: "/agenda", label: "Agenda", icon: "📅", ready: false },
   { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
+  { to: "/empleados", label: "Empleados", icon: "👤", ready: true },
   { to: "/clientes", label: "Clientes", icon: "👥", ready: false },
   { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: false },
   { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },

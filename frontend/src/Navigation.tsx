@@ -5,6 +5,7 @@ import { useAuth } from "@/models/auth/AuthContext";
 import ProtectedRoute from "@/models/auth/ProtectedRoute";
 import DashboardPage from "@/screens/Dashboard/DashboardPage";
 import EmailConfirmedPage from "@/screens/EmailConfirmed/EmailConfirmedPage";
+import EmployeesPage from "@/screens/Employees/EmployeesPage";
 import JornadaPage from "@/screens/Jornada/JornadaPage";
 import LoginPage from "@/screens/Login/LoginPage";
 import ServicesPage from "@/screens/Services/ServicesPage";
@@ -46,6 +47,7 @@ export default function Navigation() {
       >
         <Route path="/" element={<DashboardPage />} />
         <Route path="/servicios" element={<ServicesPage />} />
+        <Route path="/empleados" element={<EmployeesPage />} />
         <Route path="/jornada" element={<JornadaPage />} />
       </Route>
 
