@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
-    List<Employee> findByUser(User user);
+    List<Employee> findByUserAndDeletedFalse(User user);
 
-    List<Employee> findByUserAndActive(User user, Boolean active);
+    List<Employee> findByUserAndActiveAndDeletedFalse(User user, Boolean active);
 
-    Optional<Employee> findByIdAndUser(Long id, User user);
+    Optional<Employee> findByIdAndUserAndDeletedFalse(Long id, User user);
 }

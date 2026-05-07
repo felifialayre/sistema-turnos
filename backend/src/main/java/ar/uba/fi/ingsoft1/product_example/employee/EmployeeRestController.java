@@ -55,6 +55,20 @@ class EmployeeRestController {
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 
+    @PatchMapping("/{id}/deactivate")
+    public ResponseEntity<EmployeeDTO> deactivateEmployee(@PathVariable Long id) {
+        return employeeService.deactivateEmployee(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
+    @PatchMapping("/{id}/activate")
+    public ResponseEntity<EmployeeDTO> activateEmployee(@PathVariable Long id) {
+        return employeeService.activateEmployee(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEmployee(@PathVariable Long id) {

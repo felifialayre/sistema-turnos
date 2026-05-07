@@ -25,8 +25,8 @@ class EmployeeService {
         User currentUser = getCurrentUser();
 
         return filter.active()
-                .map(active -> employeeRepository.findByUserAndActive(currentUser, active))
-                .orElseGet(() -> employeeRepository.findByUser(currentUser))
+                .map(active -> employeeRepository.findByUserAndActiveAndDeletedFalse(currentUser, active))
+                .orElseGet(() -> employeeRepository.findByUserAndDeletedFalse(currentUser))
                 .stream()
                 .map(EmployeeDTO::new)
                 .toList();
@@ -34,7 +34,7 @@ class EmployeeService {
 
     public Optional<EmployeeDTO> getEmployeeById(Long id) {
         User currentUser = getCurrentUser();
-        return employeeRepository.findByIdAndUser(id, currentUser).map(EmployeeDTO::new);
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser).map(EmployeeDTO::new);
     }
 
     public EmployeeDTO createEmployee(EmployeeCreateDTO data) {
@@ -46,17 +46,39 @@ class EmployeeService {
     public Optional<EmployeeDTO> updateEmployee(Long id, EmployeeUpdateDTO update) {
         User currentUser = getCurrentUser();
 
-        return employeeRepository.findByIdAndUser(id, currentUser)
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
                 .map(update::applyTo)
                 .map(employeeRepository::save)
                 .map(EmployeeDTO::new);
     }
 
+    public Optional<EmployeeDTO> deactivateEmployee(Long id) {
+        return setEmployeeActive(id, false);
+    }
+
+    public Optional<EmployeeDTO> activateEmployee(Long id) {
+        return setEmployeeActive(id, true);
+    }
+
     public void deleteEmployee(Long id) {
         User currentUser = getCurrentUser();
-        Employee employee = employeeRepository.findByIdAndUser(id, currentUser)
+        Employee employee = employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        employeeRepository.delete(employee);
+        employee.setActive(false);
+        employee.setDeleted(true);
+        employeeRepository.save(employee);
+    }
+
+    private Optional<EmployeeDTO> setEmployeeActive(Long id, boolean active) {
+        User currentUser = getCurrentUser();
+
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> {
+                    employee.setActive(active);
+                    return employee;
+                })
+                .map(employeeRepository::save)
+                .map(EmployeeDTO::new);
     }
 
     private User getCurrentUser() {

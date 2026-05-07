@@ -39,11 +39,25 @@ public class Employee {
     @Column(nullable = false)
     private Boolean active;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private Boolean deleted = false;
+
+    public Employee(Long id, User user, String name, String role, String contact, Boolean active) {
+        this.id = id;
+        this.user = user;
+        this.name = name;
+        this.role = role;
+        this.contact = contact;
+        this.active = active;
+        this.deleted = false;
+    }
+
     public Employee(String name, String role, String contact, User user) {
         this.name = name;
         this.role = role;
         this.contact = contact;
         this.user = user;
         this.active = true;
+        this.deleted = false;
     }
 }
