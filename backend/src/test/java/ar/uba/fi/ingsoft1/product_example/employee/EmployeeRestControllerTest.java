@@ -189,6 +189,19 @@ class EmployeeRestControllerTest {
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void deactivateEmployeeFromActionEndpoint() throws Exception {
+        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", false);
+        when(employeeService.deactivateEmployee(1L)).thenReturn(Optional.of(result));
+
+        mockMvc.perform(patch("/employees/1/deactivate").contentType(MediaType.APPLICATION_JSON))
+                .andExpectAll(
+                        status().isOk(),
+                        jsonPath("$.active").value(false)
+                );
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void reactivateEmployeeSuccessfully() throws Exception {
         var update = new EmployeeUpdateDTO(null, null, null, true);
         var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
@@ -197,6 +210,19 @@ class EmployeeRestControllerTest {
         mockMvc.perform(patch("/employees/1")
                         .content("{\"active\":true}")
                         .contentType(MediaType.APPLICATION_JSON))
+                .andExpectAll(
+                        status().isOk(),
+                        jsonPath("$.active").value(true)
+                );
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void activateEmployeeFromActionEndpoint() throws Exception {
+        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
+        when(employeeService.activateEmployee(1L)).thenReturn(Optional.of(result));
+
+        mockMvc.perform(patch("/employees/1/activate").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
                         jsonPath("$.active").value(true)

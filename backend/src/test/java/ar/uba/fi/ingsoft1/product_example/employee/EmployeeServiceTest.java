@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,42 +81,42 @@ class EmployeeServiceTest {
     @Test
     void getEmployeesReturnsCurrentUserEmployees() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
-        when(employeeRepository.findByUser(adminUser)).thenReturn(List.of(employee));
+        when(employeeRepository.findByUserAndDeletedFalse(adminUser)).thenReturn(List.of(employee));
 
         var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()));
 
         assertEquals(1, result.size());
         assertEquals(NAME, result.get(0).name());
-        verify(employeeRepository).findByUser(adminUser);
+        verify(employeeRepository).findByUserAndDeletedFalse(adminUser);
     }
 
     @Test
     void getEmployeesCanFilterByActive() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
-        when(employeeRepository.findByUserAndActive(adminUser, false)).thenReturn(List.of(employee));
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(adminUser, false)).thenReturn(List.of(employee));
 
         var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false)));
 
         assertEquals(1, result.size());
         assertFalse(result.get(0).active());
-        verify(employeeRepository).findByUserAndActive(adminUser, false);
+        verify(employeeRepository).findByUserAndActiveAndDeletedFalse(adminUser, false);
     }
 
     @Test
     void getEmployeeByIdReturnsOnlyOwnEmployee() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
 
         var result = employeeService.getEmployeeById(ID);
 
         assertTrue(result.isPresent());
         assertEquals(NAME, result.get().name());
-        verify(employeeRepository).findByIdAndUser(ID, adminUser);
+        verify(employeeRepository).findByIdAndUserAndDeletedFalse(ID, adminUser);
     }
 
     @Test
     void getEmployeeByIdReturnsEmptyWhenEmployeeBelongsToAnotherAdmin() {
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.empty());
 
         assertTrue(employeeService.getEmployeeById(ID).isEmpty());
     }
@@ -123,11 +124,11 @@ class EmployeeServiceTest {
     @Test
     void deactivateEmployeeMarksItInactive() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
         var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
         when(employeeRepository.save(saved)).thenReturn(saved);
 
-        var result = employeeService.updateEmployee(ID, new EmployeeUpdateDTO(null, null, null, false));
+        var result = employeeService.deactivateEmployee(ID);
 
         assertFalse(result.orElseThrow().active());
         verify(employeeRepository).save(saved);
@@ -136,11 +137,11 @@ class EmployeeServiceTest {
     @Test
     void reactivateEmployeeMarksItActive() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
         var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
         when(employeeRepository.save(saved)).thenReturn(saved);
 
-        var result = employeeService.updateEmployee(ID, new EmployeeUpdateDTO(null, null, null, true));
+        var result = employeeService.activateEmployee(ID);
 
         assertTrue(result.orElseThrow().active());
         verify(employeeRepository).save(saved);
@@ -149,7 +150,7 @@ class EmployeeServiceTest {
     @Test
     void updateEmployeeNameRoleAndContact() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
         var saved = new Employee(ID, adminUser, "Carlos", "Barbero", "1122334455", true);
         when(employeeRepository.save(saved)).thenReturn(saved);
 
@@ -162,18 +163,21 @@ class EmployeeServiceTest {
     }
 
     @Test
-    void deleteEmployeeDeletesOnlyOwnEmployee() {
+    void deleteEmployeeMarksOnlyOwnEmployeeAsDeleted() {
         var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
 
         employeeService.deleteEmployee(ID);
 
-        verify(employeeRepository).delete(employee);
+        assertFalse(employee.getActive());
+        assertTrue(employee.getDeleted());
+        verify(employeeRepository).save(employee);
+        verify(employeeRepository, never()).delete(employee);
     }
 
     @Test
     void deleteEmployeeThrowsNotFoundWhenEmployeeDoesNotBelongToCurrentUser() {
-        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
+        when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.empty());
 
         var ex = assertThrows(ResponseStatusException.class, () -> employeeService.deleteEmployee(ID));
 
