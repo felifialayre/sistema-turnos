@@ -47,7 +47,10 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
+    // Para el endpoint de login, el 401 tiene mensajes descriptivos del backend — no interceptar
+    const isLoginEndpoint = path === "/sessions";
+
+    if (!isLoginEndpoint && (res.status === 401 || res.status === 403)) {
       throw new ApiError(res.status, "Sesión expirada. Iniciá sesión nuevamente para continuar.", data);
     }
 
@@ -55,10 +58,14 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       throw new ApiError(409, "Ya existe un servicio con ese nombre. Elegí otro nombre para continuar.", data);
     }
 
+    // Leer el mensaje del backend — puede ser texto plano o JSON con campo "message"
     const msg =
-      (data && typeof data === "object" && "message" in (data as Record<string, unknown>)
-        ? String((data as Record<string, unknown>).message)
-        : null) ?? `Error ${res.status}`;
+      typeof data === "string" && data.length > 0
+        ? data
+        : (data && typeof data === "object" && "message" in (data as Record<string, unknown>)
+            ? String((data as Record<string, unknown>).message)
+            : null) ?? `Error ${res.status}`;
+
     throw new ApiError(res.status, msg, data);
   }
   return data as T;
