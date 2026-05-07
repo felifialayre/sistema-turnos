@@ -19,13 +19,14 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const passwordValid = password.length >= 8;
   const blocked = attempts >= MAX_ATTEMPTS;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
     setError(null);
-    if (!emailValid || blocked) return;
+    if (!emailValid || !passwordValid || blocked) return;
 
     try {
       await login(email.trim(), password);
@@ -95,7 +96,9 @@ export default function LoginPage() {
                   onChange={(e) => { setEmail(e.target.value); setAttempts(0); setError(null); }}
                   required
                 />
-                {touched && !emailValid && <div className="invalid-feedback d-block">Ingresá un email válido.</div>}
+                {touched && !emailValid && (
+                  <div className="invalid-feedback d-block">Ingresá un email válido.</div>
+                )}
               </div>
 
               <div className="mb-4">
@@ -107,7 +110,7 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    className={`form-control ${touched && !password ? "is-invalid" : ""}`}
+                    className={`form-control ${touched && !passwordValid ? "is-invalid" : ""}`}
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setAttempts(0); setError(null); }}
                     required
@@ -117,7 +120,7 @@ export default function LoginPage() {
                     type="button"
                     className="btn btn-outline-secondary"
                     style={{
-                      borderColor: touched && !password ? "var(--error)" : "var(--gray-200)",
+                      borderColor: touched && !passwordValid ? "var(--bs-danger)" : "var(--gray-200)",
                       background: "#fff",
                       color: "var(--gray-600)",
                       borderLeft: "none"
@@ -129,8 +132,10 @@ export default function LoginPage() {
                   </button>
                 </div>
 
-                {touched && !password && (
-                  <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>Ingresá tu contraseña.</div>
+                {touched && !passwordValid && (
+                  <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>
+                    La contraseña debe tener al menos 8 caracteres.
+                  </div>
                 )}
               </div>
 

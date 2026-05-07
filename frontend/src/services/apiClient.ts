@@ -47,7 +47,6 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    // Para el endpoint de login, el 401 tiene mensajes descriptivos del backend — no interceptar
     const isLoginEndpoint = path === "/sessions";
 
     if (!isLoginEndpoint && (res.status === 401 || res.status === 403)) {
@@ -58,7 +57,6 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       throw new ApiError(409, "Ya existe un servicio con ese nombre. Elegí otro nombre para continuar.", data);
     }
 
-    // Leer el mensaje del backend — puede ser texto plano o JSON con campo "message"
     const msg =
       typeof data === "string" && data.length > 0
         ? data
