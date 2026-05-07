@@ -6,5 +6,11 @@ public record JwtUserDetails (
         String username,
         UserRole role,
         String category,
-        String name
-) {}
+        String name,
+        String telegramBotLink,
+        String publicBookingUrl
+) {
+    public JwtUserDetails(String username, UserRole role, String category, String name) {
+        this(username, role, category, name, null, null);
+    }
+}

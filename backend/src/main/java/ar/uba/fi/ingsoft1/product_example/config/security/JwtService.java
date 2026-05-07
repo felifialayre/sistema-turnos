@@ -40,6 +40,8 @@ public class JwtService {
                 .claim("role", claims.role())
                 .claim("category", claims.category())
                 .claim("name", claims.name())
+                .claim("telegramBotLink", claims.telegramBotLink())
+                .claim("publicBookingUrl", claims.publicBookingUrl())
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
     }
@@ -56,7 +58,10 @@ public class JwtService {
                     && claims.get("category") instanceof String category
                     && claims.get("name") instanceof String name
             ) {
-                return Optional.of(new JwtUserDetails(subject, UserRole.valueOf(role), category, name));
+                String telegramBotLink = claims.get("telegramBotLink", String.class);
+                String publicBookingUrl = claims.get("publicBookingUrl", String.class);
+
+                return Optional.of(new JwtUserDetails(subject, UserRole.valueOf(role), category, name, telegramBotLink, publicBookingUrl));
             }
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
