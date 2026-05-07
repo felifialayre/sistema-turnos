@@ -1,8 +1,10 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 record EmployeeUpdateDTO(
+        @Pattern(regexp = ".*\\S.*", message = "El nombre es obligatorio")
         @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
         String name,
 
