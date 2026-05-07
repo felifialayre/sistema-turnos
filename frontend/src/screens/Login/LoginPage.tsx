@@ -16,7 +16,8 @@ export default function LoginPage() {
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
-
+  const [showPassword, setShowPassword] = useState(false);
+  
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const blocked = attempts >= MAX_ATTEMPTS;
 
@@ -86,18 +87,37 @@ export default function LoginPage() {
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>
                   Contraseña
                 </label>
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  className={`form-control ${touched && !password ? "is-invalid" : ""}`}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                {touched && !password && <div className="invalid-feedback d-block">Ingresá tu contraseña.</div>}
-              </div>
 
+                <div className="input-group">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    className={`form-control ${touched && !password ? "is-invalid" : ""}`}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    style={{ borderRight: "none" }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    style={{ 
+                      borderColor: touched && !password ? "var(--error)" : "var(--gray-200)", 
+                      background: "#fff", 
+                      color: "var(--gray-600)",
+                      borderLeft: "none"
+                    }}
+                    onClick={() => setShowPassword(!showPassword)}
+                    tabIndex={-1}
+                  >
+                    {showPassword ? "Ocultar" : "Mostrar"}
+                  </button>
+                </div>
+
+                {touched && !password && (
+                  <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>Ingresá tu contraseña.</div>
+                )}
+              </div>
               <button type="submit" className="btn-teal" disabled={loading || blocked}>
                 {loading ? "Ingresando…" : "Iniciar sesión"}
               </button>
