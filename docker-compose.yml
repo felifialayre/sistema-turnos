@@ -40,6 +40,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: "${DB_APP_PASSWORD}"
       SPRING_DATASOURCE_URL: "jdbc:postgresql://db:5432/products"
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.postgresql.Driver"
+      APP_API_URL: "${EXTERNAL_URL}/api"
+      APP_FRONTEND_URL: "${EXTERNAL_URL}"
 
   frontend:
     build: ./frontend
@@ -62,3 +64,4 @@ services:
       - "${DOCKER_SOCKET}:/var/run/docker.sock"
     environment:
       DOZZLE_BASE: /logs
+      

@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -9,22 +10,25 @@ import org.springframework.stereotype.Service;
 public class EmailService {
 
     private final JavaMailSender mailSender;
+    private final String apiUrl;
 
-    public EmailService(JavaMailSender mailSender) {
+    public EmailService(
+            JavaMailSender mailSender,
+            @Value("${app.api.url}") String apiUrl
+    ) {
         this.mailSender = mailSender;
+        this.apiUrl = apiUrl;
     }
 
     public void sendConfirmationEmail(String to, String token) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom("grupo12ids@gmail.com"); 
+            message.setFrom("grupo12ids@gmail.com");
             message.setTo(to);
-            message.setSubject("¡Bienvenido/a!"); 
-            
-            String url = "http://localhost:20000/api/users/confirm?token=" + token;
-            // String url = "http://localhost:8080/users/confirm?token=" + token;
-            
-            // cuerpo del mensaje 
+            message.setSubject("¡Bienvenido/a!");
+
+            String url = apiUrl + "/users/confirm?token=" + token;
+
             message.setText(
                 "Hola \n\n" +
                 "¡Qué alegría tenerte en nuestra plataforma! Estás a un solo paso de empezar.\n\n" +
@@ -35,9 +39,8 @@ public class EmailService {
 
             mailSender.send(message);
             System.out.println("Email enviado exitosamente a: " + to);
-            
+
         } catch (MailException e) {
-            // en caso de error, se imprime.
             System.err.println("Error al enviar el email: " + e.getMessage());
             e.printStackTrace();
         }
