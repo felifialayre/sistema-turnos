@@ -1,0 +1,192 @@
+package ar.uba.fi.ingsoft1.product_example.employee;
+
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class EmployeeServiceTest {
+
+    private EmployeeRepository employeeRepository;
+    private UserRepository userRepository;
+    private EmployeeService employeeService;
+
+    private static final long ID = 1L;
+    private static final String ADMIN_EMAIL = "admin@prestador.com";
+    private static final String OTHER_ADMIN_EMAIL = "otro@prestador.com";
+    private static final String NAME = "Maria Lopez";
+    private static final String ROLE = "Recepcionista";
+    private static final String CONTACT = "maria@mail.com";
+
+    private User adminUser;
+    private User otherAdminUser;
+
+    @BeforeEach
+    void setup() {
+        employeeRepository = mock(EmployeeRepository.class);
+        userRepository = mock(UserRepository.class);
+
+        adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
+        adminUser.setId(1L);
+        otherAdminUser = new User(OTHER_ADMIN_EMAIL, "password123", UserRole.ADMIN, "Ana", "Psicología");
+        otherAdminUser.setId(2L);
+
+        when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.of(adminUser));
+        when(userRepository.findByUsername(OTHER_ADMIN_EMAIL)).thenReturn(Optional.of(otherAdminUser));
+
+        mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
+
+        employeeService = new EmployeeService(employeeRepository, userRepository);
+    }
+
+    private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {
+        JwtUserDetails principal = new JwtUserDetails(email, role, rubro, nombre);
+        Authentication auth = mock(Authentication.class);
+        when(auth.getPrincipal()).thenReturn(principal);
+        SecurityContext ctx = mock(SecurityContext.class);
+        when(ctx.getAuthentication()).thenReturn(auth);
+        SecurityContextHolder.setContext(ctx);
+    }
+
+    @Test
+    void createWritesEmployeeForCurrentUser() {
+        var employee = new Employee(NAME, ROLE, CONTACT, adminUser);
+        var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.save(employee)).thenReturn(saved);
+
+        var result = employeeService.createEmployee(new EmployeeCreateDTO(NAME, ROLE, CONTACT));
+
+        assertEquals(new EmployeeDTO(ID, NAME, ROLE, CONTACT, true), result);
+        verify(employeeRepository).save(employee);
+    }
+
+    @Test
+    void getEmployeesReturnsCurrentUserEmployees() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.findByUser(adminUser)).thenReturn(List.of(employee));
+
+        var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()));
+
+        assertEquals(1, result.size());
+        assertEquals(NAME, result.get(0).name());
+        verify(employeeRepository).findByUser(adminUser);
+    }
+
+    @Test
+    void getEmployeesCanFilterByActive() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
+        when(employeeRepository.findByUserAndActive(adminUser, false)).thenReturn(List.of(employee));
+
+        var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false)));
+
+        assertEquals(1, result.size());
+        assertFalse(result.get(0).active());
+        verify(employeeRepository).findByUserAndActive(adminUser, false);
+    }
+
+    @Test
+    void getEmployeeByIdReturnsOnlyOwnEmployee() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+
+        var result = employeeService.getEmployeeById(ID);
+
+        assertTrue(result.isPresent());
+        assertEquals(NAME, result.get().name());
+        verify(employeeRepository).findByIdAndUser(ID, adminUser);
+    }
+
+    @Test
+    void getEmployeeByIdReturnsEmptyWhenEmployeeBelongsToAnotherAdmin() {
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
+
+        assertTrue(employeeService.getEmployeeById(ID).isEmpty());
+    }
+
+    @Test
+    void deactivateEmployeeMarksItInactive() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
+        when(employeeRepository.save(saved)).thenReturn(saved);
+
+        var result = employeeService.updateEmployee(ID, new EmployeeUpdateDTO(null, null, null, false));
+
+        assertFalse(result.orElseThrow().active());
+        verify(employeeRepository).save(saved);
+    }
+
+    @Test
+    void reactivateEmployeeMarksItActive() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.save(saved)).thenReturn(saved);
+
+        var result = employeeService.updateEmployee(ID, new EmployeeUpdateDTO(null, null, null, true));
+
+        assertTrue(result.orElseThrow().active());
+        verify(employeeRepository).save(saved);
+    }
+
+    @Test
+    void updateEmployeeNameRoleAndContact() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+        var saved = new Employee(ID, adminUser, "Carlos", "Barbero", "1122334455", true);
+        when(employeeRepository.save(saved)).thenReturn(saved);
+
+        var result = employeeService.updateEmployee(ID,
+                new EmployeeUpdateDTO("Carlos", "Barbero", "1122334455", null));
+
+        assertEquals("Carlos", result.orElseThrow().name());
+        assertEquals("Barbero", result.orElseThrow().role());
+        assertEquals("1122334455", result.orElseThrow().contact());
+    }
+
+    @Test
+    void deleteEmployeeDeletesOnlyOwnEmployee() {
+        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(employee));
+
+        employeeService.deleteEmployee(ID);
+
+        verify(employeeRepository).delete(employee);
+    }
+
+    @Test
+    void deleteEmployeeThrowsNotFoundWhenEmployeeDoesNotBelongToCurrentUser() {
+        when(employeeRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
+
+        var ex = assertThrows(ResponseStatusException.class, () -> employeeService.deleteEmployee(ID));
+
+        assertEquals(404, ex.getStatusCode().value());
+    }
+
+    @Test
+    void createThrowsUnauthorizedWhenCurrentUserDoesNotExist() {
+        when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.empty());
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> employeeService.createEmployee(new EmployeeCreateDTO(NAME, ROLE, CONTACT)));
+
+        assertEquals(401, ex.getStatusCode().value());
+    }
+}

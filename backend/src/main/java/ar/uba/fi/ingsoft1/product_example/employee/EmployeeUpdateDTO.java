@@ -1,0 +1,33 @@
+package ar.uba.fi.ingsoft1.product_example.employee;
+
+import jakarta.validation.constraints.Size;
+
+record EmployeeUpdateDTO(
+        @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
+        String name,
+
+        @Size(max = 100, message = "El rol no puede superar los 100 caracteres")
+        String role,
+
+        @EmployeeContact
+        @Size(max = 120)
+        String contact,
+
+        Boolean active
+) {
+    public Employee applyTo(Employee employee) {
+        if (name != null) {
+            employee.setName(name);
+        }
+        if (role != null) {
+            employee.setRole(role);
+        }
+        if (contact != null) {
+            employee.setContact(contact);
+        }
+        if (active != null) {
+            employee.setActive(active);
+        }
+        return employee;
+    }
+}
