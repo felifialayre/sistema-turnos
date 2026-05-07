@@ -2,8 +2,10 @@ package ar.uba.fi.ingsoft1.product_example.user;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -28,8 +30,25 @@ class UserService implements UserDetailsService {
     private final UserRepository userRepository;
     private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
+    private final String frontendUrl;
 
     @Autowired
+    UserService(
+            JwtService jwtService,
+            PasswordEncoder passwordEncoder,
+            UserRepository userRepository,
+            RefreshTokenService refreshTokenService,
+            EmailService emailService,
+            @Value("${app.frontend.url}") String frontendUrl
+    ) {
+        this.jwtService = jwtService;
+        this.passwordEncoder = passwordEncoder;
+        this.userRepository = userRepository;
+        this.refreshTokenService = refreshTokenService;
+        this.emailService = emailService;
+        this.frontendUrl = frontendUrl;
+    }
+
     UserService(
             JwtService jwtService,
             PasswordEncoder passwordEncoder,
@@ -42,6 +61,7 @@ class UserService implements UserDetailsService {
         this.userRepository = userRepository;
         this.refreshTokenService = refreshTokenService;
         this.emailService = emailService;
+        this.frontendUrl = "http://localhost:5173"; // mock value for tests
     }
 
     @Override
@@ -56,11 +76,23 @@ class UserService implements UserDetailsService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El email ya se encuentra registrado.");
         }
         var user = data.asUser(passwordEncoder::encode);
+
+        String token = UUID.randomUUID().toString().substring(0, 8);
+        user.setTelegramToken(token);
+        user.setTelegramBotLink("https://t.me/SistemaTurnosG12Bot?start=" + token);
+        user.setPublicBookingUrl(this.frontendUrl + "/reservar/" + user.getUsername().split("@")[0]);
+        
         user.setEnabled(false);
         userRepository.save(user);
 
         String confirmationToken = jwtService.createToken(
-                new JwtUserDetails(user.getUsername(), user.getRole(), user.getRubro(), user.getNombre())
+                new JwtUserDetails(
+                    user.getUsername(),
+                    user.getRole(),
+                    user.getRubro(),
+                    user.getNombre(),
+                    user.getTelegramBotLink(),
+                    user.getPublicBookingUrl())
         );
         emailService.sendConfirmationEmail(user.getUsername(), confirmationToken);
 
@@ -130,7 +162,9 @@ class UserService implements UserDetailsService {
                 user.getUsername(),
                 user.getRole(),
                 user.getRubro(),
-                user.getNombre()
+                user.getNombre(),
+                user.getTelegramBotLink(),
+                user.getPublicBookingUrl()
         ));
         RefreshToken refreshToken = refreshTokenService.createFor(user);
         return new TokenDTO(accessToken, refreshToken.value());

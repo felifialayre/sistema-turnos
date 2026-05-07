@@ -41,16 +41,21 @@ public class User implements UserDetails, UserCredentials {
     private String nombre;
     private String rubro;
 
+    @Column(unique = true)
+    private String telegramToken;
+
+    private String telegramBotLink;
+    private String publicBookingUrl;
+
+
     @Column(nullable = false)
     private int failedAttempts = 0;
 
     private LocalDateTime lockUntil;
 
-    // false hasta que confirme el email
     @Column(nullable = false)
     private boolean enabled = false;
 
-    // Constructor para el registro del Prestador
     public User(String username, String password, UserRole role, String nombre, String rubro) {
         this.username = username;
         this.password = password;
@@ -60,7 +65,6 @@ public class User implements UserDetails, UserCredentials {
         this.enabled = false;
     }
 
-    // Constructor para tests (habilitado por defecto)
     public User(String username, String password, UserRole role) {
         this.username = username;
         this.password = password;
