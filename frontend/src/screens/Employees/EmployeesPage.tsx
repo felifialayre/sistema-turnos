@@ -1,0 +1,272 @@
+import { type FormEvent, useEffect, useState } from "react";
+import { Alert, Modal } from "react-bootstrap";
+
+import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
+import type { Employee } from "@/services/types";
+
+interface FormState {
+  name: string;
+  role: string;
+  contact: string;
+}
+
+const empty: FormState = { name: "", role: "", contact: "" };
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phonePattern = /^\+?[0-9][0-9\s().-]{6,19}$/;
+
+function isValidContact(contact: string) {
+  return emailPattern.test(contact) || phonePattern.test(contact);
+}
+
+export default function EmployeesPage() {
+  const [items, setItems] = useState<Employee[]>([]);
+  const [showModal, setShow] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [form, setForm] = useState<FormState>(empty);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const reload = () => employeesApi.list().then(setItems);
+
+  useEffect(() => {
+    reload().catch((err) => setError(err instanceof Error ? err.message : "Error al cargar empleados"));
+
+    const handleSync = (e: StorageEvent) => {
+      if (e.key === LS_EMPLOYEES_SYNC) {
+        reload().catch((err) => setError(err instanceof Error ? err.message : "Error al cargar empleados"));
+      }
+    };
+
+    window.addEventListener("storage", handleSync);
+    return () => window.removeEventListener("storage", handleSync);
+  }, []);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(empty);
+    setError(null);
+    setShow(true);
+  };
+
+  const openEdit = (employee: Employee) => {
+    setEditing(employee);
+    setForm({ name: employee.name, role: employee.role, contact: employee.contact });
+    setError(null);
+    setShow(true);
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const name = form.name.trim();
+    const role = form.role.trim();
+    const contact = form.contact.trim();
+
+    if (!name) return setError("El nombre no puede estar vacío.");
+    if (!role) return setError("El rol no puede estar vacío.");
+    if (!contact) return setError("El contacto no puede estar vacío.");
+    if (!isValidContact(contact)) return setError("El contacto debe ser un email o teléfono válido.");
+
+    setLoading(true);
+    try {
+      if (editing) await employeesApi.update(editing.id, { name, role, contact });
+      else await employeesApi.create({ name, role, contact });
+      await reload();
+      setShow(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al guardar el empleado");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggle = async (employee: Employee) => {
+    setError(null);
+    setLoading(true);
+    try {
+      if (employee.active) await employeesApi.deactivate(employee.id);
+      else await employeesApi.activate(employee.id);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al actualizar el empleado");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async (employee: Employee) => {
+    if (!window.confirm(`¿Estás seguro que querés borrar a "${employee.name}"?`)) return;
+    setError(null);
+    setLoading(true);
+    try {
+      await employeesApi.del(employee.id);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al borrar el empleado");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sortedItems = [...items].sort((a, b) => {
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  return (
+    <div className="container-fluid p-0">
+      <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+        <div>
+          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+            Empleados
+          </h1>
+          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+            {items.length} {items.length === 1 ? "empleado" : "empleados"} · {items.filter((e) => e.active).length}{" "}
+            activos
+          </p>
+        </div>
+        <button className="btn-teal" onClick={openCreate}>
+          + Nuevo empleado
+        </button>
+      </div>
+
+      {error && !showModal && (
+        <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+          {error}
+        </Alert>
+      )}
+
+      {items.length === 0 ? (
+        <div className="card-soft p-4 text-center">
+          <p className="mb-3" style={{ color: "var(--gray-600)" }}>
+            Todavía no creaste ningún empleado.
+          </p>
+          <button className="btn-teal" onClick={openCreate}>
+            Crear el primero
+          </button>
+        </div>
+      ) : (
+        <div className="card-soft p-0">
+          <div className="table-responsive">
+            <table className="table align-middle mb-0">
+              <thead>
+                <tr style={{ fontSize: 12, color: "var(--gray-400)", textTransform: "uppercase" }}>
+                  <th className="ps-4">Empleado</th>
+                  <th>Rol</th>
+                  <th>Contacto</th>
+                  <th>Estado</th>
+                  <th className="text-end pe-4">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedItems.map((employee) => (
+                  <tr key={employee.id}>
+                    <td className="ps-4 fw-medium" style={{ opacity: employee.active ? 1 : 0.5 }}>
+                      {employee.name}
+                    </td>
+                    <td style={{ opacity: employee.active ? 1 : 0.5 }}>{employee.role}</td>
+                    <td style={{ opacity: employee.active ? 1 : 0.5 }}>{employee.contact}</td>
+                    <td>
+                      <span className={`chip ${employee.active ? "" : "chip-muted"}`}>
+                        {employee.active ? "activo" : "inactivo"}
+                      </span>
+                    </td>
+                    <td className="text-end pe-4">
+                      <button
+                        className="btn btn-link p-0 me-3"
+                        style={{ color: "var(--error)", fontWeight: 500, textDecoration: "none" }}
+                        onClick={() => handleDelete(employee)}
+                        disabled={loading}
+                      >
+                        Borrar
+                      </button>
+                      <button
+                        className="btn btn-link p-0 me-3"
+                        style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
+                        onClick={() => openEdit(employee)}
+                        disabled={loading}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        className="btn btn-link p-0"
+                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
+                        onClick={() => toggle(employee)}
+                        disabled={loading}
+                      >
+                        {employee.active ? "Desactivar" : "Activar"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <Modal show={showModal} onHide={() => setShow(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: 18 }}>{editing ? "Editar empleado" : "Nuevo empleado"}</Modal.Title>
+        </Modal.Header>
+        <form onSubmit={submit}>
+          <Modal.Body>
+            {error && (
+              <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+                {error}
+              </Alert>
+            )}
+            <div className="mb-3">
+              <label className="form-label" style={{ fontSize: 12 }}>
+                Nombre
+              </label>
+              <input
+                className="form-control"
+                value={form.name}
+                maxLength={100}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+            <div className="mb-3">
+              <label className="form-label" style={{ fontSize: 12 }}>
+                Rol
+              </label>
+              <input
+                className="form-control"
+                value={form.role}
+                maxLength={100}
+                onChange={(e) => setForm({ ...form, role: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="form-label" style={{ fontSize: 12 }}>
+                Contacto
+              </label>
+              <input
+                className="form-control"
+                value={form.contact}
+                maxLength={120}
+                placeholder="mail@ejemplo.com o +54 11 1234-5678"
+                onChange={(e) => setForm({ ...form, contact: e.target.value })}
+              />
+            </div>
+          </Modal.Body>
+          <Modal.Footer>
+            <button
+              type="button"
+              className="btn btn-link"
+              style={{ color: "var(--gray-600)" }}
+              onClick={() => setShow(false)}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn-teal" disabled={loading}>
+              {loading ? "Guardando..." : "Guardar"}
+            </button>
+          </Modal.Footer>
+        </form>
+      </Modal>
+    </div>
+  );
+}
