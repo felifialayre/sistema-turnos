@@ -10,6 +10,10 @@ export default function DashboardPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [showVerified, setShowVerified] = useState(false);
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    alert("¡Copiado al portapapeles!");
+  };
 
   useEffect(() => {
     if (searchParams.get("verified") === "true") {
@@ -127,6 +131,53 @@ export default function DashboardPage() {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="row g-3 mt-4">
+        <div className="col-12 col-lg-6">
+          <div className="card-soft p-4">
+            <h5 className="fw-bold mb-3">🤖 Tu Bot de Telegram</h5>
+            <p className="text-muted small">Compartí este link con tus clientes para que reserven vía Telegram.</p>
+            <div className="input-group mb-2">
+              <input 
+                type="text" 
+                className="form-control bg-light" 
+                value={user?.telegramBotLink || ""} 
+                readOnly 
+              />
+              <button 
+                className="btn btn-outline-teal" 
+                onClick={() => copyToClipboard(user?.telegramBotLink || "")}
+              >
+                Copiar
+              </button>
+            </div>
+            <a href={user?.telegramBotLink} target="_blank" rel="noreferrer" className="small text-teal-600">
+              Probar mi bot →
+            </a>
+          </div>
+        </div>
+
+        <div className="col-12 col-lg-6">
+          <div className="card-soft p-4">
+            <h5 className="fw-bold mb-3">🌐 Página de Reservas</h5>
+            <p className="text-muted small">Link directo a tu catálogo web para redes sociales.</p>
+            <div className="input-group">
+              <input 
+                type="text" 
+                className="form-control bg-light" 
+                value={user?.publicBookingUrl || ""} 
+                readOnly 
+              />
+              <button 
+                className="btn btn-outline-teal" 
+                onClick={() => copyToClipboard(user?.publicBookingUrl || "")}
+              >
+                Copiar
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

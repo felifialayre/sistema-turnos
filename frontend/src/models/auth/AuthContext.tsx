@@ -11,6 +11,8 @@ export interface SessionUser {
   rubro: string;
   role: UserRole;
   hasEmployees?: boolean;
+  telegramBotLink?: string;
+  publicBookingUrl?: string;
 }
 
 interface TokenResponse {
@@ -98,6 +100,8 @@ function parseToken(accessToken: string): SessionUser {
     nombre: typeof payload.name === "string" ? payload.name : payload.sub.split("@")[0],
     rubro: typeof payload.category === "string" ? payload.category : "Sin definir",
     role: payload.role === "ADMIN" ? "ADMIN" : "USER",
+    telegramBotLink: payload.telegramBotLink as string,
+    publicBookingUrl: payload.publicBookingUrl as string,
   };
 }
 
