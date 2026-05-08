@@ -1,6 +1,12 @@
 import { api } from "@/services/apiClient";
 
-import type { Employee, EmployeeServiceRemovalImpact, Service } from "./types";
+import type {
+  Employee,
+  EmployeeAvailabilityConfig,
+  EmployeeAvailabilityImpact,
+  EmployeeServiceRemovalImpact,
+  Service,
+} from "./types";
 
 export const LS_EMPLOYEES_SYNC = "sync_employees_list";
 
@@ -35,6 +41,17 @@ export const employeesApi = {
 
   removalImpact: (employeeId: string, serviceId: string) =>
     api.get<EmployeeServiceRemovalImpact>(`/employees/${employeeId}/services/${serviceId}/removal-impact`),
+
+  availability: (id: string) => api.get<EmployeeAvailabilityConfig[]>(`/employees/${id}/availability`),
+
+  updateAvailability: async (id: string, data: EmployeeAvailabilityConfig[]) => {
+    const res = await api.put<EmployeeAvailabilityConfig[]>(`/employees/${id}/availability`, data);
+    syncEmployees();
+    return res;
+  },
+
+  availabilityImpact: (id: string, data: EmployeeAvailabilityConfig[]) =>
+    api.post<EmployeeAvailabilityImpact>(`/employees/${id}/availability/impact`, data),
 
   activate: async (id: string) => {
     const res = await api.patch<Employee>(`/employees/${id}/activate`);

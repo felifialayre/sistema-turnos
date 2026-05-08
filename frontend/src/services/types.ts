@@ -17,6 +17,36 @@ export interface Employee {
 export interface EmployeeServiceRemovalImpact {
   affectedFutureAppointments: number;
 }
+
+export interface EmployeeAvailabilityConfig {
+  id: number | null;
+  dayOfWeek: number;
+  active: boolean;
+  startTime: string;
+  endTime: string;
+  pauseMinutes: number;
+}
+
+export interface EmployeeAvailabilityImpactAppointment {
+  id: number;
+  catalogServiceId: number;
+  serviceName: string;
+  employeeId: number | null;
+  employeeName: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  clientName: string;
+  clientEmail: string | null;
+  clientPhone: string | null;
+  internalNote: string | null;
+  createdManually: boolean;
+}
+
+export interface EmployeeAvailabilityImpact {
+  affectedFutureAppointments: number;
+  appointmentsOutsideAvailability: EmployeeAvailabilityImpactAppointment[];
+}
  
 export interface Client {
   id: string;
