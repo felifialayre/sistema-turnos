@@ -131,6 +131,7 @@ export default function AgendaPage() {
               <div className="col-6">
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>Fecha</label>
                 <input type="date" className="form-control" value={form.date}
+                  min={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => handleFormChange("date", e.target.value)} />
               </div>
               <div className="col-6">
