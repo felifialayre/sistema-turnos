@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -28,6 +29,7 @@ class EmployeeServiceTest {
 
     private EmployeeRepository employeeRepository;
     private CatalogServiceRepository catalogServiceRepository;
+    private AppointmentRepository appointmentRepository;
     private UserRepository userRepository;
     private EmployeeService employeeService;
 
@@ -45,6 +47,7 @@ class EmployeeServiceTest {
     void setup() {
         employeeRepository = mock(EmployeeRepository.class);
         catalogServiceRepository = mock(CatalogServiceRepository.class);
+        appointmentRepository = mock(AppointmentRepository.class);
         userRepository = mock(UserRepository.class);
 
         adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
@@ -57,7 +60,7 @@ class EmployeeServiceTest {
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        employeeService = new EmployeeService(employeeRepository, catalogServiceRepository, userRepository);
+        employeeService = new EmployeeService(employeeRepository, catalogServiceRepository, appointmentRepository, userRepository);
     }
 
     private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {
