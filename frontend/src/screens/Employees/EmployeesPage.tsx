@@ -21,6 +21,7 @@ function isValidContact(contact: string) {
 export default function EmployeesPage() {
   const [items, setItems] = useState<Employee[]>([]);
   const [showModal, setShow] = useState(false);
+  const [servicesModalEmployee, setServicesModalEmployee] = useState<Employee | null>(null);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<FormState>(empty);
   const [error, setError] = useState<string | null>(null);
@@ -183,6 +184,14 @@ export default function EmployeesPage() {
                       </button>
                       <button
                         className="btn btn-link p-0 me-3"
+                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
+                        onClick={() => setServicesModalEmployee(employee)}
+                        disabled={loading}
+                      >
+                        Servicios
+                      </button>
+                      <button
+                        className="btn btn-link p-0 me-3"
                         style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
                         onClick={() => openEdit(employee)}
                         disabled={loading}
@@ -266,6 +275,27 @@ export default function EmployeesPage() {
             </button>
           </Modal.Footer>
         </form>
+      </Modal>
+
+      <Modal show={Boolean(servicesModalEmployee)} onHide={() => setServicesModalEmployee(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: 18 }}>Servicios de {servicesModalEmployee?.name}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
+            Seleccioná los servicios que puede atender este empleado.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <button
+            type="button"
+            className="btn btn-link"
+            style={{ color: "var(--gray-600)" }}
+            onClick={() => setServicesModalEmployee(null)}
+          >
+            Cerrar
+          </button>
+        </Modal.Footer>
       </Modal>
     </div>
   );
