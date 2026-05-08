@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
 import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
-import type { Employee } from "@/services/types";
+import { servicesApi } from "@/services/servicesApi";
+import type { Employee, Service } from "@/services/types";
 
 interface FormState {
   name: string;
@@ -22,6 +23,10 @@ export default function EmployeesPage() {
   const [items, setItems] = useState<Employee[]>([]);
   const [showModal, setShow] = useState(false);
   const [servicesModalEmployee, setServicesModalEmployee] = useState<Employee | null>(null);
+  const [catalogServices, setCatalogServices] = useState<Service[]>([]);
+  const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [servicesError, setServicesError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<FormState>(empty);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +46,23 @@ export default function EmployeesPage() {
     window.addEventListener("storage", handleSync);
     return () => window.removeEventListener("storage", handleSync);
   }, []);
+
+  useEffect(() => {
+    if (!servicesModalEmployee) return;
+
+    setServicesLoading(true);
+    setServicesError(null);
+
+    Promise.all([servicesApi.list(), employeesApi.assignedServices(servicesModalEmployee.id)])
+      .then(([services, assignedServices]) => {
+        setCatalogServices(
+          services.filter((service) => service.active).sort((a, b) => a.name.localeCompare(b.name)),
+        );
+        setAssignedServiceIds(new Set(assignedServices.map((service) => service.id)));
+      })
+      .catch((err) => setServicesError(err instanceof Error ? err.message : "Error al cargar servicios"))
+      .finally(() => setServicesLoading(false));
+  }, [servicesModalEmployee]);
 
   const openCreate = () => {
     setEditing(null);
@@ -282,9 +304,39 @@ export default function EmployeesPage() {
           <Modal.Title style={{ fontSize: 18 }}>Servicios de {servicesModalEmployee?.name}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
-            Seleccioná los servicios que puede atender este empleado.
-          </p>
+          {servicesError && (
+            <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+              {servicesError}
+            </Alert>
+          )}
+
+          {servicesLoading ? (
+            <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
+              Cargando servicios...
+            </p>
+          ) : catalogServices.length === 0 ? (
+            <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
+              No hay servicios activos para asignar.
+            </p>
+          ) : (
+            <div className="d-grid gap-2">
+              {catalogServices.map((service) => (
+                <label
+                  key={service.id}
+                  className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
+                  style={{ cursor: "default" }}
+                >
+                  <span>
+                    <span className="d-block fw-medium">{service.name}</span>
+                    <span style={{ color: "var(--gray-500)", fontSize: 12 }}>
+                      {service.durationMinutes} min · ${service.price}
+                    </span>
+                  </span>
+                  <input type="checkbox" checked={assignedServiceIds.has(service.id)} readOnly />
+                </label>
+              ))}
+            </div>
+          )}
         </Modal.Body>
         <Modal.Footer>
           <button
