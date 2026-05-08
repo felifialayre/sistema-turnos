@@ -23,6 +23,7 @@ export default function EmployeesPage() {
   const [items, setItems] = useState<Employee[]>([]);
   const [showModal, setShow] = useState(false);
   const [servicesModalEmployee, setServicesModalEmployee] = useState<Employee | null>(null);
+  const [availabilityModalEmployee, setAvailabilityModalEmployee] = useState<Employee | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
   const [originalAssignedServiceIds, setOriginalAssignedServiceIds] = useState<Set<string>>(new Set());
@@ -267,6 +268,14 @@ export default function EmployeesPage() {
                       </button>
                       <button
                         className="btn btn-link p-0 me-3"
+                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
+                        onClick={() => setAvailabilityModalEmployee(employee)}
+                        disabled={loading}
+                      >
+                        Disponibilidad
+                      </button>
+                      <button
+                        className="btn btn-link p-0 me-3"
                         style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
                         onClick={() => openEdit(employee)}
                         disabled={loading}
@@ -413,6 +422,27 @@ export default function EmployeesPage() {
             disabled={servicesLoading || servicesSaving || servicesCheckingImpact}
           >
             {servicesSaving ? "Guardando..." : servicesCheckingImpact ? "Consultando..." : "Guardar"}
+          </button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={Boolean(availabilityModalEmployee)} onHide={() => setAvailabilityModalEmployee(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: 18 }}>Disponibilidad de {availabilityModalEmployee?.name}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
+            Configurá los días, horarios y pausas de este empleado.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <button
+            type="button"
+            className="btn btn-link"
+            style={{ color: "var(--gray-600)" }}
+            onClick={() => setAvailabilityModalEmployee(null)}
+          >
+            Cerrar
           </button>
         </Modal.Footer>
       </Modal>
