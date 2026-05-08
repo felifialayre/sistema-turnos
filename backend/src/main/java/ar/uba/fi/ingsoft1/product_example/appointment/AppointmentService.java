@@ -45,13 +45,18 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client must have at least an email or phone number.");
         }
 
-        // Resolve employee if provided
         Employee employee = null;
         if (dto.employeeId() != null) {
             employee = employeeRepository.findById(dto.employeeId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
             if (!employee.getUser().getId().equals(provider.getId())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
+            }
+            if (!employee.getActive() || employee.getDeleted()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not available.");
+            }
+            if (employee.getAssignedServices().stream().noneMatch(assigned -> assigned.getId().equals(service.getId()))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not assigned to this service.");
             }
         }
 
