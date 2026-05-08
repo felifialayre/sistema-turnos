@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,5 +29,23 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         @Param("date") LocalDate date,
         @Param("startTime") LocalTime startTime,
         @Param("endTime") LocalTime endTime
+    );
+
+    @Query("""
+        SELECT COUNT(a) FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee = :employee
+        AND a.catalogService = :service
+        AND (
+            a.date > :today
+            OR (a.date = :today AND a.startTime >= :now)
+        )
+    """)
+    long countFutureAppointmentsForAssignment(
+        @Param("provider") User provider,
+        @Param("employee") Employee employee,
+        @Param("service") CatalogService service,
+        @Param("today") LocalDate today,
+        @Param("now") LocalTime now
     );
 }
