@@ -40,6 +40,9 @@ public class AppointmentService {
         if (!service.getUser().getId().equals(provider.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only create appointments for your own services.");
         }
+        if (!service.getActive()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service is not available.");
+        }
 
         if (dto.clientEmail() == null && dto.clientPhone() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client must have at least an email or phone number.");
