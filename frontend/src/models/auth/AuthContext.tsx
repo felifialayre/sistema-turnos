@@ -3,6 +3,9 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 import { LS_ACCESS, LS_REFRESH, LS_USER } from "@/config";
 import { api } from "@/services/apiClient";
 
+// Clave persistente que NO se borra al cerrar sesión
+const LS_HAS_EMPLOYEES_PREF = "turnosapp_has_employees_pref";
+
 export type UserRole = "ADMIN" | "USER";
 
 export interface SessionUser {
@@ -10,7 +13,7 @@ export interface SessionUser {
   nombre: string;
   rubro: string;
   role: UserRole;
-  hasEmployees?: boolean; // Aseguramos que esté en la interfaz
+  hasEmployees?: boolean;
   telegramBotLink?: string;
   publicBookingUrl?: string;
 }
@@ -27,7 +30,7 @@ interface AuthCtx {
   signup: (data: SignupPayload) => Promise<void>;
   logout: () => void;
   updateUser: (patch: Partial<SessionUser>) => void;
-  updateHasEmployees: (value: boolean) => void; // Nueva función
+  updateHasEmployees: (value: boolean) => void;
   loginWithTokens: (accessToken: string, refreshToken: string) => void;
 }
 
@@ -41,7 +44,7 @@ export interface SignupPayload {
 
 const Ctx = createContext<AuthCtx | null>(null);
 
-// --- Helpers de JWT y Storage ---
+// --- Helpers ---
 function clearStoredSession() {
   localStorage.removeItem(LS_ACCESS);
   localStorage.removeItem(LS_REFRESH);
@@ -81,7 +84,16 @@ function readUser(): SessionUser | null {
       return null;
     }
     const raw = localStorage.getItem(LS_USER);
-    return raw ? (JSON.parse(raw) as SessionUser) : null;
+    if (!raw) return null;
+
+    const user = JSON.parse(raw) as SessionUser;
+
+    const savedPref = localStorage.getItem(LS_HAS_EMPLOYEES_PREF);
+    if (savedPref !== null) {
+      user.hasEmployees = savedPref === "true";
+    }
+
+    return user;
   } catch {
     return null;
   }
@@ -92,6 +104,10 @@ function parseToken(accessToken: string): SessionUser {
   if (!payload || typeof payload.sub !== "string") {
     throw new Error("Token de sesión inválido");
   }
+
+  const savedPref = localStorage.getItem(LS_HAS_EMPLOYEES_PREF);
+  const hasEmployeesFinal = savedPref !== null ? savedPref === "true" : !!payload.hasEmployees;
+
   return {
     username: payload.sub,
     nombre: typeof payload.name === "string" ? payload.name : payload.sub.split("@")[0],
@@ -99,7 +115,7 @@ function parseToken(accessToken: string): SessionUser {
     role: payload.role === "ADMIN" ? "ADMIN" : "USER",
     telegramBotLink: payload.telegramBotLink as string,
     publicBookingUrl: payload.publicBookingUrl as string,
-    hasEmployees: !!payload.hasEmployees, // Mapeo inicial desde el token si existiera
+    hasEmployees: hasEmployeesFinal,
   };
 }
 
@@ -160,6 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateHasEmployees = useCallback(
     (value: boolean) => {
+      localStorage.setItem(LS_HAS_EMPLOYEES_PREF, String(value));
       updateUser({ hasEmployees: value });
     },
     [updateUser],
