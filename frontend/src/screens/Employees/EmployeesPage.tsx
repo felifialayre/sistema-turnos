@@ -27,6 +27,8 @@ export default function EmployeesPage() {
   const [availabilityModalEmployee, setAvailabilityModalEmployee] = useState<Employee | null>(null);
   const [availabilityConfigs, setAvailabilityConfigs] = useState<EmployeeAvailabilityConfig[]>([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilitySaving, setAvailabilitySaving] = useState(false);
+  const [availabilityCheckingImpact, setAvailabilityCheckingImpact] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
@@ -200,6 +202,59 @@ export default function EmployeesPage() {
       setServicesError(err instanceof Error ? err.message : "Error al guardar servicios");
     } finally {
       setServicesSaving(false);
+    }
+  };
+
+  const updateAvailabilityConfig = (
+    dayOfWeek: number,
+    patch: Partial<EmployeeAvailabilityConfig>,
+  ) => {
+    setAvailabilityConfigs((current) =>
+      current.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, ...patch } : config)),
+    );
+  };
+
+  const saveAvailability = async () => {
+    if (!availabilityModalEmployee) return;
+
+    setAvailabilityError(null);
+
+    const invalidConfig = availabilityConfigs.find(
+      (config) =>
+        config.pauseMinutes < 0 ||
+        (config.active && (!config.startTime || !config.endTime || config.endTime <= config.startTime)),
+    );
+    if (invalidConfig) {
+      setAvailabilityError("Revisá que los horarios activos tengan fin posterior al inicio y pausa válida.");
+      return;
+    }
+
+    setAvailabilityCheckingImpact(true);
+    try {
+      const impact = await employeesApi.availabilityImpact(availabilityModalEmployee.id, availabilityConfigs);
+      if (
+        impact.affectedFutureAppointments > 0 &&
+        !window.confirm(
+          `Este cambio dejaría ${impact.affectedFutureAppointments} turno(s) futuro(s) fuera de disponibilidad. Los turnos no se cancelan. ¿Querés continuar?`,
+        )
+      ) {
+        return;
+      }
+    } catch (err) {
+      setAvailabilityError(err instanceof Error ? err.message : "Error al consultar turnos afectados");
+      return;
+    } finally {
+      setAvailabilityCheckingImpact(false);
+    }
+
+    setAvailabilitySaving(true);
+    try {
+      await employeesApi.updateAvailability(availabilityModalEmployee.id, availabilityConfigs);
+      setAvailabilityModalEmployee(null);
+    } catch (err) {
+      setAvailabilityError(err instanceof Error ? err.message : "Error al guardar disponibilidad");
+    } finally {
+      setAvailabilitySaving(false);
     }
   };
 
@@ -443,7 +498,12 @@ export default function EmployeesPage() {
         </Modal.Footer>
       </Modal>
 
-      <Modal show={Boolean(availabilityModalEmployee)} onHide={() => setAvailabilityModalEmployee(null)} centered>
+      <Modal
+        show={Boolean(availabilityModalEmployee)}
+        onHide={() => setAvailabilityModalEmployee(null)}
+        centered
+        size="lg"
+      >
         <Modal.Header closeButton>
           <Modal.Title style={{ fontSize: 18 }}>Disponibilidad de {availabilityModalEmployee?.name}</Modal.Title>
         </Modal.Header>
@@ -463,19 +523,66 @@ export default function EmployeesPage() {
               {availabilityConfigs.map((config) => (
                 <div
                   key={config.dayOfWeek}
-                  className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
+                  className="border rounded px-3 py-2"
                 >
-                  <div>
-                    <span className="d-block fw-medium">{dayLabels[config.dayOfWeek - 1]}</span>
-                    <span style={{ color: "var(--gray-500)", fontSize: 12 }}>
-                      {config.active
-                        ? `${config.startTime.slice(0, 5)} - ${config.endTime.slice(0, 5)} · Pausa ${config.pauseMinutes} min`
-                        : "Sin atención"}
-                    </span>
+                  <div className="row g-2 align-items-center">
+                    <div className="col-12 col-md-3">
+                      <label className="d-flex align-items-center gap-2 mb-0 fw-medium">
+                        <input
+                          type="checkbox"
+                          checked={config.active}
+                          disabled={availabilitySaving || availabilityCheckingImpact}
+                          onChange={(e) => updateAvailabilityConfig(config.dayOfWeek, { active: e.target.checked })}
+                        />
+                        {dayLabels[config.dayOfWeek - 1]}
+                      </label>
+                    </div>
+                    <div className="col-6 col-md-3">
+                      <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                        Inicio
+                      </label>
+                      <input
+                        type="time"
+                        className="form-control"
+                        value={config.startTime.slice(0, 5)}
+                        disabled={!config.active || availabilitySaving || availabilityCheckingImpact}
+                        onChange={(e) =>
+                          updateAvailabilityConfig(config.dayOfWeek, { startTime: `${e.target.value}:00` })
+                        }
+                      />
+                    </div>
+                    <div className="col-6 col-md-3">
+                      <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                        Fin
+                      </label>
+                      <input
+                        type="time"
+                        className="form-control"
+                        value={config.endTime.slice(0, 5)}
+                        disabled={!config.active || availabilitySaving || availabilityCheckingImpact}
+                        onChange={(e) =>
+                          updateAvailabilityConfig(config.dayOfWeek, { endTime: `${e.target.value}:00` })
+                        }
+                      />
+                    </div>
+                    <div className="col-12 col-md-3">
+                      <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                        Pausa
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        className="form-control"
+                        value={config.pauseMinutes}
+                        disabled={availabilitySaving || availabilityCheckingImpact}
+                        onChange={(e) =>
+                          updateAvailabilityConfig(config.dayOfWeek, {
+                            pauseMinutes: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </div>
                   </div>
-                  <span className={`chip ${config.active ? "" : "chip-muted"}`}>
-                    {config.active ? "activo" : "inactivo"}
-                  </span>
                 </div>
               ))}
             </div>
@@ -487,8 +594,17 @@ export default function EmployeesPage() {
             className="btn btn-link"
             style={{ color: "var(--gray-600)" }}
             onClick={() => setAvailabilityModalEmployee(null)}
+            disabled={availabilitySaving || availabilityCheckingImpact}
           >
             Cerrar
+          </button>
+          <button
+            type="button"
+            className="btn-teal"
+            onClick={saveAvailability}
+            disabled={availabilityLoading || availabilitySaving || availabilityCheckingImpact}
+          >
+            {availabilitySaving ? "Guardando..." : availabilityCheckingImpact ? "Consultando..." : "Guardar"}
           </button>
         </Modal.Footer>
       </Modal>
