@@ -132,6 +132,15 @@ export default function EmployeesPage() {
     }
   };
 
+  const toggleServiceSelection = (serviceId: string) => {
+    setAssignedServiceIds((current) => {
+      const next = new Set(current);
+      if (next.has(serviceId)) next.delete(serviceId);
+      else next.add(serviceId);
+      return next;
+    });
+  };
+
   const sortedItems = [...items].sort((a, b) => {
     if (a.active !== b.active) return a.active ? -1 : 1;
     return a.name.localeCompare(b.name);
@@ -324,7 +333,7 @@ export default function EmployeesPage() {
                 <label
                   key={service.id}
                   className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
-                  style={{ cursor: "default" }}
+                  style={{ cursor: "pointer" }}
                 >
                   <span>
                     <span className="d-block fw-medium">{service.name}</span>
@@ -332,7 +341,11 @@ export default function EmployeesPage() {
                       {service.durationMinutes} min · ${service.price}
                     </span>
                   </span>
-                  <input type="checkbox" checked={assignedServiceIds.has(service.id)} readOnly />
+                  <input
+                    type="checkbox"
+                    checked={assignedServiceIds.has(service.id)}
+                    onChange={() => toggleServiceSelection(service.id)}
+                  />
                 </label>
               ))}
             </div>
