@@ -16,6 +16,31 @@ function toDateString(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+function getWeekStart(d: Date): Date {
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  const monday = new Date(d);
+  monday.setDate(d.getDate() + diff);
+  monday.setHours(0, 0, 0, 0);
+  return monday;
+}
+
+function addDays(d: Date, n: number): Date {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+
+function formatDayHeader(d: Date): { dow: string; num: number } {
+  const dows = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  return { dow: dows[d.getDay()], num: d.getDate() };
+}
+
+function formatMonth(d: Date): string {
+  const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+  return `${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 function generateSlots(startTime: string, endTime: string, durationMinutes: number, pauseMinutes: number): string[] {
   const slots: string[] = [];
   const [sh, sm] = startTime.split(":").map(Number);
@@ -31,7 +56,59 @@ function generateSlots(startTime: string, endTime: string, durationMinutes: numb
   return slots;
 }
 
-// ── SlotPicker ────────────────────────────────────────────────────────────────
+const HOUR_HEIGHT = 64;
+const HOURS = Array.from({ length: 13 }, (_, i) => i + 7);
+
+function timeToMinutes(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+
+const BLOCK_COLORS = [
+  { bg: "#e0f7f4", border: "#14b8a6", text: "#0f766e" },
+  { bg: "#fef9c3", border: "#eab308", text: "#854d0e" },
+  { bg: "#fce7f3", border: "#ec4899", text: "#9d174d" },
+  { bg: "#ede9fe", border: "#8b5cf6", text: "#5b21b6" },
+  { bg: "#dbeafe", border: "#3b82f6", text: "#1e40af" },
+];
+
+function getColor(id: number | null, colorMap: Map<number | null, number>) {
+  const idx = colorMap.get(id) ?? 0;
+  return BLOCK_COLORS[idx];
+}
+
+function AppointmentBlock({ appt, colorMap, onClick }: { appt: Appointment; colorMap: Map<number | null, number>; onClick: () => void }) {
+  const startMin = timeToMinutes(appt.startTime);
+  const endMin = timeToMinutes(appt.endTime);
+  const topMin = timeToMinutes("07:00");
+  const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
+  const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
+  const color = getColor(appt.employeeId, colorMap);
+
+  return (
+    <div style={{
+      position: "absolute",
+      top, left: 2, right: 2, height,
+      background: color.bg,
+      borderLeft: `3px solid ${color.border}`,
+      borderRadius: 6,
+      padding: "2px 6px",
+      overflow: "hidden",
+      fontSize: 11,
+      color: color.text,
+      zIndex: 1,
+      cursor: "pointer",
+    }} onClick={onClick}>
+      <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {appt.clientName}
+      </div>
+      <div style={{ opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {appt.serviceName} · {appt.startTime.slice(0, 5)}
+      </div>
+    </div>
+  );
+}
+
 function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -91,7 +168,9 @@ export default function AgendaPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [date, setDate] = useState<string>(toDateString(TODAY));
+  const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
+  const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
+  const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -115,6 +194,8 @@ export default function AgendaPage() {
   const [activeDays, setActiveDays] = useState<number[]>([]);
 
   const hasEmployees = user?.hasEmployees ?? false;
+  const weekEnd = addDays(weekStart, 6);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   useEffect(() => {
     servicesApi.list()
@@ -130,14 +211,20 @@ export default function AgendaPage() {
     }
   }, [hasEmployees]);
 
+  const employeeColorMap = new Map<number | null, number>();
+  employeeColorMap.set(null, 0); // prestador siempre color 0
+  employees.forEach((e, i) => {
+    employeeColorMap.set(Number(e.id), (i + 1) % BLOCK_COLORS.length);
+  });
+
   useEffect(() => {
     setLoading(true);
     setError(null);
-    appointmentsApi.getByDate(date)
+    appointmentsApi.getByRange(toDateString(weekStart), toDateString(weekEnd))
       .then(setAppointments)
       .catch(() => setError("Error al cargar los turnos."))
       .finally(() => setLoading(false));
-  }, [date]);
+  }, [weekStart]);
 
   useEffect(() => {
     if (!form.catalogServiceId) {
@@ -217,14 +304,12 @@ export default function AgendaPage() {
 
     setSaving(true);
     try {
-      const created = await appointmentsApi.create(payload);
-      if (created.date === date) {
-        setAppointments((prev) => [...prev, created].sort((a, b) => a.startTime.localeCompare(b.startTime)));
-      }
+      await appointmentsApi.create(payload);
+      appointmentsApi.getByRange(toDateString(weekStart), toDateString(weekEnd)).then(setAppointments);
       setShowForm(false);
       setAssignedTo("");
       setTouched(false);
-      setForm({ catalogServiceId: 0, employeeId: undefined, date, startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" });
+      setForm({ catalogServiceId: 0, employeeId: undefined, date: toDateString(TODAY), startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al crear el turno.";
       setFormError(msg);
@@ -233,40 +318,163 @@ export default function AgendaPage() {
     }
   };
 
-  const sorted = [...appointments].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const filteredAppointments = selectedEmployeeFilter === "todos"
+    ? appointments
+    : selectedEmployeeFilter === "prestador"
+      ? appointments.filter((a) => !a.employeeId)
+      : appointments.filter((a) => String(a.employeeId) === selectedEmployeeFilter);
+
+  const appointmentsByDay = (dayStr: string) =>
+    filteredAppointments.filter((a) => a.date === dayStr);
+
+  const isToday = (d: Date) => toDateString(d) === toDateString(TODAY);
+
+  const chipStyle = (active: boolean) => ({
+    fontSize: 12, padding: "3px 12px", borderRadius: 20, border: "1px solid",
+    borderColor: active ? "var(--teal-400)" : "var(--gray-200)",
+    background: active ? "var(--teal-50, #f0fdfa)" : "#fff",
+    color: active ? "var(--teal-600)" : "var(--gray-600)",
+    cursor: "pointer" as const,
+    fontWeight: active ? 600 : 400,
+  });
 
   return (
     <div className="container-fluid p-0">
-      <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">Agenda</h1>
-          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
-            {sorted.length} turno{sorted.length !== 1 ? "s" : ""} para esta fecha
-          </p>
+      {/* Header */}
+      <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-0">Agenda</h1>
+        <button className="btn-teal" style={{ whiteSpace: "nowrap" }} onClick={() => setShowForm(true)}>
+          + Nuevo turno
+        </button>
+      </div>
+
+      {/* Week navigator + employee filter */}
+      <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
+        <div className="d-flex align-items-center gap-1">
+          <button className="btn btn-outline-secondary btn-sm px-2"
+            onClick={() => setWeekStart((w) => addDays(w, -7))}>‹</button>
+          <span style={{ fontSize: 14, fontWeight: 500, minWidth: 160, textAlign: "center" }}>
+            {formatMonth(weekStart)} · {weekStart.getDate()} – {weekEnd.getDate()}
+          </span>
+          <button className="btn btn-outline-secondary btn-sm px-2"
+            onClick={() => setWeekStart((w) => addDays(w, 7))}>›</button>
         </div>
-        <div className="d-flex gap-2 align-items-center">
-          <input type="date" className="form-control" style={{ maxWidth: 200 }} value={date}
-            onChange={(e) => setDate(e.target.value)} />
-          <button className="btn-teal" style={{ whiteSpace: "nowrap" }}
-            onClick={() => { setShowForm(true); setForm((f) => ({ ...f, date })); }}>
-            + Nuevo turno
-          </button>
-        </div>
+        <button className="btn btn-outline-secondary btn-sm"
+          onClick={() => setWeekStart(getWeekStart(TODAY))}>Hoy</button>
+
+        {hasEmployees && (
+          <div className="d-flex gap-1 flex-wrap">
+            <button style={chipStyle(selectedEmployeeFilter === "todos")}
+              onClick={() => setSelectedEmployeeFilter("todos")}>Todos</button>
+            <button style={chipStyle(selectedEmployeeFilter === "prestador")}
+              onClick={() => setSelectedEmployeeFilter("prestador")}>{user?.nombre}</button>
+            {employees.map((e) => (
+              <button key={e.id} style={chipStyle(selectedEmployeeFilter === String(e.id))}
+                onClick={() => setSelectedEmployeeFilter(String(e.id))}>{e.name}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && <Alert variant="danger">{error}</Alert>}
 
+      {/* Calendar */}
+      <div style={{ overflowX: "auto" }}>
+        <div style={{ minWidth: 700 }}>
+          {/* Day headers */}
+          <div style={{ display: "grid", gridTemplateColumns: "52px repeat(7, 1fr)", borderBottom: "1px solid var(--gray-200)" }}>
+            <div />
+            {weekDays.map((d, i) => {
+              const { dow, num } = formatDayHeader(d);
+              const today = isToday(d);
+              return (
+                <div key={i} style={{ textAlign: "center", padding: "8px 0" }}>
+                  <div style={{ fontSize: 11, color: "var(--gray-400)", fontWeight: 500 }}>{dow}</div>
+                  <div style={{
+                    fontSize: 18, fontWeight: 700,
+                    color: today ? "#fff" : "var(--navy-900)",
+                    background: today ? "var(--teal-500, #14b8a6)" : "transparent",
+                    borderRadius: "50%", width: 32, height: 32,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    margin: "2px auto 0",
+                  }}>{num}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Time grid */}
+          {loading ? (
+            <div className="text-center p-4" style={{ color: "var(--gray-400)" }}>Cargando turnos...</div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "52px repeat(7, 1fr)" }}>
+              {/* Hour labels */}
+              <div>
+                {HOURS.map((h) => (
+                  <div key={h} style={{ height: HOUR_HEIGHT, display: "flex", alignItems: "flex-start", justifyContent: "flex-end", paddingRight: 8, paddingTop: 2 }}>
+                    <span style={{ fontSize: 11, color: "var(--gray-400)" }}>{h}:00</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Day columns */}
+              {weekDays.map((d, di) => {
+                const dayStr = toDateString(d);
+                const dayAppts = appointmentsByDay(dayStr);
+                return (
+                  <div key={di} style={{ borderLeft: "1px solid var(--gray-100)", position: "relative" }}>
+                    {HOURS.map((h) => (
+                      <div key={h} style={{ height: HOUR_HEIGHT, borderTop: "1px solid var(--gray-100)" }} />
+                    ))}
+                    <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+                      {dayAppts.map((a) => (
+                        <AppointmentBlock key={a.id} appt={a} colorMap={employeeColorMap} onClick={() => setSelectedAppt(a)} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Popup detalle turno */}
+      {selectedAppt && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.4)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}
+          onClick={() => setSelectedAppt(null)}>
+          <div className="card-soft p-4" style={{ width: "100%", maxWidth: 380, background: "#fff", borderRadius: 16 }}
+            onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>{selectedAppt.clientName}</h5>
+              <button onClick={() => setSelectedAppt(null)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
+            </div>
+            <div style={{ fontSize: 13, color: "var(--gray-600)" }} className="d-flex flex-column gap-2">
+              <div>🛎️ <b>Servicio:</b> {selectedAppt.serviceName}</div>
+              <div>🕐 <b>Horario:</b> {selectedAppt.startTime.slice(0, 5)} – {selectedAppt.endTime.slice(0, 5)}</div>
+              {selectedAppt.employeeName && <div>👤 <b>Empleado:</b> {selectedAppt.employeeName}</div>}
+              {selectedAppt.clientEmail && <div>📧 <b>Email:</b> {selectedAppt.clientEmail}</div>}
+              {selectedAppt.clientPhone && <div>📱 <b>Teléfono:</b> {selectedAppt.clientPhone}</div>}
+              {selectedAppt.internalNote && <div>📝 <b>Nota:</b> {selectedAppt.internalNote}</div>}
+              {selectedAppt.createdManually && (
+                <div><span className="chip chip-muted" style={{ fontSize: 11 }}>Turno manual</span></div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal form */}
       {showForm && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.4)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", overflowY: "auto", padding: "20px 0" }}>
           <div className="card-soft p-4" style={{ width: "100%", maxWidth: 480, background: "#fff", borderRadius: 16, margin: "auto" }}>
             <div className="d-flex justify-content-between align-items-center mb-3">
-              <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>Nuevo turno manual</h5>
+              <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>Nuevo turno</h5>
               <button onClick={() => { setShowForm(false); setTouched(false); }} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
             </div>
 
             {formError && <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>{formError}</Alert>}
 
-            {/* Service */}
             <div className="mb-3">
               <label className="form-label fw-medium" style={{ fontSize: 12 }}>Servicio *</label>
               <select className={`form-select ${touched && !form.catalogServiceId ? "is-invalid" : ""}`}
@@ -285,7 +493,6 @@ export default function AgendaPage() {
               </select>
             </div>
 
-            {/* Employee */}
             {hasEmployees && (
               <div className="mb-3">
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>Asignar a *</label>
@@ -393,50 +600,6 @@ export default function AgendaPage() {
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="text-center p-4" style={{ color: "var(--gray-400)" }}>Cargando turnos...</div>
-      ) : sorted.length === 0 ? (
-        <div className="card-soft p-5 text-center">
-          <span style={{ fontSize: 40, display: "block", marginBottom: 12 }}>📅</span>
-          <h5 className="fw-bold mb-2" style={{ color: "var(--navy-900)" }}>Sin turnos para esta fecha</h5>
-          <p style={{ color: "var(--gray-600)", maxWidth: 380, margin: "0 auto" }}>
-            Hacé clic en <b>+ Nuevo turno</b> para registrar un cliente presencial.
-          </p>
-        </div>
-      ) : (
-        <div className="row g-3">
-          {sorted.map((a) => (
-            <div className="col-12 col-md-6 col-xl-4" key={a.id}>
-              <div className="card-soft p-3">
-                <div className="d-flex justify-content-between align-items-start mb-2">
-                  <div style={{ color: "var(--teal-600)", fontWeight: 600, fontSize: 15 }}>
-                    {a.startTime.slice(0, 5)} – {a.endTime.slice(0, 5)}
-                  </div>
-                  {a.createdManually && <span className="chip chip-muted" style={{ fontSize: 11 }}>Manual</span>}
-                </div>
-                <div className="fw-medium" style={{ color: "var(--navy-900)" }}>{a.clientName}</div>
-                <div style={{ fontSize: 13, color: "var(--gray-600)" }}>{a.serviceName}</div>
-                {a.employeeName && (
-                  <div style={{ fontSize: 12, color: "var(--teal-600)", marginTop: 2 }}>👤 {a.employeeName}</div>
-                )}
-                {(a.clientEmail || a.clientPhone) && (
-                  <div style={{ fontSize: 12, color: "var(--gray-400)", marginTop: 4 }}>
-                    {a.clientEmail && <span>{a.clientEmail}</span>}
-                    {a.clientEmail && a.clientPhone && " · "}
-                    {a.clientPhone && <span>{a.clientPhone}</span>}
-                  </div>
-                )}
-                {a.internalNote && (
-                  <div style={{ fontSize: 12, color: "var(--gray-600)", marginTop: 6, background: "var(--gray-50)", borderRadius: 6, padding: "4px 8px", borderLeft: "3px solid var(--teal-400)" }}>
-                    📝 {a.internalNote}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </div>
