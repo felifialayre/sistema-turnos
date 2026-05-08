@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 class EmployeeServiceTest {
 
     private EmployeeRepository employeeRepository;
+    private EmployeeAvailabilityConfigRepository availabilityRepository;
     private CatalogServiceRepository catalogServiceRepository;
     private AppointmentRepository appointmentRepository;
     private UserRepository userRepository;
@@ -46,6 +47,7 @@ class EmployeeServiceTest {
     @BeforeEach
     void setup() {
         employeeRepository = mock(EmployeeRepository.class);
+        availabilityRepository = mock(EmployeeAvailabilityConfigRepository.class);
         catalogServiceRepository = mock(CatalogServiceRepository.class);
         appointmentRepository = mock(AppointmentRepository.class);
         userRepository = mock(UserRepository.class);
@@ -60,7 +62,7 @@ class EmployeeServiceTest {
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        employeeService = new EmployeeService(employeeRepository, catalogServiceRepository, appointmentRepository, userRepository);
+        employeeService = new EmployeeService(employeeRepository, availabilityRepository, catalogServiceRepository, appointmentRepository, userRepository);
     }
 
     private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {

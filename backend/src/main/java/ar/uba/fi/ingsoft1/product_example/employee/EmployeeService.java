@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.HashSet;
@@ -26,6 +27,7 @@ import java.util.Set;
 class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final EmployeeAvailabilityConfigRepository availabilityRepository;
     private final CatalogServiceRepository catalogServiceRepository;
     private final AppointmentRepository appointmentRepository;
     private final UserRepository userRepository;
@@ -53,6 +55,18 @@ class EmployeeService {
                         .map(EmployeeAssignedServiceDTO::new)
                         .sorted((a, b) -> a.name().compareToIgnoreCase(b.name()))
                         .toList());
+    }
+
+    public Optional<List<EmployeeAvailabilityConfigDTO>> getAvailability(Long id) {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> {
+                    List<EmployeeAvailabilityConfig> configs = availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee);
+                    if (configs.isEmpty()) {
+                        configs = createDefaultAvailability(employee);
+                    }
+                    return configs.stream().map(EmployeeAvailabilityConfigDTO::new).toList();
+                });
     }
 
     public Optional<EmployeeServiceRemovalImpactDTO> getServiceRemovalImpact(Long employeeId, Long serviceId) {
@@ -141,6 +155,24 @@ class EmployeeService {
             services.add(service);
         }
         return services;
+    }
+
+    private List<EmployeeAvailabilityConfig> createDefaultAvailability(Employee employee) {
+        List<EmployeeAvailabilityConfig> configs = new ArrayList<>();
+        for (int i = 1; i <= 7; i++) {
+            boolean isWeekend = i == 6 || i == 7;
+            EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
+                    null,
+                    employee,
+                    i,
+                    !isWeekend,
+                    LocalTime.of(9, 0),
+                    LocalTime.of(18, 0),
+                    0
+            );
+            configs.add(availabilityRepository.save(config));
+        }
+        return configs;
     }
 
     private User getCurrentUser() {
