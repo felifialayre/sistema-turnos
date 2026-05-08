@@ -87,7 +87,7 @@ export default function AgendaPage() {
         <div className="d-flex gap-2 align-items-center">
           <input type="date" className="form-control" style={{ maxWidth: 200 }} value={date}
             onChange={(e) => setDate(e.target.value)} />
-          <button className="btn-teal" onClick={() => { setShowForm(true); setForm((f) => ({ ...f, date })); }}>
+          <button className="btn-teal" style={{ whiteSpace: "nowrap" }} onClick={() => { setShowForm(true); setForm((f) => ({ ...f, date })); }}>
             + Nuevo turno
           </button>
         </div>
