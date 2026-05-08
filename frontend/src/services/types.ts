@@ -13,6 +13,10 @@ export interface Employee {
   contact: string;
   active: boolean;
 }
+
+export interface EmployeeServiceRemovalImpact {
+  affectedFutureAppointments: number;
+}
  
 export interface Client {
   id: string;
