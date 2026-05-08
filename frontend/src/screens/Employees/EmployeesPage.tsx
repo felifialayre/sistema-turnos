@@ -3,7 +3,7 @@ import { Alert, Modal } from "react-bootstrap";
 
 import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Employee, Service } from "@/services/types";
+import type { Employee, EmployeeAvailabilityConfig, Service } from "@/services/types";
 
 interface FormState {
   name: string;
@@ -14,6 +14,7 @@ interface FormState {
 const empty: FormState = { name: "", role: "", contact: "" };
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+?[0-9][0-9\s().-]{6,19}$/;
+const dayLabels = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
 function isValidContact(contact: string) {
   return emailPattern.test(contact) || phonePattern.test(contact);
@@ -24,6 +25,9 @@ export default function EmployeesPage() {
   const [showModal, setShow] = useState(false);
   const [servicesModalEmployee, setServicesModalEmployee] = useState<Employee | null>(null);
   const [availabilityModalEmployee, setAvailabilityModalEmployee] = useState<Employee | null>(null);
+  const [availabilityConfigs, setAvailabilityConfigs] = useState<EmployeeAvailabilityConfig[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
   const [originalAssignedServiceIds, setOriginalAssignedServiceIds] = useState<Set<string>>(new Set());
@@ -69,6 +73,19 @@ export default function EmployeesPage() {
       .catch((err) => setServicesError(err instanceof Error ? err.message : "Error al cargar servicios"))
       .finally(() => setServicesLoading(false));
   }, [servicesModalEmployee]);
+
+  useEffect(() => {
+    if (!availabilityModalEmployee) return;
+
+    setAvailabilityLoading(true);
+    setAvailabilityError(null);
+
+    employeesApi
+      .availability(availabilityModalEmployee.id)
+      .then((configs) => setAvailabilityConfigs([...configs].sort((a, b) => a.dayOfWeek - b.dayOfWeek)))
+      .catch((err) => setAvailabilityError(err instanceof Error ? err.message : "Error al cargar disponibilidad"))
+      .finally(() => setAvailabilityLoading(false));
+  }, [availabilityModalEmployee]);
 
   const openCreate = () => {
     setEditing(null);
@@ -431,9 +448,38 @@ export default function EmployeesPage() {
           <Modal.Title style={{ fontSize: 18 }}>Disponibilidad de {availabilityModalEmployee?.name}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
-            Configurá los días, horarios y pausas de este empleado.
-          </p>
+          {availabilityError && (
+            <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+              {availabilityError}
+            </Alert>
+          )}
+
+          {availabilityLoading ? (
+            <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
+              Cargando disponibilidad...
+            </p>
+          ) : (
+            <div className="d-grid gap-2">
+              {availabilityConfigs.map((config) => (
+                <div
+                  key={config.dayOfWeek}
+                  className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
+                >
+                  <div>
+                    <span className="d-block fw-medium">{dayLabels[config.dayOfWeek - 1]}</span>
+                    <span style={{ color: "var(--gray-500)", fontSize: 12 }}>
+                      {config.active
+                        ? `${config.startTime.slice(0, 5)} - ${config.endTime.slice(0, 5)} · Pausa ${config.pauseMinutes} min`
+                        : "Sin atención"}
+                    </span>
+                  </div>
+                  <span className={`chip ${config.active ? "" : "chip-muted"}`}>
+                    {config.active ? "activo" : "inactivo"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </Modal.Body>
         <Modal.Footer>
           <button
