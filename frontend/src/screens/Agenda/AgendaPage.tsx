@@ -289,9 +289,25 @@ export default function AgendaPage() {
             duration,
             config.pauseMinutes
           );
+          if (hasEmployees && !assignedTo) {
+            setAvailableSlots([]);
+            return;
+          }
           appointmentsApi.getByDate(form.date).then((existing) => {
-            const occupied = existing.map((a) => a.startTime.slice(0, 5));
-            const free = slots.filter((s) => !occupied.includes(s));
+            const existingForAssignee = existing.filter((appointment) =>
+              hasEmployees && assignedTo !== "prestador"
+                ? String(appointment.employeeId) === assignedTo
+                : !appointment.employeeId,
+            );
+            const free = slots.filter((slot) => {
+              const slotStart = timeToMinutes(slot);
+              const slotEnd = slotStart + duration;
+              return !existingForAssignee.some((appointment) => {
+                const appointmentStart = timeToMinutes(appointment.startTime);
+                const appointmentEnd = timeToMinutes(appointment.endTime);
+                return appointmentStart < slotEnd && appointmentEnd > slotStart;
+              });
+            });
             setAvailableSlots(free);
             if (free.length > 0) {
               setForm((f) => ({ ...f, startTime: free[0] + ":00" }));
@@ -303,7 +319,7 @@ export default function AgendaPage() {
       })
       .catch(() => { setAvailableSlots([]); setActiveDays([]); })
       .finally(() => setLoadingSlots(false));
-  }, [form.catalogServiceId, form.date, services]);
+  }, [assignedTo, form.catalogServiceId, form.date, hasEmployees, services]);
 
   const handleFormChange = (field: keyof AppointmentCreatePayload, value: string | number | undefined) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -609,9 +625,15 @@ export default function AgendaPage() {
                     onChange={(s) => handleFormChange("startTime", s + ":00")}
                   />
                 ) : form.catalogServiceId ? (
-                  <div className={`form-control ${touched ? "is-invalid" : "text-danger"}`} style={{ fontSize: 12 }}>
-                    Sin horarios disponibles
-                  </div>
+                  hasEmployees && !assignedTo ? (
+                    <div className="form-control text-muted" style={{ fontSize: 12 }}>
+                      Seleccioná quién atiende
+                    </div>
+                  ) : (
+                    <div className={`form-control ${touched ? "is-invalid" : "text-danger"}`} style={{ fontSize: 12 }}>
+                      Sin horarios disponibles
+                    </div>
+                  )
                 ) : (
                   <input type="time" className="form-control" value={form.startTime.slice(0, 5)}
                     onChange={(e) => handleFormChange("startTime", e.target.value + ":00")} disabled />
