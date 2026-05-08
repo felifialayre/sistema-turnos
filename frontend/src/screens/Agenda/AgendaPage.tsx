@@ -7,7 +7,7 @@ import { servicesApi } from "@/services/servicesApi";
 import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
 import { scheduleApi } from "@/services/scheduleApi";
 import { useAuth } from "@/models/auth/AuthContext";
-import type { Service, Employee } from "@/services/types";
+import type { Service, Employee, EmployeeAvailabilityConfig } from "@/services/types";
 
 const TODAY = new Date();
 TODAY.setHours(0, 0, 0, 0);
@@ -62,6 +62,12 @@ const HOURS = Array.from({ length: 13 }, (_, i) => i + 7);
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
+}
+
+function minutesToTime(minutes: number): string {
+  const hh = Math.floor(minutes / 60).toString().padStart(2, "0");
+  const mm = (minutes % 60).toString().padStart(2, "0");
+  return `${hh}:${mm}`;
 }
 
 const BLOCK_COLORS = [
@@ -169,6 +175,7 @@ export default function AgendaPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [employeeServiceIds, setEmployeeServiceIds] = useState<Record<string, string[]>>({});
+  const [employeeAvailability, setEmployeeAvailability] = useState<Record<string, EmployeeAvailabilityConfig[]>>({});
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
   const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
@@ -202,6 +209,7 @@ export default function AgendaPage() {
     if (!hasEmployees) {
       setEmployees([]);
       setEmployeeServiceIds({});
+      setEmployeeAvailability({});
       return;
     }
 
@@ -215,7 +223,16 @@ export default function AgendaPage() {
         return [employee.id, assignedServices.map((service) => service.id)] as const;
       }),
     );
+
+    const availabilityEntries = await Promise.all(
+      activeEmployees.map(async (employee) => {
+        const availability = await employeesApi.availability(employee.id);
+        return [employee.id, availability] as const;
+      }),
+    );
+
     setEmployeeServiceIds(Object.fromEntries(assignments));
+    setEmployeeAvailability(Object.fromEntries(availabilityEntries));
   }, [hasEmployees]);
 
   useEffect(() => {
@@ -228,6 +245,7 @@ export default function AgendaPage() {
     loadEmployeesWithAssignments().catch(() => {
       setEmployees([]);
       setEmployeeServiceIds({});
+      setEmployeeAvailability({});
     });
   }, [loadEmployeesWithAssignments]);
 
@@ -237,6 +255,7 @@ export default function AgendaPage() {
         loadEmployeesWithAssignments().catch(() => {
           setEmployees([]);
           setEmployeeServiceIds({});
+          setEmployeeAvailability({});
         });
       }
     };
@@ -283,11 +302,41 @@ export default function AgendaPage() {
         } else {
           const service = services.find((s) => String(s.id) === String(form.catalogServiceId));
           const duration = service?.durationMinutes ?? 30;
+          let slotStart = config.startTime.slice(0, 5);
+          let slotEnd = config.endTime.slice(0, 5);
+          let pauseMinutes = config.pauseMinutes;
+
+          if (hasEmployees && assignedTo && assignedTo !== "prestador") {
+            const employeeConfig = employeeAvailability[assignedTo]?.find((c) => c.dayOfWeek === ourDay);
+            if (!employeeConfig?.active) {
+              setAvailableSlots([]);
+              return;
+            }
+
+            const startMinutes = Math.max(
+              timeToMinutes(config.startTime),
+              timeToMinutes(employeeConfig.startTime),
+            );
+            const endMinutes = Math.min(
+              timeToMinutes(config.endTime),
+              timeToMinutes(employeeConfig.endTime),
+            );
+
+            if (startMinutes >= endMinutes) {
+              setAvailableSlots([]);
+              return;
+            }
+
+            slotStart = minutesToTime(startMinutes);
+            slotEnd = minutesToTime(endMinutes);
+            pauseMinutes = employeeConfig.pauseMinutes;
+          }
+
           const slots = generateSlots(
-            config.startTime.slice(0, 5),
-            config.endTime.slice(0, 5),
+            slotStart,
+            slotEnd,
             duration,
-            config.pauseMinutes
+            pauseMinutes
           );
           if (hasEmployees && !assignedTo) {
             setAvailableSlots([]);
@@ -319,7 +368,7 @@ export default function AgendaPage() {
       })
       .catch(() => { setAvailableSlots([]); setActiveDays([]); })
       .finally(() => setLoadingSlots(false));
-  }, [assignedTo, form.catalogServiceId, form.date, hasEmployees, services]);
+  }, [assignedTo, employeeAvailability, form.catalogServiceId, form.date, hasEmployees, services]);
 
   const handleFormChange = (field: keyof AppointmentCreatePayload, value: string | number | undefined) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -385,8 +434,17 @@ export default function AgendaPage() {
   const isToday = (d: Date) => toDateString(d) === toDateString(TODAY);
 
   const selectedServiceId = form.catalogServiceId ? String(form.catalogServiceId) : "";
+  const selectedDayOfWeek = form.date
+    ? new Date(form.date + "T00:00:00").getDay() || 7
+    : null;
   const employeesForSelectedService = selectedServiceId
-    ? employees.filter((employee) => employeeServiceIds[employee.id]?.includes(selectedServiceId))
+    ? employees.filter((employee) => {
+        if (!employeeServiceIds[employee.id]?.includes(selectedServiceId)) return false;
+        if (!selectedDayOfWeek) return true;
+        return employeeAvailability[employee.id]?.some(
+          (config) => config.dayOfWeek === selectedDayOfWeek && config.active,
+        );
+      })
     : [];
 
   useEffect(() => {

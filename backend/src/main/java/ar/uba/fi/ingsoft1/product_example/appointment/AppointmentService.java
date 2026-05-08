@@ -4,6 +4,8 @@ import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
@@ -30,6 +32,7 @@ public class AppointmentService {
     private final ScheduleConfigRepository scheduleConfigRepository;
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
+    private final EmployeeAvailabilityConfigRepository availabilityRepository;
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
@@ -61,6 +64,7 @@ public class AppointmentService {
             if (employee.getAssignedServices().stream().noneMatch(assigned -> assigned.getId().equals(service.getId()))) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not assigned to this service.");
             }
+            validateSlotWithinEmployeeAvailability(employee, dto.date(), dto.startTime(), service.getDurationMinutes());
         }
 
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
@@ -118,6 +122,31 @@ public class AppointmentService {
 
         if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot is outside the working hours.");
+        }
+    }
+
+    private void validateSlotWithinEmployeeAvailability(
+            Employee employee,
+            LocalDate date,
+            LocalTime startTime,
+            int durationMinutes
+    ) {
+        int dayOfWeek = date.getDayOfWeek().getValue();
+
+        EmployeeAvailabilityConfig config = availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee)
+                .stream()
+                .filter(c -> c.getDayOfWeek().equals(dayOfWeek))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No employee availability configured for this day."));
+
+        if (!Boolean.TRUE.equals(config.getActive())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not available on this day.");
+        }
+
+        LocalTime endTime = startTime.plusMinutes(durationMinutes);
+
+        if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot is outside the employee availability.");
         }
     }
 
