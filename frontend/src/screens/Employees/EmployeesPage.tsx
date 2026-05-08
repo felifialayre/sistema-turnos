@@ -25,8 +25,10 @@ export default function EmployeesPage() {
   const [servicesModalEmployee, setServicesModalEmployee] = useState<Employee | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
+  const [originalAssignedServiceIds, setOriginalAssignedServiceIds] = useState<Set<string>>(new Set());
   const [servicesLoading, setServicesLoading] = useState(false);
   const [servicesSaving, setServicesSaving] = useState(false);
+  const [servicesCheckingImpact, setServicesCheckingImpact] = useState(false);
   const [servicesError, setServicesError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<FormState>(empty);
@@ -59,7 +61,9 @@ export default function EmployeesPage() {
         setCatalogServices(
           services.filter((service) => service.active).sort((a, b) => a.name.localeCompare(b.name)),
         );
-        setAssignedServiceIds(new Set(assignedServices.map((service) => service.id)));
+        const assignedIds = new Set(assignedServices.map((service) => service.id));
+        setAssignedServiceIds(assignedIds);
+        setOriginalAssignedServiceIds(assignedIds);
       })
       .catch((err) => setServicesError(err instanceof Error ? err.message : "Error al cargar servicios"))
       .finally(() => setServicesLoading(false));
@@ -133,7 +137,31 @@ export default function EmployeesPage() {
     }
   };
 
-  const toggleServiceSelection = (serviceId: string) => {
+  const toggleServiceSelection = async (serviceId: string) => {
+    if (!servicesModalEmployee || servicesSaving || servicesCheckingImpact) return;
+
+    const isRemoving = assignedServiceIds.has(serviceId);
+    if (isRemoving && originalAssignedServiceIds.has(serviceId)) {
+      setServicesCheckingImpact(true);
+      setServicesError(null);
+      try {
+        const impact = await employeesApi.removalImpact(servicesModalEmployee.id, serviceId);
+        if (
+          impact.affectedFutureAppointments > 0 &&
+          !window.confirm(
+            `Quitar este servicio afectaría ${impact.affectedFutureAppointments} turno(s) futuro(s). Los turnos no se eliminan. ¿Querés continuar?`,
+          )
+        ) {
+          return;
+        }
+      } catch (err) {
+        setServicesError(err instanceof Error ? err.message : "Error al consultar turnos afectados");
+        return;
+      } finally {
+        setServicesCheckingImpact(false);
+      }
+    }
+
     setAssignedServiceIds((current) => {
       const next = new Set(current);
       if (next.has(serviceId)) next.delete(serviceId);
@@ -361,7 +389,7 @@ export default function EmployeesPage() {
                     type="checkbox"
                     checked={assignedServiceIds.has(service.id)}
                     onChange={() => toggleServiceSelection(service.id)}
-                    disabled={servicesSaving}
+                    disabled={servicesSaving || servicesCheckingImpact}
                   />
                 </label>
               ))}
@@ -374,7 +402,7 @@ export default function EmployeesPage() {
             className="btn btn-link"
             style={{ color: "var(--gray-600)" }}
             onClick={() => setServicesModalEmployee(null)}
-            disabled={servicesSaving}
+            disabled={servicesSaving || servicesCheckingImpact}
           >
             Cerrar
           </button>
@@ -382,9 +410,9 @@ export default function EmployeesPage() {
             type="button"
             className="btn-teal"
             onClick={saveAssignedServices}
-            disabled={servicesLoading || servicesSaving}
+            disabled={servicesLoading || servicesSaving || servicesCheckingImpact}
           >
-            {servicesSaving ? "Guardando..." : "Guardar"}
+            {servicesSaving ? "Guardando..." : servicesCheckingImpact ? "Consultando..." : "Guardar"}
           </button>
         </Modal.Footer>
       </Modal>
