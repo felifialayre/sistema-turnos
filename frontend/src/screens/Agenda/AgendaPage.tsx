@@ -382,7 +382,7 @@ export default function AgendaPage() {
       <div style={{ overflowX: "auto" }}>
         <div style={{ minWidth: 700 }}>
           {/* Day headers */}
-          <div style={{ display: "grid", gridTemplateColumns: "52px repeat(7, 1fr)", borderBottom: "1px solid var(--gray-200)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "52px repeat(7, 1fr)", borderBottom: "2px solid #e5e7eb" }}>
             <div />
             {weekDays.map((d, i) => {
               const { dow, num } = formatDayHeader(d);
@@ -422,9 +422,9 @@ export default function AgendaPage() {
                 const dayStr = toDateString(d);
                 const dayAppts = appointmentsByDay(dayStr);
                 return (
-                  <div key={di} style={{ borderLeft: "1px solid var(--gray-100)", position: "relative" }}>
+                  <div key={di} style={{ borderLeft: "1px solid #e5e7eb", position: "relative" }}>
                     {HOURS.map((h) => (
-                      <div key={h} style={{ height: HOUR_HEIGHT, borderTop: "1px solid var(--gray-100)" }} />
+                      <div key={h} style={{ height: HOUR_HEIGHT, borderTop: "1px solid #e5e7eb" }} />
                     ))}
                     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
                       {dayAppts.map((a) => (
