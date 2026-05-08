@@ -1,10 +1,10 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Alert } from "react-bootstrap";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { appointmentsApi, type Appointment, type AppointmentCreatePayload } from "@/services/appointmentsApi";
 import { servicesApi } from "@/services/servicesApi";
-import { employeesApi } from "@/services/employeesApi";
+import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
 import { scheduleApi } from "@/services/scheduleApi";
 import { useAuth } from "@/models/auth/AuthContext";
 import type { Service, Employee } from "@/services/types";
@@ -198,6 +198,26 @@ export default function AgendaPage() {
   const weekEnd = addDays(weekStart, 6);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
+  const loadEmployeesWithAssignments = useCallback(async () => {
+    if (!hasEmployees) {
+      setEmployees([]);
+      setEmployeeServiceIds({});
+      return;
+    }
+
+    const res = await employeesApi.list();
+    const activeEmployees = res.filter((e) => e.active);
+    setEmployees(activeEmployees);
+
+    const assignments = await Promise.all(
+      activeEmployees.map(async (employee) => {
+        const assignedServices = await employeesApi.assignedServices(employee.id);
+        return [employee.id, assignedServices.map((service) => service.id)] as const;
+      }),
+    );
+    setEmployeeServiceIds(Object.fromEntries(assignments));
+  }, [hasEmployees]);
+
   useEffect(() => {
     servicesApi.list()
       .then((res) => setServices(res.filter((s) => s.active)))
@@ -205,26 +225,25 @@ export default function AgendaPage() {
   }, []);
 
   useEffect(() => {
-    if (hasEmployees) {
-      employeesApi.list()
-        .then(async (res) => {
-          const activeEmployees = res.filter((e) => e.active);
-          setEmployees(activeEmployees);
+    loadEmployeesWithAssignments().catch(() => {
+      setEmployees([]);
+      setEmployeeServiceIds({});
+    });
+  }, [loadEmployeesWithAssignments]);
 
-          const assignments = await Promise.all(
-            activeEmployees.map(async (employee) => {
-              const assignedServices = await employeesApi.assignedServices(employee.id);
-              return [employee.id, assignedServices.map((service) => service.id)] as const;
-            }),
-          );
-          setEmployeeServiceIds(Object.fromEntries(assignments));
-        })
-        .catch(() => {
+  useEffect(() => {
+    const handleEmployeeSync = (e: StorageEvent) => {
+      if (e.key === LS_EMPLOYEES_SYNC) {
+        loadEmployeesWithAssignments().catch(() => {
           setEmployees([]);
           setEmployeeServiceIds({});
         });
-    }
-  }, [hasEmployees]);
+      }
+    };
+
+    window.addEventListener("storage", handleEmployeeSync);
+    return () => window.removeEventListener("storage", handleEmployeeSync);
+  }, [loadEmployeesWithAssignments]);
 
   const employeeColorMap = new Map<number | null, number>();
   employeeColorMap.set(null, 0); // prestador siempre color 0
@@ -353,6 +372,14 @@ export default function AgendaPage() {
   const employeesForSelectedService = selectedServiceId
     ? employees.filter((employee) => employeeServiceIds[employee.id]?.includes(selectedServiceId))
     : [];
+
+  useEffect(() => {
+    if (!assignedTo || assignedTo === "prestador" || !selectedServiceId) return;
+    if (employeesForSelectedService.some((employee) => employee.id === assignedTo)) return;
+
+    setAssignedTo("");
+    setForm((prev) => ({ ...prev, employeeId: undefined }));
+  }, [assignedTo, employeesForSelectedService, selectedServiceId]);
 
   const chipStyle = (active: boolean) => ({
     fontSize: 12, padding: "3px 12px", borderRadius: 20, border: "1px solid",
