@@ -1,6 +1,8 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -18,8 +20,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -99,6 +103,42 @@ class EmployeeService {
                             .stream()
                             .map(EmployeeAvailabilityConfigDTO::new)
                             .toList();
+                });
+    }
+
+    public Optional<EmployeeAvailabilityImpactDTO> getAvailabilityImpact(
+            Long id,
+            List<EmployeeAvailabilityConfigDTO> updates
+    ) {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> {
+                    List<EmployeeAvailabilityConfig> configs = availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee);
+                    if (configs.isEmpty()) {
+                        configs = createDefaultAvailability(employee);
+                    }
+
+                    Map<Integer, EmployeeAvailabilityConfigDTO> proposedByDay = configs.stream()
+                            .map(EmployeeAvailabilityConfigDTO::new)
+                            .collect(Collectors.toMap(EmployeeAvailabilityConfigDTO::dayOfWeek, config -> config));
+
+                    for (EmployeeAvailabilityConfigDTO update : updates) {
+                        validateAvailabilityUpdate(update);
+                        proposedByDay.put(update.dayOfWeek(), update);
+                    }
+
+                    List<AppointmentDTO> affectedAppointments = appointmentRepository.findFutureAppointmentsForEmployee(
+                                    currentUser,
+                                    employee,
+                                    LocalDate.now(),
+                                    LocalTime.now()
+                            )
+                            .stream()
+                            .filter(appointment -> isOutsideAvailability(appointment, proposedByDay))
+                            .map(AppointmentDTO::from)
+                            .toList();
+
+                    return new EmployeeAvailabilityImpactDTO(affectedAppointments.size(), affectedAppointments);
                 });
     }
 
@@ -223,6 +263,18 @@ class EmployeeService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
             }
         }
+    }
+
+    private boolean isOutsideAvailability(
+            Appointment appointment,
+            Map<Integer, EmployeeAvailabilityConfigDTO> proposedByDay
+    ) {
+        int dayOfWeek = appointment.getDate().getDayOfWeek().getValue();
+        EmployeeAvailabilityConfigDTO config = proposedByDay.get(dayOfWeek);
+        return config == null
+                || !Boolean.TRUE.equals(config.active())
+                || appointment.getStartTime().isBefore(config.startTime())
+                || appointment.getEndTime().isAfter(config.endTime());
     }
 
     private User getCurrentUser() {

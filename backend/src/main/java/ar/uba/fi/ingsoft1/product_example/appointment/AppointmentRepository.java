@@ -18,6 +18,23 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByProviderAndDateBetween(User provider, LocalDate from, LocalDate to);
 
     @Query("""
+        SELECT a FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee = :employee
+        AND (
+            a.date > :today
+            OR (a.date = :today AND a.startTime >= :now)
+        )
+        ORDER BY a.date ASC, a.startTime ASC
+    """)
+    List<Appointment> findFutureAppointmentsForEmployee(
+            @Param("provider") User provider,
+            @Param("employee") Employee employee,
+            @Param("today") LocalDate today,
+            @Param("now") LocalTime now
+    );
+
+    @Query("""
         SELECT COUNT(a) > 0 FROM Appointment a
         WHERE a.provider = :provider
         AND a.employee = :employee

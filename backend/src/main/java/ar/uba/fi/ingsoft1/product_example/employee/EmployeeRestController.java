@@ -64,6 +64,16 @@ class EmployeeRestController {
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 
+    @PostMapping("/{id}/availability/impact")
+    public ResponseEntity<EmployeeAvailabilityImpactDTO> getAvailabilityImpact(
+            @PathVariable Long id,
+            @RequestBody List<EmployeeAvailabilityConfigDTO> updates
+    ) {
+        return employeeService.getAvailabilityImpact(id, updates)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
     @GetMapping("/{id}/services/{serviceId}/removal-impact")
     public ResponseEntity<EmployeeServiceRemovalImpactDTO> getServiceRemovalImpact(
             @PathVariable Long id,
