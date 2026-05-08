@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -49,6 +50,16 @@ class EmployeeRestController {
     @GetMapping("/{id}/availability")
     public ResponseEntity<List<EmployeeAvailabilityConfigDTO>> getAvailability(@PathVariable Long id) {
         return employeeService.getAvailability(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
+    @PutMapping("/{id}/availability")
+    public ResponseEntity<List<EmployeeAvailabilityConfigDTO>> updateAvailability(
+            @PathVariable Long id,
+            @RequestBody List<EmployeeAvailabilityConfigDTO> updates
+    ) {
+        return employeeService.updateAvailability(id, updates)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }

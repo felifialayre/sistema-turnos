@@ -69,6 +69,38 @@ class EmployeeService {
                 });
     }
 
+    public Optional<List<EmployeeAvailabilityConfigDTO>> updateAvailability(
+            Long id,
+            List<EmployeeAvailabilityConfigDTO> updates
+    ) {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> {
+                    List<EmployeeAvailabilityConfig> configs = availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee);
+                    if (configs.isEmpty()) {
+                        configs = createDefaultAvailability(employee);
+                    }
+
+                    for (EmployeeAvailabilityConfigDTO update : updates) {
+                        configs.stream()
+                                .filter(config -> config.getDayOfWeek().equals(update.dayOfWeek()))
+                                .findFirst()
+                                .ifPresent(config -> {
+                                    config.setActive(update.active());
+                                    config.setStartTime(update.startTime());
+                                    config.setEndTime(update.endTime());
+                                    config.setPauseMinutes(update.pauseMinutes());
+                                    availabilityRepository.save(config);
+                                });
+                    }
+
+                    return availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee)
+                            .stream()
+                            .map(EmployeeAvailabilityConfigDTO::new)
+                            .toList();
+                });
+    }
+
     public Optional<EmployeeServiceRemovalImpactDTO> getServiceRemovalImpact(Long employeeId, Long serviceId) {
         User currentUser = getCurrentUser();
         return employeeRepository.findByIdAndUserAndDeletedFalse(employeeId, currentUser)
