@@ -37,6 +37,15 @@ class EmployeeService {
         return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser).map(EmployeeDTO::new);
     }
 
+    public Optional<List<EmployeeAssignedServiceDTO>> getAssignedServices(Long id) {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> employee.getAssignedServices().stream()
+                        .map(EmployeeAssignedServiceDTO::new)
+                        .sorted((a, b) -> a.name().compareToIgnoreCase(b.name()))
+                        .toList());
+    }
+
     public EmployeeDTO createEmployee(EmployeeCreateDTO data) {
         User currentUser = getCurrentUser();
         Employee employee = new Employee(data.name(), data.role(), data.contact(), currentUser);

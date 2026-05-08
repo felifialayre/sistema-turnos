@@ -39,6 +39,13 @@ class EmployeeRestController {
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 
+    @GetMapping("/{id}/services")
+    public ResponseEntity<List<EmployeeAssignedServiceDTO>> getAssignedServices(@PathVariable Long id) {
+        return employeeService.getAssignedServices(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public EmployeeDTO createEmployee(@Valid @RequestBody EmployeeCreateDTO data) {
