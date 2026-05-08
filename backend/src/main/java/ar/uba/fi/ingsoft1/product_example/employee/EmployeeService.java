@@ -82,6 +82,7 @@ class EmployeeService {
                     }
 
                     for (EmployeeAvailabilityConfigDTO update : updates) {
+                        validateAvailabilityUpdate(update);
                         configs.stream()
                                 .filter(config -> config.getDayOfWeek().equals(update.dayOfWeek()))
                                 .findFirst()
@@ -205,6 +206,23 @@ class EmployeeService {
             configs.add(availabilityRepository.save(config));
         }
         return configs;
+    }
+
+    private void validateAvailabilityUpdate(EmployeeAvailabilityConfigDTO update) {
+        if (update.dayOfWeek() == null || update.dayOfWeek() < 1 || update.dayOfWeek() > 7) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El día debe estar entre 1 y 7.");
+        }
+        if (update.pauseMinutes() == null || update.pauseMinutes() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La pausa no puede ser negativa.");
+        }
+        if (Boolean.TRUE.equals(update.active())) {
+            if (update.startTime() == null || update.endTime() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El horario activo debe tener inicio y fin.");
+            }
+            if (!update.endTime().isAfter(update.startTime())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
+            }
+        }
     }
 
     private User getCurrentUser() {
