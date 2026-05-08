@@ -3,6 +3,8 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -14,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -28,6 +29,7 @@ public class AppointmentService {
     private final CatalogServiceRepository catalogServiceRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
     private final UserRepository userRepository;
+    private final EmployeeRepository employeeRepository;
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
@@ -43,6 +45,16 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client must have at least an email or phone number.");
         }
 
+        // Resolve employee if provided
+        Employee employee = null;
+        if (dto.employeeId() != null) {
+            employee = employeeRepository.findById(dto.employeeId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+            if (!employee.getUser().getId().equals(provider.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
+            }
+        }
+
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
@@ -52,7 +64,7 @@ public class AppointmentService {
         }
 
         Appointment appointment = new Appointment(
-                service, provider, dto.date(),
+                service, provider, employee, dto.date(),
                 dto.startTime(), endTime,
                 dto.clientName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), true

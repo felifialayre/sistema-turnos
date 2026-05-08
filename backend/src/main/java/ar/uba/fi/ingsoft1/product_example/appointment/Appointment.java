@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -29,6 +30,10 @@ public class Appointment {
     @JoinColumn(name = "provider_id", nullable = false)
     private User provider;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "employee_id")
+    private Employee employee;
+
     @Column(nullable = false)
     private LocalDate date;
 
@@ -53,12 +58,13 @@ public class Appointment {
     @Column(nullable = false)
     private Boolean createdManually;
 
-    public Appointment(CatalogService catalogService, User provider, LocalDate date,
-                       LocalTime startTime, LocalTime endTime,
+    public Appointment(CatalogService catalogService, User provider, Employee employee,
+                       LocalDate date, LocalTime startTime, LocalTime endTime,
                        String clientName, String clientEmail, String clientPhone,
                        String internalNote, Boolean createdManually) {
         this.catalogService = catalogService;
         this.provider = provider;
+        this.employee = employee;
         this.date = date;
         this.startTime = startTime;
         this.endTime = endTime;

@@ -8,6 +8,7 @@ import java.time.LocalTime;
 
 public record AppointmentCreateDTO(
     @NotNull Long catalogServiceId,
+    Long employeeId,       // null = assign to provider
     @NotNull LocalDate date,
     @NotNull LocalTime startTime,
     @NotBlank String clientName,

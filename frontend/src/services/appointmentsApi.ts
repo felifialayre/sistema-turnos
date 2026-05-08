@@ -4,9 +4,11 @@ export interface Appointment {
   id: number;
   catalogServiceId: number;
   serviceName: string;
-  date: string;        // ISO date "YYYY-MM-DD"
-  startTime: string;   // "HH:mm:ss"
-  endTime: string;     // "HH:mm:ss"
+  employeeId: number | null;
+  employeeName: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
   clientName: string;
   clientEmail: string | null;
   clientPhone: string | null;
@@ -16,8 +18,9 @@ export interface Appointment {
 
 export interface AppointmentCreatePayload {
   catalogServiceId: number;
-  date: string;        // "YYYY-MM-DD"
-  startTime: string;   // "HH:mm:ss"
+  employeeId?: number;
+  date: string;
+  startTime: string;
   clientName: string;
   clientEmail?: string;
   clientPhone?: string;
