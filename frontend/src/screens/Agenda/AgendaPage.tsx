@@ -168,6 +168,7 @@ export default function AgendaPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeeServiceIds, setEmployeeServiceIds] = useState<Record<string, string[]>>({});
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
   const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
@@ -206,8 +207,22 @@ export default function AgendaPage() {
   useEffect(() => {
     if (hasEmployees) {
       employeesApi.list()
-        .then((res) => setEmployees(res.filter((e) => e.active)))
-        .catch(() => setEmployees([]));
+        .then(async (res) => {
+          const activeEmployees = res.filter((e) => e.active);
+          setEmployees(activeEmployees);
+
+          const assignments = await Promise.all(
+            activeEmployees.map(async (employee) => {
+              const assignedServices = await employeesApi.assignedServices(employee.id);
+              return [employee.id, assignedServices.map((service) => service.id)] as const;
+            }),
+          );
+          setEmployeeServiceIds(Object.fromEntries(assignments));
+        })
+        .catch(() => {
+          setEmployees([]);
+          setEmployeeServiceIds({});
+        });
     }
   }, [hasEmployees]);
 
@@ -275,6 +290,11 @@ export default function AgendaPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleServiceChange = (serviceId: number) => {
+    setAssignedTo("");
+    setForm((prev) => ({ ...prev, catalogServiceId: serviceId, employeeId: undefined }));
+  };
+
   const isDateDisabled = (d: Date) => {
     if (d < TODAY) return true;
     if (form.catalogServiceId && activeDays.length > 0) {
@@ -328,6 +348,11 @@ export default function AgendaPage() {
     filteredAppointments.filter((a) => a.date === dayStr);
 
   const isToday = (d: Date) => toDateString(d) === toDateString(TODAY);
+
+  const selectedServiceId = form.catalogServiceId ? String(form.catalogServiceId) : "";
+  const employeesForSelectedService = selectedServiceId
+    ? employees.filter((employee) => employeeServiceIds[employee.id]?.includes(selectedServiceId))
+    : [];
 
   const chipStyle = (active: boolean) => ({
     fontSize: 12, padding: "3px 12px", borderRadius: 20, border: "1px solid",
@@ -479,7 +504,7 @@ export default function AgendaPage() {
               <label className="form-label fw-medium" style={{ fontSize: 12 }}>Servicio *</label>
               <select className={`form-select ${touched && !form.catalogServiceId ? "is-invalid" : ""}`}
                 value={form.catalogServiceId}
-                onChange={(e) => handleFormChange("catalogServiceId", Number(e.target.value))}>
+                onChange={(e) => handleServiceChange(Number(e.target.value))}>
                 {services.length === 0 ? (
                   <option value={0} disabled>No tenés servicios activos creados</option>
                 ) : (
@@ -498,6 +523,7 @@ export default function AgendaPage() {
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>Asignar a *</label>
                 <select className={`form-select ${touched && !assignedTo ? "is-invalid" : ""}`}
                   value={assignedTo}
+                  disabled={!form.catalogServiceId}
                   onChange={(e) => {
                     const val = e.target.value;
                     setAssignedTo(val);
@@ -509,12 +535,17 @@ export default function AgendaPage() {
                       handleFormChange("employeeId", undefined);
                     }
                   }}>
-                  <option value="">Seleccioná a un empleado</option>
-                  <option value="prestador">{user?.nombre}</option>
-                  {employees.map((e) => (
+                  <option value="">{form.catalogServiceId ? "Seleccioná a un empleado" : "Primero seleccioná un servicio"}</option>
+                  {form.catalogServiceId && <option value="prestador">{user?.nombre}</option>}
+                  {employeesForSelectedService.map((e) => (
                     <option key={e.id} value={String(e.id)}>{e.name}</option>
                   ))}
                 </select>
+                {form.catalogServiceId && employeesForSelectedService.length === 0 && (
+                  <div style={{ fontSize: 11, color: "var(--gray-400)", marginTop: 2 }}>
+                    No hay empleados asignados a este servicio.
+                  </div>
+                )}
               </div>
             )}
 
