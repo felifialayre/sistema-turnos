@@ -64,7 +64,11 @@ public class AppointmentService {
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
 
-        if (appointmentRepository.existsOverlappingSlot(service, dto.date(), dto.startTime(), endTime)) {
+        boolean overlaps = employee != null
+                ? appointmentRepository.existsOverlappingEmployeeSlot(provider, employee, dto.date(), dto.startTime(), endTime)
+                : appointmentRepository.existsOverlappingProviderSlot(provider, dto.date(), dto.startTime(), endTime);
+
+        if (overlaps) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The selected slot is already taken.");
         }
 

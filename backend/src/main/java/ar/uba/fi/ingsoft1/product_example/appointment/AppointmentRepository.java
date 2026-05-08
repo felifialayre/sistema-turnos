@@ -19,16 +19,33 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("""
         SELECT COUNT(a) > 0 FROM Appointment a
-        WHERE a.catalogService = :service
+        WHERE a.provider = :provider
+        AND a.employee = :employee
         AND a.date = :date
         AND a.startTime < :endTime
         AND a.endTime > :startTime
     """)
-    boolean existsOverlappingSlot(
-        @Param("service") CatalogService service,
-        @Param("date") LocalDate date,
-        @Param("startTime") LocalTime startTime,
-        @Param("endTime") LocalTime endTime
+    boolean existsOverlappingEmployeeSlot(
+            @Param("provider") User provider,
+            @Param("employee") Employee employee,
+            @Param("date") LocalDate date,
+            @Param("startTime") LocalTime startTime,
+            @Param("endTime") LocalTime endTime
+    );
+
+    @Query("""
+        SELECT COUNT(a) > 0 FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee IS NULL
+        AND a.date = :date
+        AND a.startTime < :endTime
+        AND a.endTime > :startTime
+    """)
+    boolean existsOverlappingProviderSlot(
+            @Param("provider") User provider,
+            @Param("date") LocalDate date,
+            @Param("startTime") LocalTime startTime,
+            @Param("endTime") LocalTime endTime
     );
 
     @Query("""
