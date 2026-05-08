@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Alert } from "react-bootstrap";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -29,6 +29,61 @@ function generateSlots(startTime: string, endTime: string, durationMinutes: numb
     current += durationMinutes + pauseMinutes;
   }
   return slots;
+}
+
+// ── SlotPicker ────────────────────────────────────────────────────────────────
+function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <div
+        className="form-control d-flex justify-content-between align-items-center"
+        style={{ cursor: "pointer", userSelect: "none" }}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span>{value || "Seleccioná un horario"}</span>
+        <span style={{ fontSize: 10, color: "var(--gray-400)" }}>▼</span>
+      </div>
+      {open && (
+        <div style={{
+          position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+          background: "#fff", border: "1px solid var(--gray-200)",
+          borderRadius: 8, zIndex: 2000,
+          maxHeight: 5 * 40,
+          overflowY: "auto",
+          boxShadow: "0 4px 12px rgba(0,0,0,.1)",
+        }}>
+          {slots.map((s) => (
+            <div key={s}
+              onClick={() => { onChange(s); setOpen(false); }}
+              style={{
+                padding: "10px 14px",
+                cursor: "pointer",
+                fontSize: 14,
+                background: s === value ? "var(--teal-50, #f0fdfa)" : "#fff",
+                color: s === value ? "var(--teal-600)" : "var(--navy-900)",
+                fontWeight: s === value ? 600 : 400,
+              }}
+              onMouseEnter={(e) => { if (s !== value) (e.currentTarget as HTMLDivElement).style.background = "#f8f9fa"; }}
+              onMouseLeave={(e) => { if (s !== value) (e.currentTarget as HTMLDivElement).style.background = "#fff"; }}
+            >
+              {s}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function AgendaPage() {
@@ -211,7 +266,7 @@ export default function AgendaPage() {
 
             {formError && <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>{formError}</Alert>}
 
-            {/* Servicio */}
+            {/* Service */}
             <div className="mb-3">
               <label className="form-label fw-medium" style={{ fontSize: 12 }}>Servicio *</label>
               <select className={`form-select ${touched && !form.catalogServiceId ? "is-invalid" : ""}`}
@@ -230,7 +285,7 @@ export default function AgendaPage() {
               </select>
             </div>
 
-            {/* Empleado */}
+            {/* Employee */}
             {hasEmployees && (
               <div className="mb-3">
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>Asignar a *</label>
@@ -256,7 +311,7 @@ export default function AgendaPage() {
               </div>
             )}
 
-            {/* Fecha y slot */}
+            {/* Date and slot */}
             <div className="row g-2 mb-3">
               <div className="col-6">
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>Fecha *</label>
@@ -283,12 +338,11 @@ export default function AgendaPage() {
                 {loadingSlots ? (
                   <div className="form-control text-muted" style={{ fontSize: 13 }}>Cargando slots...</div>
                 ) : availableSlots.length > 0 ? (
-                  <select className="form-select" value={form.startTime.slice(0, 5)}
-                    onChange={(e) => handleFormChange("startTime", e.target.value + ":00")}>
-                    {availableSlots.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
+                  <SlotPicker
+                    slots={availableSlots}
+                    value={form.startTime.slice(0, 5)}
+                    onChange={(s) => handleFormChange("startTime", s + ":00")}
+                  />
                 ) : form.catalogServiceId ? (
                   <div className={`form-control ${touched ? "is-invalid" : "text-danger"}`} style={{ fontSize: 12 }}>
                     Sin horarios disponibles
@@ -300,7 +354,7 @@ export default function AgendaPage() {
               </div>
             </div>
 
-            {/* Cliente */}
+            {/* Client */}
             <div className="mb-3">
               <label className="form-label fw-medium" style={{ fontSize: 12 }}>Nombre del cliente *</label>
               <input type="text"
@@ -358,7 +412,7 @@ export default function AgendaPage() {
             <div className="col-12 col-md-6 col-xl-4" key={a.id}>
               <div className="card-soft p-3">
                 <div className="d-flex justify-content-between align-items-start mb-2">
-                  <div style={{ fontFamily: "var(--mono)", color: "var(--teal-600)", fontWeight: 600, fontSize: 15 }}>
+                  <div style={{ color: "var(--teal-600)", fontWeight: 600, fontSize: 15 }}>
                     {a.startTime.slice(0, 5)} – {a.endTime.slice(0, 5)}
                   </div>
                   {a.createdManually && <span className="chip chip-muted" style={{ fontSize: 11 }}>Manual</span>}
