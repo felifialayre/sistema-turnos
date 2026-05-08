@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.employee;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -10,12 +11,15 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -56,6 +60,9 @@ public class Employee {
     )
     private Set<CatalogService> assignedServices = new HashSet<>();
 
+    @OneToMany(mappedBy = "employee", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<EmployeeAvailabilityConfig> availabilityConfigs = new ArrayList<>();
+
     public Employee(Long id, User user, String name, String role, String contact, Boolean active) {
         this.id = id;
         this.user = user;
@@ -65,6 +72,7 @@ public class Employee {
         this.active = active;
         this.deleted = false;
         this.assignedServices = new HashSet<>();
+        this.availabilityConfigs = new ArrayList<>();
     }
 
     public Employee(String name, String role, String contact, User user) {
@@ -75,5 +83,6 @@ public class Employee {
         this.active = true;
         this.deleted = false;
         this.assignedServices = new HashSet<>();
+        this.availabilityConfigs = new ArrayList<>();
     }
 }
