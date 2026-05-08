@@ -26,6 +26,7 @@ export default function EmployeesPage() {
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
   const [servicesLoading, setServicesLoading] = useState(false);
+  const [servicesSaving, setServicesSaving] = useState(false);
   const [servicesError, setServicesError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<FormState>(empty);
@@ -139,6 +140,21 @@ export default function EmployeesPage() {
       else next.add(serviceId);
       return next;
     });
+  };
+
+  const saveAssignedServices = async () => {
+    if (!servicesModalEmployee) return;
+
+    setServicesSaving(true);
+    setServicesError(null);
+    try {
+      await employeesApi.replaceAssignedServices(servicesModalEmployee.id, [...assignedServiceIds]);
+      setServicesModalEmployee(null);
+    } catch (err) {
+      setServicesError(err instanceof Error ? err.message : "Error al guardar servicios");
+    } finally {
+      setServicesSaving(false);
+    }
   };
 
   const sortedItems = [...items].sort((a, b) => {
@@ -345,6 +361,7 @@ export default function EmployeesPage() {
                     type="checkbox"
                     checked={assignedServiceIds.has(service.id)}
                     onChange={() => toggleServiceSelection(service.id)}
+                    disabled={servicesSaving}
                   />
                 </label>
               ))}
@@ -357,8 +374,17 @@ export default function EmployeesPage() {
             className="btn btn-link"
             style={{ color: "var(--gray-600)" }}
             onClick={() => setServicesModalEmployee(null)}
+            disabled={servicesSaving}
           >
             Cerrar
+          </button>
+          <button
+            type="button"
+            className="btn-teal"
+            onClick={saveAssignedServices}
+            disabled={servicesLoading || servicesSaving}
+          >
+            {servicesSaving ? "Guardando..." : "Guardar"}
           </button>
         </Modal.Footer>
       </Modal>
