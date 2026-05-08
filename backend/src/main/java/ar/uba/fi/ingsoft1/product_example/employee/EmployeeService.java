@@ -1,5 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -10,8 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -19,6 +23,7 @@ import java.util.Optional;
 class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final CatalogServiceRepository catalogServiceRepository;
     private final UserRepository userRepository;
 
     public List<EmployeeDTO> getEmployees(EmployeeSearchDTO filter) {
@@ -50,6 +55,20 @@ class EmployeeService {
         User currentUser = getCurrentUser();
         Employee employee = new Employee(data.name(), data.role(), data.contact(), currentUser);
         return new EmployeeDTO(employeeRepository.save(employee));
+    }
+
+    public Optional<List<EmployeeAssignedServiceDTO>> replaceAssignedServices(Long id, EmployeeServiceAssignmentDTO data) {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> {
+                    Set<CatalogService> services = getActiveServicesForUser(data.serviceIds(), currentUser);
+                    employee.setAssignedServices(services);
+                    Employee saved = employeeRepository.save(employee);
+                    return saved.getAssignedServices().stream()
+                            .map(EmployeeAssignedServiceDTO::new)
+                            .sorted((a, b) -> a.name().compareToIgnoreCase(b.name()))
+                            .toList();
+                });
     }
 
     public Optional<EmployeeDTO> updateEmployee(Long id, EmployeeUpdateDTO update) {
@@ -88,6 +107,19 @@ class EmployeeService {
                 })
                 .map(employeeRepository::save)
                 .map(EmployeeDTO::new);
+    }
+
+    private Set<CatalogService> getActiveServicesForUser(List<Long> serviceIds, User currentUser) {
+        Set<CatalogService> services = new HashSet<>();
+        for (Long serviceId : serviceIds) {
+            CatalogService service = catalogServiceRepository.findByIdAndUser(serviceId, currentUser)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Servicio inválido."));
+            if (!Boolean.TRUE.equals(service.getActive())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solo se pueden asignar servicios activos.");
+            }
+            services.add(service);
+        }
+        return services;
     }
 
     private User getCurrentUser() {

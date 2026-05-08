@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.when;
 class EmployeeServiceTest {
 
     private EmployeeRepository employeeRepository;
+    private CatalogServiceRepository catalogServiceRepository;
     private UserRepository userRepository;
     private EmployeeService employeeService;
 
@@ -42,6 +44,7 @@ class EmployeeServiceTest {
     @BeforeEach
     void setup() {
         employeeRepository = mock(EmployeeRepository.class);
+        catalogServiceRepository = mock(CatalogServiceRepository.class);
         userRepository = mock(UserRepository.class);
 
         adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
@@ -54,7 +57,7 @@ class EmployeeServiceTest {
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        employeeService = new EmployeeService(employeeRepository, userRepository);
+        employeeService = new EmployeeService(employeeRepository, catalogServiceRepository, userRepository);
     }
 
     private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {
