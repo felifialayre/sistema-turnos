@@ -145,13 +145,6 @@ export default function ServicesPage() {
 
                     <td className="text-end pe-4">
                       <div className="d-flex justify-content-end gap-3">
-                        <button
-                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
-                          style={{ fontSize: 14 }}
-                          onClick={() => handleDelete(s)}
-                        >
-                          Eliminar
-                        </button>
 
                         <button
                           className="btn btn-link p-0 text-decoration-none fw-medium"
@@ -159,6 +152,14 @@ export default function ServicesPage() {
                           onClick={() => openEdit(s)}
                         >
                           Editar
+                        </button>
+
+                        <button
+                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => handleDelete(s)}
+                        >
+                          Eliminar
                         </button>
 
                         <button

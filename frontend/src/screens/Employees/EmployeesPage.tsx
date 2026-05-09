@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
-import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
+import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
 import type { Employee, EmployeeAvailabilityConfig, Service } from "@/services/types";
 
@@ -65,9 +65,7 @@ export default function EmployeesPage() {
 
     Promise.all([servicesApi.list(), employeesApi.assignedServices(servicesModalEmployee.id)])
       .then(([services, assignedServices]) => {
-        setCatalogServices(
-          services.filter((service) => service.active).sort((a, b) => a.name.localeCompare(b.name)),
-        );
+        setCatalogServices(services.filter((service) => service.active).sort((a, b) => a.name.localeCompare(b.name)));
         const assignedIds = new Set(assignedServices.map((service) => service.id));
         setAssignedServiceIds(assignedIds);
         setOriginalAssignedServiceIds(assignedIds);
@@ -205,10 +203,7 @@ export default function EmployeesPage() {
     }
   };
 
-  const updateAvailabilityConfig = (
-    dayOfWeek: number,
-    patch: Partial<EmployeeAvailabilityConfig>,
-  ) => {
+  const updateAvailabilityConfig = (dayOfWeek: number, patch: Partial<EmployeeAvailabilityConfig>) => {
     setAvailabilityConfigs((current) =>
       current.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, ...patch } : config)),
     );
@@ -264,112 +259,112 @@ export default function EmployeesPage() {
   });
 
   return (
-    <div className="container-fluid p-0">
-      <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
-            Empleados
-          </h1>
-          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
-            {items.length} {items.length === 1 ? "empleado" : "empleados"} · {items.filter((e) => e.active).length}{" "}
-            activos
-          </p>
-        </div>
+  <div className="container-fluid p-0">
+    <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+      <div>
+        <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
+          Empleados
+        </h1>
+        <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
+          {items.length} {items.length === 1 ? "empleado" : "empleados"} · {items.filter((e) => e.active).length}{" "}
+          activos
+        </p>
+      </div>
+      <button className="btn-teal" onClick={openCreate}>
+        + Nuevo empleado
+      </button>
+    </div>
+
+    {error && !showModal && (
+      <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+        {error}
+      </Alert>
+    )}
+
+    {items.length === 0 ? (
+      <div className="card-soft p-4 text-center">
+        <p className="mb-3 text-muted">Todavía no creaste ningún empleado.</p>
         <button className="btn-teal" onClick={openCreate}>
-          + Nuevo empleado
+          Crear el primero
         </button>
       </div>
-
-      {error && !showModal && (
-        <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
-          {error}
-        </Alert>
-      )}
-
-      {items.length === 0 ? (
-        <div className="card-soft p-4 text-center">
-          <p className="mb-3" style={{ color: "var(--gray-600)" }}>
-            Todavía no creaste ningún empleado.
-          </p>
-          <button className="btn-teal" onClick={openCreate}>
-            Crear el primero
-          </button>
-        </div>
-      ) : (
-        <div className="card-soft p-0">
-          <div className="table-responsive">
-            <table className="table align-middle mb-0">
-              <thead>
-                <tr style={{ fontSize: 12, color: "var(--gray-400)", textTransform: "uppercase" }}>
-                  <th className="ps-4">Empleado</th>
-                  <th>Rol</th>
-                  <th>Contacto</th>
-                  <th>Estado</th>
-                  <th className="text-end pe-4">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedItems.map((employee) => (
-                  <tr key={employee.id}>
-                    <td className="ps-4 fw-medium" style={{ opacity: employee.active ? 1 : 0.5 }}>
-                      {employee.name}
-                    </td>
-                    <td style={{ opacity: employee.active ? 1 : 0.5 }}>{employee.role}</td>
-                    <td style={{ opacity: employee.active ? 1 : 0.5 }}>{employee.contact}</td>
-                    <td>
-                      <span className={`chip ${employee.active ? "" : "chip-muted"}`}>
-                        {employee.active ? "activo" : "inactivo"}
-                      </span>
-                    </td>
-                    <td className="text-end pe-4">
+    ) : (
+      <div className="card-soft p-0 overflow-hidden border">
+        <div className="table-responsive">
+          <table className="table align-middle mb-0">
+            <thead className="bg-light">
+              <tr className="text-uppercase text-muted" style={{ fontSize: 12 }}>
+                <th className="ps-4 py-3">Empleado</th>
+                <th className="py-3">Rol</th>
+                <th className="py-3">Contacto</th>
+                <th className="py-3">Estado</th>
+                <th className="text-end pe-4 py-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedItems.map((employee) => (
+                <tr key={employee.id}>
+                  <td className={`ps-4 fw-medium ${!employee.active && "opacity-50"}`}>
+                    {employee.name}
+                  </td>
+                  <td className={`${!employee.active && "opacity-50"}`}>{employee.role}</td>
+                  <td className={`${!employee.active && "opacity-50"}`}>{employee.contact}</td>
+                  <td>
+                    <span className={`chip ${!employee.active && "chip-muted"}`}>
+                      {employee.active ? "activo" : "inactivo"}
+                    </span>
+                  </td>
+                  <td className="text-end pe-4">
+                    <div className="d-flex justify-content-end gap-3">
                       <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--error)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => handleDelete(employee)}
-                        disabled={loading}
-                      >
-                        Borrar
-                      </button>
-                      <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
+                        className="btn btn-link p-0 text-decoration-none fw-medium text-secondary"
+                        style={{ fontSize: 14 }}
                         onClick={() => setServicesModalEmployee(employee)}
                         disabled={loading}
                       >
                         Servicios
                       </button>
                       <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
+                        className="btn btn-link p-0 text-decoration-none fw-medium text-secondary"
+                        style={{ fontSize: 14 }}
                         onClick={() => setAvailabilityModalEmployee(employee)}
                         disabled={loading}
                       >
                         Disponibilidad
                       </button>
                       <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
+                        className="btn btn-link p-0 text-decoration-none fw-medium"
+                        style={{ color: "var(--teal-600)", fontSize: 14 }}
                         onClick={() => openEdit(employee)}
                         disabled={loading}
                       >
                         Editar
                       </button>
                       <button
-                        className="btn btn-link p-0"
-                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
+                        className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                        style={{ fontSize: 14 }}
+                        onClick={() => handleDelete(employee)}
+                        disabled={loading}
+                      >
+                        Eliminar
+                      </button>
+                      <button
+                        className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
+                        style={{ fontSize: 14 }}
                         onClick={() => toggle(employee)}
                         disabled={loading}
                       >
                         {employee.active ? "Desactivar" : "Activar"}
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
+    )}
 
       <Modal show={showModal} onHide={() => setShow(false)} centered>
         <Modal.Header closeButton>
@@ -521,10 +516,7 @@ export default function EmployeesPage() {
           ) : (
             <div className="d-grid gap-2">
               {availabilityConfigs.map((config) => (
-                <div
-                  key={config.dayOfWeek}
-                  className="border rounded px-3 py-2"
-                >
+                <div key={config.dayOfWeek} className="border rounded px-3 py-2">
                   <div className="row g-2 align-items-center">
                     <div className="col-12 col-md-3">
                       <label className="d-flex align-items-center gap-2 mb-0 fw-medium">
