@@ -654,7 +654,7 @@ export default function AgendaPage() {
           <div className="card-soft p-4" style={{ width: "100%", maxWidth: 480, background: "#fff", borderRadius: 16, margin: "auto" }}>
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>Nuevo turno</h5>
-              <button onClick={() => { setShowForm(false); setTouched(false); }} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
+              <button onClick={() => { setShowForm(false); setTouched(false); setAssignedTo(""); setForm({ catalogServiceId: 0, employeeId: undefined, date: "", startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" }); }} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
             </div>
 
             {formError && <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>{formError}</Alert>}
@@ -790,7 +790,7 @@ export default function AgendaPage() {
             </div>
 
             <div className="d-flex justify-content-end gap-2">
-              <button className="btn btn-outline-secondary" onClick={() => { setShowForm(false); setAssignedTo(""); setTouched(false); }} disabled={saving}>Cancelar</button>
+              <button className="btn btn-outline-secondary" onClick={() => { setShowForm(false); setAssignedTo(""); setTouched(false); setForm({ catalogServiceId: 0, employeeId: undefined, date: "", startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" }); }} disabled={saving}>Cancelar</button>
               <button className="btn-teal" onClick={handleSubmit} disabled={saving}>
                 {saving ? "Guardando..." : "Guardar turno"}
               </button>
