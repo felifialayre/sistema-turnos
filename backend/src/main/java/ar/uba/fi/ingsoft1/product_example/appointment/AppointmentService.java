@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -65,6 +66,9 @@ public class AppointmentService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not assigned to this service.");
             }
             validateSlotWithinEmployeeAvailability(employee, dto.date(), dto.startTime(), service.getDurationMinutes());
+        } else {
+            LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
+            employee = autoAssignEmployee(provider, service, dto.date(), dto.startTime(), endTime);
         }
 
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
@@ -103,6 +107,34 @@ public class AppointmentService {
                 .stream()
                 .map(AppointmentDTO::from)
                 .toList();
+    }
+
+
+    private Employee autoAssignEmployee(User provider, CatalogService service, LocalDate date, LocalTime startTime, LocalTime endTime) {
+        int dayOfWeek = date.getDayOfWeek().getValue();
+
+        List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+                .stream()
+                .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
+                .toList();
+
+        for (Employee candidate : candidates) {
+            Optional<EmployeeAvailabilityConfig> configOpt = availabilityRepository
+                    .findByEmployeeOrderByDayOfWeekAsc(candidate)
+                    .stream()
+                    .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
+                    .findFirst();
+
+            if (configOpt.isEmpty()) continue;
+
+            EmployeeAvailabilityConfig config = configOpt.get();
+            if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) continue;
+
+            boolean overlaps = appointmentRepository.existsOverlappingEmployeeSlot(provider, candidate, date, startTime, endTime);
+            if (!overlaps) return candidate;
+        }
+
+        return null; 
     }
 
     private void validateSlotWithinSchedule(CatalogService service, LocalDate date, LocalTime startTime, int durationMinutes) {

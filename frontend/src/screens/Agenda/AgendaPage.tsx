@@ -83,18 +83,23 @@ function getColor(id: number | null, colorMap: Map<number | null, number>) {
   return BLOCK_COLORS[idx];
 }
 
-function AppointmentBlock({ appt, colorMap, onClick }: { appt: Appointment; colorMap: Map<number | null, number>; onClick: () => void }) {
+function AppointmentBlock({ appt, colorMap, col, totalCols, providerName, onClick }: { appt: Appointment; colorMap: Map<number | null, number>; col: number; totalCols: number; providerName: string; onClick: () => void }) {
   const startMin = timeToMinutes(appt.startTime);
   const endMin = timeToMinutes(appt.endTime);
   const topMin = timeToMinutes("07:00");
   const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
   const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
   const color = getColor(appt.employeeId, colorMap);
+  const colWidth = 100 / totalCols;
+  const leftPct = col * colWidth;
 
   return (
     <div style={{
       position: "absolute",
-      top, left: 2, right: 2, height,
+      top,
+      left: `calc(${leftPct}% + 2px)`,
+      width: `calc(${colWidth}% - 4px)`,
+      height,
       background: color.bg,
       borderLeft: `3px solid ${color.border}`,
       borderRadius: 6,
@@ -109,7 +114,7 @@ function AppointmentBlock({ appt, colorMap, onClick }: { appt: Appointment; colo
         {appt.clientName}
       </div>
       <div style={{ opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {appt.serviceName} · {appt.startTime.slice(0, 5)}
+        {appt.serviceName} · {appt.startTime.slice(0, 5)} · {appt.employeeName ?? providerName}
       </div>
     </div>
   );
@@ -169,6 +174,38 @@ function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string
   );
 }
 
+
+function computeLayout(appts: Appointment[]): Map<number, { col: number; totalCols: number }> {
+  const result = new Map<number, { col: number; totalCols: number }>();
+  const sorted = [...appts].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+  const colEnds: number[] = [];
+  const cols: number[] = [];
+  for (const appt of sorted) {
+    const start = timeToMinutes(appt.startTime);
+    const end = timeToMinutes(appt.endTime);
+    let assigned = -1;
+    for (let c = 0; c < colEnds.length; c++) {
+      if (colEnds[c] <= start) {
+        assigned = c;
+        colEnds[c] = end;
+        break;
+      }
+    }
+    if (assigned === -1) {
+      assigned = colEnds.length;
+      colEnds.push(end);
+    }
+    cols.push(assigned);
+  }
+
+  const totalCols = colEnds.length;
+  sorted.forEach((appt, i) => {
+    result.set(appt.id, { col: cols[i], totalCols });
+  });
+
+  return result;
+}
+
 export default function AgendaPage() {
   const { user } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -186,7 +223,7 @@ export default function AgendaPage() {
   const [form, setForm] = useState<AppointmentCreatePayload>({
     catalogServiceId: 0,
     employeeId: undefined,
-    date: toDateString(TODAY),
+    date: "",
     startTime: "09:00:00",
     clientName: "",
     clientEmail: "",
@@ -220,7 +257,7 @@ export default function AgendaPage() {
     const assignments = await Promise.all(
       activeEmployees.map(async (employee) => {
         const assignedServices = await employeesApi.assignedServices(employee.id);
-        return [employee.id, assignedServices.map((service) => service.id)] as const;
+        return [String(employee.id), assignedServices.map((service) => String(service.id))] as const;
       }),
     );
 
@@ -260,12 +297,22 @@ export default function AgendaPage() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        loadEmployeesWithAssignments().catch(() => {});
+      }
+    };
+
     window.addEventListener("storage", handleEmployeeSync);
-    return () => window.removeEventListener("storage", handleEmployeeSync);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("storage", handleEmployeeSync);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [loadEmployeesWithAssignments]);
 
   const employeeColorMap = new Map<number | null, number>();
-  employeeColorMap.set(null, 0); // prestador siempre color 0
+  employeeColorMap.set(null, 0); 
   employees.forEach((e, i) => {
     employeeColorMap.set(Number(e.id), (i + 1) % BLOCK_COLORS.length);
   });
@@ -338,16 +385,12 @@ export default function AgendaPage() {
             duration,
             pauseMinutes
           );
-          if (hasEmployees && !assignedTo) {
-            setAvailableSlots([]);
-            return;
-          }
           appointmentsApi.getByDate(form.date).then((existing) => {
-            const existingForAssignee = existing.filter((appointment) =>
-              hasEmployees && assignedTo !== "prestador"
-                ? String(appointment.employeeId) === assignedTo
-                : !appointment.employeeId,
-            );
+            const existingForAssignee = assignedTo === "prestador"
+              ? existing.filter((a) => !a.employeeId)
+              : assignedTo
+                ? existing.filter((a) => String(a.employeeId) === assignedTo)
+                : []; 
             const free = slots.filter((slot) => {
               const slotStart = timeToMinutes(slot);
               const slotEnd = slotStart + duration;
@@ -376,13 +419,25 @@ export default function AgendaPage() {
 
   const handleServiceChange = (serviceId: number) => {
     setAssignedTo("");
-    setForm((prev) => ({ ...prev, catalogServiceId: serviceId, employeeId: undefined }));
+    setForm((prev) => ({ ...prev, catalogServiceId: serviceId, employeeId: undefined, date: "", startTime: "09:00:00" }));
   };
 
   const isDateDisabled = (d: Date) => {
     if (d < TODAY) return true;
-    if (form.catalogServiceId && activeDays.length > 0) {
-      return !activeDays.includes(d.getDay());
+    if (!form.catalogServiceId) return false;
+
+    const jsDay = d.getDay(); 
+
+    if (assignedTo && assignedTo !== "prestador") {
+      const availability = employeeAvailability[assignedTo];
+      if (!availability) return !activeDays.includes(jsDay);
+      const backendDay = jsDay === 0 ? 7 : jsDay;
+      const config = availability.find((c) => c.dayOfWeek === backendDay);
+      return !config?.active;
+    }
+
+    if (activeDays.length > 0) {
+      return !activeDays.includes(jsDay);
     }
     return false;
   };
@@ -392,7 +447,6 @@ export default function AgendaPage() {
     setFormError(null);
 
     if (!form.catalogServiceId) return setFormError("Completá los campos obligatorios.");
-    if (hasEmployees && !assignedTo) return setFormError("Completá los campos obligatorios.");
     if (!form.clientName.trim()) return setFormError("Completá los campos obligatorios.");
     if (!form.clientEmail && !form.clientPhone) return setFormError("Completá los campos obligatorios.");
     if (availableSlots.length === 0) return setFormError("No hay horarios disponibles para este día.");
@@ -413,7 +467,7 @@ export default function AgendaPage() {
       setShowForm(false);
       setAssignedTo("");
       setTouched(false);
-      setForm({ catalogServiceId: 0, employeeId: undefined, date: toDateString(TODAY), startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" });
+      setForm({ catalogServiceId: 0, employeeId: undefined, date: "", startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al crear el turno.";
       setFormError(msg);
@@ -439,9 +493,9 @@ export default function AgendaPage() {
     : null;
   const employeesForSelectedService = selectedServiceId
     ? employees.filter((employee) => {
-        if (!employeeServiceIds[employee.id]?.includes(selectedServiceId)) return false;
+        if (!employeeServiceIds[String(employee.id)]?.includes(selectedServiceId)) return false;
         if (!selectedDayOfWeek) return true;
-        return employeeAvailability[employee.id]?.some(
+        return employeeAvailability[String(employee.id)]?.some(
           (config) => config.dayOfWeek === selectedDayOfWeek && config.active,
         );
       })
@@ -449,7 +503,7 @@ export default function AgendaPage() {
 
   useEffect(() => {
     if (!assignedTo || assignedTo === "prestador" || !selectedServiceId) return;
-    if (employeesForSelectedService.some((employee) => employee.id === assignedTo)) return;
+    if (employeesForSelectedService.some((employee) => String(employee.id) === assignedTo)) return;
 
     setAssignedTo("");
     setForm((prev) => ({ ...prev, employeeId: undefined }));
@@ -553,9 +607,13 @@ export default function AgendaPage() {
                       <div key={h} style={{ height: HOUR_HEIGHT, borderTop: "1px solid #e5e7eb" }} />
                     ))}
                     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
-                      {dayAppts.map((a) => (
-                        <AppointmentBlock key={a.id} appt={a} colorMap={employeeColorMap} onClick={() => setSelectedAppt(a)} />
-                      ))}
+                      {(() => {
+                        const layout = computeLayout(dayAppts);
+                        return dayAppts.map((a) => {
+                          const { col, totalCols } = layout.get(a.id) ?? { col: 0, totalCols: 1 };
+                          return <AppointmentBlock key={a.id} appt={a} colorMap={employeeColorMap} col={col} totalCols={totalCols} providerName={user?.nombre ?? ""} onClick={() => setSelectedAppt(a)} />;
+                        });
+                      })()}
                     </div>
                   </div>
                 );
@@ -621,8 +679,8 @@ export default function AgendaPage() {
 
             {hasEmployees && (
               <div className="mb-3">
-                <label className="form-label fw-medium" style={{ fontSize: 12 }}>Asignar a *</label>
-                <select className={`form-select ${touched && !assignedTo ? "is-invalid" : ""}`}
+                <label className="form-label fw-medium" style={{ fontSize: 12 }}>Asignar a <span style={{ color: "var(--gray-400)", fontWeight: 400 }}>(opcional)</span></label>
+                <select className="form-select"
                   value={assignedTo}
                   disabled={!form.catalogServiceId}
                   onChange={(e) => {
@@ -636,13 +694,13 @@ export default function AgendaPage() {
                       handleFormChange("employeeId", undefined);
                     }
                   }}>
-                  <option value="">{form.catalogServiceId ? "Seleccioná a un empleado" : "Primero seleccioná un servicio"}</option>
+                  <option value="">{form.catalogServiceId ? "Cualquier empleado disponible" : "Primero seleccioná un servicio"}</option>
                   {form.catalogServiceId && <option value="prestador">{user?.nombre}</option>}
                   {employeesForSelectedService.map((e) => (
                     <option key={e.id} value={String(e.id)}>{e.name}</option>
                   ))}
                 </select>
-                {form.catalogServiceId && employeesForSelectedService.length === 0 && (
+                {!!form.catalogServiceId && employeesForSelectedService.length === 0 && (
                   <div style={{ fontSize: 11, color: "var(--gray-400)", marginTop: 2 }}>
                     No hay empleados asignados a este servicio.
                   </div>
