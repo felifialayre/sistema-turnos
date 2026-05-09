@@ -36,4 +36,7 @@ export const appointmentsApi = {
 
   getByRange: (from: string, to: string) =>
     api.get<Appointment[]>(`/appointments/range?from=${from}&to=${to}`),
+
+  getAvailableSlots: (params: string) =>
+    api.get<string[]>(`/appointments/available-slots?${params}`),
 };

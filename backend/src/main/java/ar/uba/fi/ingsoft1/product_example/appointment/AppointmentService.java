@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -109,6 +110,132 @@ public class AppointmentService {
                 .toList();
     }
 
+
+
+    public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
+        User provider = getCurrentUser();
+
+        CatalogService service = catalogServiceRepository.findById(catalogServiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+
+        if (!service.getUser().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only query your own services.");
+        }
+
+        int dayOfWeek = date.getDayOfWeek().getValue();
+
+        List<ScheduleConfig> configs = scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
+        ScheduleConfig scheduleConfig = configs.stream()
+                .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
+                .findFirst()
+                .orElse(null);
+
+        if (scheduleConfig == null) return List.of();
+
+        int duration = service.getDurationMinutes();
+
+        if (employeeId != null) {
+            // Slots para un empleado específico
+            Employee employee = employeeRepository.findById(employeeId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+
+            EmployeeAvailabilityConfig empConfig = availabilityRepository
+                    .findByEmployeeOrderByDayOfWeekAsc(employee)
+                    .stream()
+                    .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (empConfig == null) return List.of();
+
+            int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime()));
+            int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime()));
+            if (startMin >= endMin) return List.of();
+
+            List<String> slots = generateSlots(startMin, endMin, duration, empConfig.getPauseMinutes());
+            List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
+                    .stream()
+                    .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
+                    .toList();
+
+            return slots.stream().filter(slot -> {
+                int slotStart = toMinutes(LocalTime.parse(slot));
+                int slotEnd = slotStart + duration;
+                return existing.stream().noneMatch(a -> {
+                    int aStart = toMinutes(a.getStartTime());
+                    int aEnd = toMinutes(a.getEndTime());
+                    return aStart < slotEnd && aEnd > slotStart;
+                });
+            }).toList();
+
+        } else {
+            // Autoasignación: slots donde al menos un empleado esté libre
+            List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+                    .stream()
+                    .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
+                    .toList();
+
+            // Si no hay empleados, usar slots del schedule del prestador
+            if (candidates.isEmpty()) {
+                int startMin = toMinutes(scheduleConfig.getStartTime());
+                int endMin = toMinutes(scheduleConfig.getEndTime());
+                List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
+                List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
+                        .stream().filter(a -> a.getEmployee() == null).toList();
+                return slots.stream().filter(slot -> {
+                    int slotStart = toMinutes(LocalTime.parse(slot));
+                    int slotEnd = slotStart + duration;
+                    return existing.stream().noneMatch(a -> {
+                        int aStart = toMinutes(a.getStartTime());
+                        int aEnd = toMinutes(a.getEndTime());
+                        return aStart < slotEnd && aEnd > slotStart;
+                    });
+                }).toList();
+            }
+
+            List<Appointment> allExisting = appointmentRepository.findByProviderAndDate(provider, date);
+            int schedStart = toMinutes(scheduleConfig.getStartTime());
+            int schedEnd = toMinutes(scheduleConfig.getEndTime());
+            List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
+
+            return allSlots.stream().filter(slot -> {
+                int slotStart = toMinutes(LocalTime.parse(slot));
+                int slotEnd = slotStart + duration;
+                return candidates.stream().anyMatch(candidate -> {
+                    EmployeeAvailabilityConfig empConfig = availabilityRepository
+                            .findByEmployeeOrderByDayOfWeekAsc(candidate)
+                            .stream()
+                            .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
+                            .findFirst().orElse(null);
+                    if (empConfig == null) return false;
+                    if (slotStart < toMinutes(empConfig.getStartTime()) || slotEnd > toMinutes(empConfig.getEndTime())) return false;
+                    return allExisting.stream()
+                            .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(candidate.getId()))
+                            .noneMatch(a -> {
+                                int aStart = toMinutes(a.getStartTime());
+                                int aEnd = toMinutes(a.getEndTime());
+                                return aStart < slotEnd && aEnd > slotStart;
+                            });
+                });
+            }).toList();
+        }
+    }
+
+    private int toMinutes(LocalTime t) {
+        return t.getHour() * 60 + t.getMinute();
+    }
+
+    private List<String> generateSlots(int startMin, int endMin, int duration, int pause) {
+        List<String> slots = new ArrayList<>();
+        int current = startMin;
+        while (current + duration <= endMin) {
+            int h = current / 60;
+            int m = current % 60;
+            slots.add(String.format("%02d:%02d", h, m));
+            current += duration + pause;
+        }
+        return slots;
+    }
 
     private Employee autoAssignEmployee(User provider, CatalogService service, LocalDate date, LocalTime startTime, LocalTime endTime) {
         int dayOfWeek = date.getDayOfWeek().getValue();

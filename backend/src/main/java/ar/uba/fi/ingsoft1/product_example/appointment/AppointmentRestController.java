@@ -34,6 +34,15 @@ class AppointmentRestController {
         return ResponseEntity.ok(appointmentService.getAppointmentsByDate(date));
     }
 
+    @GetMapping("/available-slots")
+    @Operation(summary = "Get available slots for a service on a date")
+    ResponseEntity<List<String>> getAvailableSlots(
+            @RequestParam Long serviceId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long employeeId) {
+        return ResponseEntity.ok(appointmentService.getAvailableSlots(serviceId, date, employeeId));
+    }
+
     @GetMapping("/range")
     @Operation(summary = "Get appointments within a date range")
     ResponseEntity<List<AppointmentDTO>> getByRange(

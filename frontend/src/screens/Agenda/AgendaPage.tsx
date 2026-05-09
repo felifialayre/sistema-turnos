@@ -41,33 +41,12 @@ function formatMonth(d: Date): string {
   return `${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-function generateSlots(startTime: string, endTime: string, durationMinutes: number, pauseMinutes: number): string[] {
-  const slots: string[] = [];
-  const [sh, sm] = startTime.split(":").map(Number);
-  const [eh, em] = endTime.split(":").map(Number);
-  let current = sh * 60 + sm;
-  const end = eh * 60 + em;
-  while (current + durationMinutes <= end) {
-    const hh = Math.floor(current / 60).toString().padStart(2, "0");
-    const mm = (current % 60).toString().padStart(2, "0");
-    slots.push(`${hh}:${mm}`);
-    current += durationMinutes + pauseMinutes;
-  }
-  return slots;
-}
-
 const HOUR_HEIGHT = 64;
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 7);
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
-}
-
-function minutesToTime(minutes: number): string {
-  const hh = Math.floor(minutes / 60).toString().padStart(2, "0");
-  const mm = (minutes % 60).toString().padStart(2, "0");
-  return `${hh}:${mm}`;
 }
 
 const BLOCK_COLORS = [
@@ -326,92 +305,43 @@ export default function AgendaPage() {
       .finally(() => setLoading(false));
   }, [weekStart]);
 
+  // Cargar activeDays cuando cambia el servicio
   useEffect(() => {
     if (!form.catalogServiceId) {
-      setAvailableSlots([]);
       setActiveDays([]);
       return;
     }
+    scheduleApi.getByService(String(form.catalogServiceId)).then((configs) => {
+      const days = configs
+        .filter((c) => c.active)
+        .map((c) => (c.dayOfWeek === 7 ? 0 : c.dayOfWeek));
+      setActiveDays(days);
+    }).catch(() => setActiveDays([]));
+  }, [form.catalogServiceId]);
+
+  // Cargar slots disponibles desde el backend
+  useEffect(() => {
+    if (!form.catalogServiceId || !form.date) {
+      setAvailableSlots([]);
+      return;
+    }
     setLoadingSlots(true);
-    scheduleApi.getByService(String(form.catalogServiceId))
-      .then((configs) => {
-        const days = configs
-          .filter((c) => c.active)
-          .map((c) => (c.dayOfWeek === 7 ? 0 : c.dayOfWeek));
-        setActiveDays(days);
-
-        if (!form.date) return;
-        const dayOfWeek = new Date(form.date + "T00:00:00").getDay();
-        const ourDay = dayOfWeek === 0 ? 7 : dayOfWeek;
-        const config = configs.find((c) => c.dayOfWeek === ourDay);
-        if (!config || !config.active) {
-          setAvailableSlots([]);
-        } else {
-          const service = services.find((s) => String(s.id) === String(form.catalogServiceId));
-          const duration = service?.durationMinutes ?? 30;
-          let slotStart = config.startTime.slice(0, 5);
-          let slotEnd = config.endTime.slice(0, 5);
-          let pauseMinutes = config.pauseMinutes;
-
-          if (hasEmployees && assignedTo && assignedTo !== "prestador") {
-            const employeeConfig = employeeAvailability[assignedTo]?.find((c) => c.dayOfWeek === ourDay);
-            if (!employeeConfig?.active) {
-              setAvailableSlots([]);
-              return;
-            }
-
-            const startMinutes = Math.max(
-              timeToMinutes(config.startTime),
-              timeToMinutes(employeeConfig.startTime),
-            );
-            const endMinutes = Math.min(
-              timeToMinutes(config.endTime),
-              timeToMinutes(employeeConfig.endTime),
-            );
-
-            if (startMinutes >= endMinutes) {
-              setAvailableSlots([]);
-              return;
-            }
-
-            slotStart = minutesToTime(startMinutes);
-            slotEnd = minutesToTime(endMinutes);
-            pauseMinutes = employeeConfig.pauseMinutes;
-          }
-
-          const slots = generateSlots(
-            slotStart,
-            slotEnd,
-            duration,
-            pauseMinutes
-          );
-          appointmentsApi.getByDate(form.date).then((existing) => {
-            const existingForAssignee = assignedTo === "prestador"
-              ? existing.filter((a) => !a.employeeId)
-              : assignedTo
-                ? existing.filter((a) => String(a.employeeId) === assignedTo)
-                : []; 
-            const free = slots.filter((slot) => {
-              const slotStart = timeToMinutes(slot);
-              const slotEnd = slotStart + duration;
-              return !existingForAssignee.some((appointment) => {
-                const appointmentStart = timeToMinutes(appointment.startTime);
-                const appointmentEnd = timeToMinutes(appointment.endTime);
-                return appointmentStart < slotEnd && appointmentEnd > slotStart;
-              });
-            });
-            setAvailableSlots(free);
-            if (free.length > 0) {
-              setForm((f) => ({ ...f, startTime: free[0] + ":00" }));
-            } else {
-              setAvailableSlots([]);
-            }
-          });
+    const employeeId = assignedTo && assignedTo !== "prestador" ? Number(assignedTo) : undefined;
+    const params = new URLSearchParams({
+      serviceId: String(form.catalogServiceId),
+      date: form.date,
+      ...(employeeId ? { employeeId: String(employeeId) } : {}),
+    });
+    appointmentsApi.getAvailableSlots(params.toString())
+      .then((slots) => {
+        setAvailableSlots(slots);
+        if (slots.length > 0) {
+          setForm((f) => ({ ...f, startTime: slots[0] + ":00" }));
         }
       })
-      .catch(() => { setAvailableSlots([]); setActiveDays([]); })
+      .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
-  }, [assignedTo, employeeAvailability, form.catalogServiceId, form.date, hasEmployees, services]);
+  }, [assignedTo, form.catalogServiceId, form.date]);
 
   const handleFormChange = (field: keyof AppointmentCreatePayload, value: string | number | undefined) => {
     setForm((prev) => ({ ...prev, [field]: value }));
