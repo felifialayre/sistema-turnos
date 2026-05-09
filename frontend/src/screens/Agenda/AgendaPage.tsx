@@ -694,7 +694,7 @@ export default function AgendaPage() {
                       handleFormChange("employeeId", undefined);
                     }
                   }}>
-                  <option value="">{form.catalogServiceId ? "Cualquier empleado disponible" : "Primero seleccioná un servicio"}</option>
+                  <option value="">{form.catalogServiceId ? "Cualquier empleado disponible" : "Seleccioná un servicio"}</option>
                   {form.catalogServiceId && <option value="prestador">{user?.nombre}</option>}
                   {employeesForSelectedService.map((e) => (
                     <option key={e.id} value={String(e.id)}>{e.name}</option>
@@ -726,7 +726,7 @@ export default function AgendaPage() {
                 />
                 {!form.catalogServiceId && (
                   <div style={{ fontSize: 11, color: "var(--gray-400)", marginTop: 2 }}>
-                    Primero seleccioná un servicio
+                    Seleccioná un servicio
                   </div>
                 )}
               </div>
@@ -743,7 +743,7 @@ export default function AgendaPage() {
                 ) : form.catalogServiceId ? (
                   hasEmployees && !assignedTo ? (
                     <div className="form-control text-muted" style={{ fontSize: 12 }}>
-                      Seleccioná quién atiende
+                      Seleccioná una fecha
                     </div>
                   ) : !form.date ? (
                     <div className="form-control text-muted" style={{ fontSize: 12 }}>
@@ -755,8 +755,9 @@ export default function AgendaPage() {
                     </div>
                   )
                 ) : (
-                  <input type="time" className="form-control" value={form.startTime.slice(0, 5)}
-                    onChange={(e) => handleFormChange("startTime", e.target.value + ":00")} disabled />
+                  <div className="form-control text-muted" style={{ fontSize: 12 }}>
+                    Seleccioná un servicio
+                  </div>
                 )}
               </div>
             </div>
