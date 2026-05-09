@@ -745,6 +745,10 @@ export default function AgendaPage() {
                     <div className="form-control text-muted" style={{ fontSize: 12 }}>
                       Seleccioná quién atiende
                     </div>
+                  ) : !form.date ? (
+                    <div className="form-control text-muted" style={{ fontSize: 12 }}>
+                      Seleccioná una fecha
+                    </div>
                   ) : (
                     <div className={`form-control ${touched ? "is-invalid" : "text-danger"}`} style={{ fontSize: 12 }}>
                       Sin horarios disponibles
