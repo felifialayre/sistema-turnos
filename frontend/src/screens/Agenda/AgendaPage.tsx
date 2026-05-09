@@ -154,6 +154,130 @@ function SlotPicker({ slots, value, onChange }: { slots: string[]; value: string
 }
 
 
+
+function ServicePicker({ services, value, onChange, isInvalid }: {
+  services: { id: string; name: string; durationMinutes: number }[];
+  value: string;
+  onChange: (v: string) => void;
+  isInvalid: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = services.find((s) => String(s.id) === value);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <div
+        className={`form-control d-flex justify-content-between align-items-center ${isInvalid ? "is-invalid" : ""}`}
+        style={{ cursor: "pointer", userSelect: "none" }}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span style={{ color: selected ? "var(--navy-900)" : "var(--gray-400)" }}>
+          {selected ? `${selected.name} (${selected.durationMinutes} min)` : "Seleccioná un servicio"}
+        </span>
+        <span style={{ fontSize: 10, color: "var(--gray-400)" }}>▼</span>
+      </div>
+      {open && (
+        <div style={{
+          position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+          background: "#fff", border: "1px solid var(--gray-200)",
+          borderRadius: 8, zIndex: 2000,
+          maxHeight: 5 * 40, overflowY: "auto",
+          boxShadow: "0 4px 12px rgba(0,0,0,.1)",
+        }}>
+          {services.map((s) => (
+            <div key={s.id}
+              onClick={() => { onChange(String(s.id)); setOpen(false); }}
+              style={{
+                padding: "10px 14px", cursor: "pointer", fontSize: 14,
+                background: String(s.id) === value ? "var(--teal-50, #f0fdfa)" : "#fff",
+                color: String(s.id) === value ? "var(--teal-600)" : "var(--navy-900)",
+                fontWeight: String(s.id) === value ? 600 : 400,
+              }}
+              onMouseEnter={(e) => { if (String(s.id) !== value) (e.currentTarget as HTMLDivElement).style.background = "#f8f9fa"; }}
+              onMouseLeave={(e) => { if (String(s.id) !== value) (e.currentTarget as HTMLDivElement).style.background = "#fff"; }}
+            >
+              {s.name} ({s.durationMinutes} min)
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmployeePicker({ options, value, onChange, disabled }: {
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <div
+        className="form-control d-flex justify-content-between align-items-center"
+        style={{
+          cursor: disabled ? "not-allowed" : "pointer",
+          userSelect: "none",
+          opacity: disabled ? 0.6 : 1,
+          background: disabled ? "#f8f9fa" : "#fff",
+        }}
+        onClick={() => { if (!disabled) setOpen((o) => !o); }}
+      >
+        <span style={{ color: selected && selected.value !== "" ? "var(--navy-900)" : "var(--gray-400)" }}>
+          {selected ? selected.label : "Seleccioná un servicio"}
+        </span>
+        <span style={{ fontSize: 10, color: "var(--gray-400)" }}>▼</span>
+      </div>
+      {open && (
+        <div style={{
+          position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+          background: "#fff", border: "1px solid var(--gray-200)",
+          borderRadius: 8, zIndex: 2000,
+          maxHeight: 5 * 40, overflowY: "auto",
+          boxShadow: "0 4px 12px rgba(0,0,0,.1)",
+        }}>
+          {options.map((o) => (
+            <div key={o.value}
+              onClick={() => { onChange(o.value); setOpen(false); }}
+              style={{
+                padding: "10px 14px", cursor: "pointer", fontSize: 14,
+                background: o.value === value ? "var(--teal-50, #f0fdfa)" : "#fff",
+                color: o.value === value ? "var(--teal-600)" : "var(--navy-900)",
+                fontWeight: o.value === value ? 600 : 400,
+              }}
+              onMouseEnter={(e) => { if (o.value !== value) (e.currentTarget as HTMLDivElement).style.background = "#f8f9fa"; }}
+              onMouseLeave={(e) => { if (o.value !== value) (e.currentTarget as HTMLDivElement).style.background = "#fff"; }}
+            >
+              {o.label}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function computeLayout(appts: Appointment[]): Map<number, { col: number; totalCols: number }> {
   const result = new Map<number, { col: number; totalCols: number }>();
   const sorted = [...appts].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
@@ -591,30 +715,29 @@ export default function AgendaPage() {
 
             <div className="mb-3">
               <label className="form-label fw-medium" style={{ fontSize: 12 }}>Servicio *</label>
-              <select className={`form-select ${touched && !form.catalogServiceId ? "is-invalid" : ""}`}
-                value={form.catalogServiceId}
-                onChange={(e) => handleServiceChange(Number(e.target.value))}>
-                {services.length === 0 ? (
-                  <option value={0} disabled>No tenés servicios activos creados</option>
-                ) : (
-                  <>
-                    <option value={0}>Seleccioná un servicio</option>
-                    {services.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.durationMinutes} min)</option>
-                    ))}
-                  </>
-                )}
-              </select>
+              {services.length === 0 ? (
+                <div className="form-control text-muted" style={{ fontSize: 13 }}>No tenés servicios activos creados</div>
+              ) : (
+                <ServicePicker
+                  services={services.map((s) => ({ id: String(s.id), name: s.name, durationMinutes: s.durationMinutes }))}
+                  value={form.catalogServiceId ? String(form.catalogServiceId) : ""}
+                  onChange={(v) => handleServiceChange(Number(v))}
+                  isInvalid={touched && !form.catalogServiceId}
+                />
+              )}
             </div>
 
             {hasEmployees && (
               <div className="mb-3">
                 <label className="form-label fw-medium" style={{ fontSize: 12 }}>Asignar a <span style={{ color: "var(--gray-400)", fontWeight: 400 }}>(opcional)</span></label>
-                <select className="form-select"
+                <EmployeePicker
+                  options={[
+                    { value: "", label: form.catalogServiceId ? "Cualquier empleado disponible" : "Seleccioná un servicio" },
+                    ...(form.catalogServiceId ? [{ value: "prestador", label: user?.nombre ?? "" }] : []),
+                    ...employeesForSelectedService.map((e) => ({ value: String(e.id), label: e.name })),
+                  ]}
                   value={assignedTo}
-                  disabled={!form.catalogServiceId}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onChange={(val) => {
                     setAssignedTo(val);
                     if (val === "prestador") {
                       handleFormChange("employeeId", undefined);
@@ -623,13 +746,9 @@ export default function AgendaPage() {
                     } else {
                       handleFormChange("employeeId", undefined);
                     }
-                  }}>
-                  <option value="">{form.catalogServiceId ? "Cualquier empleado disponible" : "Seleccioná un servicio"}</option>
-                  {form.catalogServiceId && <option value="prestador">{user?.nombre}</option>}
-                  {employeesForSelectedService.map((e) => (
-                    <option key={e.id} value={String(e.id)}>{e.name}</option>
-                  ))}
-                </select>
+                  }}
+                  disabled={!form.catalogServiceId}
+                />
                 {!!form.catalogServiceId && employeesForSelectedService.length === 0 && (
                   <div style={{ fontSize: 11, color: "var(--gray-400)", marginTop: 2 }}>
                     No hay empleados asignados a este servicio.
@@ -652,6 +771,8 @@ export default function AgendaPage() {
                   dateFormat="dd/MM/yyyy"
                   className={`form-control ${touched && !form.date ? "is-invalid" : ""}`}
                   placeholderText="Seleccioná una fecha"
+                  onKeyDown={(e) => e.preventDefault()}
+                  autoComplete="new-password"
                   disabled={!form.catalogServiceId}
                 />
                 {!form.catalogServiceId && (
@@ -698,6 +819,7 @@ export default function AgendaPage() {
               <input type="text"
                 className={`form-control ${touched && !form.clientName.trim() ? "is-invalid" : ""}`}
                 placeholder="Ej: Juan Pérez" value={form.clientName}
+                autoComplete="new-password"
                 onChange={(e) => handleFormChange("clientName", e.target.value)} />
             </div>
 
@@ -707,6 +829,7 @@ export default function AgendaPage() {
                 <input type="email"
                   className={`form-control ${touched && !form.clientEmail && !form.clientPhone ? "is-invalid" : ""}`}
                   placeholder="cliente@mail.com" value={form.clientEmail}
+                  autoComplete="new-password"
                   onChange={(e) => handleFormChange("clientEmail", e.target.value)} />
               </div>
               <div className="col-6">
@@ -714,6 +837,7 @@ export default function AgendaPage() {
                 <input type="tel"
                   className={`form-control ${touched && !form.clientEmail && !form.clientPhone ? "is-invalid" : ""}`}
                   placeholder="11 1234-5678" value={form.clientPhone}
+                  autoComplete="new-password"
                   onChange={(e) => handleFormChange("clientPhone", e.target.value)} />
               </div>
             </div>
@@ -721,7 +845,7 @@ export default function AgendaPage() {
             <div className="mb-4">
               <label className="form-label fw-medium" style={{ fontSize: 12 }}>Nota interna (opcional)</label>
               <textarea className="form-control" rows={2} placeholder="Ej: cliente sin teléfono, pago en efectivo..."
-                value={form.internalNote} onChange={(e) => handleFormChange("internalNote", e.target.value)} />
+                value={form.internalNote} autoComplete="off" onChange={(e) => handleFormChange("internalNote", e.target.value)} />
             </div>
 
             <div className="d-flex justify-content-end gap-2">
