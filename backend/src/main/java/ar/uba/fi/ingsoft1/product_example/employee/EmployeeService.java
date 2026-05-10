@@ -240,6 +240,9 @@ class EmployeeService {
         User currentUser = getCurrentUser();
         Employee employee = employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (Boolean.TRUE.equals(employee.getProviderProfile())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El perfil del prestador no se puede borrar.");
+        }
         employee.setActive(false);
         employee.setDeleted(true);
         employeeRepository.save(employee);
