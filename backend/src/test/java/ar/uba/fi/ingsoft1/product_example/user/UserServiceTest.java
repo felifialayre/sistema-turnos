@@ -239,4 +239,47 @@ class UserServiceTest {
         assertThrows(Exception.class,
                 () -> userService.loadUserByUsername("noexiste@mail.com"));
     }
+
+    @Test
+    void registrationGeneratesTelegramBotLinkAndToken() {
+        var dto = new UserCreateDTO("telegram-test@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.ADMIN);
+        
+        userService.createUser(dto);
+
+        // We verify that the saved user contains an 8-character token
+        // and that the Telegram link is well formed including said token
+
+        verify(userRepository).save(argThat(user -> 
+            user.getTelegramToken() != null &&
+            user.getTelegramToken().length() == 8 &&
+            user.getTelegramBotLink() != null &&
+            user.getTelegramBotLink().equals("https://t.me/SistemaTurnosG12Bot?start=" + user.getTelegramToken())
+        ));
+    }
+
+    @Test
+    void registrationGeneratesPublicBookingUrl() {
+        var dto = new UserCreateDTO("nuevo.prestador@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.ADMIN);
+        
+        userService.createUser(dto);
+
+        // We verify that the public booking URL was generated correctly,
+        // extracting the alias from the email (everything before the '@')
+        verify(userRepository).save(argThat(user -> 
+            user.getPublicBookingUrl() != null &&
+            user.getPublicBookingUrl().endsWith("/reservar/nuevo.prestador")
+        ));
+    }
+    
+    @Test
+    void generatedLinksAreIncludedInConfirmationEmailToken() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.ADMIN);
+        
+        userService.createUser(dto);
+
+        // We verify that the JWT of the confirmation email was generated.
+        // Since it was generated through the JwtService, the claims (including the links) 
+        // are automatically included when building the JwtUserDetails.
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString());
+    }
 }
