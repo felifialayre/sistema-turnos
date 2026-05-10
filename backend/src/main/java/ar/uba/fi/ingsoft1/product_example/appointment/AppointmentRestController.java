@@ -47,9 +47,8 @@ class AppointmentRestController {
     ResponseEntity<List<String>> getAvailableSlots(
             @RequestParam Long serviceId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Long employeeId,
-            @RequestParam(required = false, defaultValue = "false") boolean providerOnly) {
-        return ResponseEntity.ok(appointmentService.getAvailableSlots(serviceId, date, employeeId, providerOnly));
+            @RequestParam(required = false) Long employeeId) {
+        return ResponseEntity.ok(appointmentService.getAvailableSlots(serviceId, date, employeeId));
     }
 
     @DeleteMapping("/{id}")

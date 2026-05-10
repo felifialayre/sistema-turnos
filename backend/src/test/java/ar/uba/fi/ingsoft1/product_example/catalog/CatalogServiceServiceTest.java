@@ -22,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -30,6 +31,7 @@ class CatalogServiceServiceTest {
 
     private CatalogServiceRepository catalogServiceRepository;
     private UserRepository userRepository;
+    private EmployeeRepository employeeRepository;
     private CatalogServiceService catalogServiceService;
 
     private static final long ID = 1;
@@ -46,6 +48,7 @@ class CatalogServiceServiceTest {
     void setup() {
         catalogServiceRepository = mock(CatalogServiceRepository.class);
         userRepository = mock(UserRepository.class);
+        employeeRepository = mock(EmployeeRepository.class);
 
         adminUser   = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
         regularUser = new User(USER_EMAIL,  "password123", UserRole.USER,  "Ana",  "Cliente");
@@ -56,10 +59,11 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(NAME, adminUser)).thenReturn(false);
         when(catalogServiceRepository.save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser)))
                 .thenReturn(new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true));
+        when(employeeRepository.findByUserAndProviderProfileTrue(adminUser)).thenReturn(Optional.empty());
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository);
+        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository);
     }
 
     private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {

@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { ApiError } from "@/services/apiClient";
+import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Service } from "@/services/types";
+import type { Employee, Service } from "@/services/types";
 
 function copyToClipboard(text: string, cb: () => void) {
   navigator.clipboard
@@ -62,6 +64,9 @@ export default function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [showVerified, setShowVerified] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
+  const [providerProfile, setProviderProfile] = useState<Employee | null>(null);
+  const [providerProfileLoading, setProviderProfileLoading] = useState(false);
+  const [providerProfileError, setProviderProfileError] = useState<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get("verified") === "true") {
@@ -74,7 +79,57 @@ export default function DashboardPage() {
     servicesApi.list().then(setServices).catch(() => setServices([]));
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+
+    employeesApi
+      .providerProfile()
+      .then((profile) => {
+        if (!mounted) return;
+        setProviderProfile(profile);
+        if (profile.active) updateHasEmployees?.(true);
+      })
+      .catch(async (err) => {
+        if (!(err instanceof ApiError) || err.status !== 404) {
+          if (mounted) setProviderProfile(null);
+          return;
+        }
+
+        try {
+          const profile = await employeesApi.activateProviderProfile();
+          if (!mounted) return;
+          setProviderProfile(profile);
+          updateHasEmployees?.(true);
+        } catch {
+          if (mounted) setProviderProfile(null);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [updateHasEmployees]);
+
   const activeServices = services.filter((s) => s.active).length;
+
+  const toggleProviderProfile = async () => {
+    setProviderProfileError(null);
+    setProviderProfileLoading(true);
+    try {
+      if (providerProfile?.active) {
+        const updated = await employeesApi.deactivateProviderProfile();
+        setProviderProfile(updated);
+      } else {
+        const updated = await employeesApi.activateProviderProfile();
+        setProviderProfile(updated);
+        updateHasEmployees?.(true);
+      }
+    } catch (err) {
+      setProviderProfileError(err instanceof Error ? err.message : "No se pudo actualizar tu perfil de atención.");
+    } finally {
+      setProviderProfileLoading(false);
+    }
+  };
 
   return (
     <div className="container-fluid p-0">
@@ -205,7 +260,7 @@ export default function DashboardPage() {
                 Tenés profesionales a cargo. Gestioná sus agendas y permisos.
               </p>
               <Link to="/empleados" className="btn btn-outline-teal btn-sm fw-bold px-3">
-                Ver empleados
+                Ver equipo
               </Link>
             </div>
           </div>
@@ -214,22 +269,49 @@ export default function DashboardPage() {
         <div className="col-12">
           <div className="card-soft p-4 border-0 shadow-sm">
             <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>Configuración rápida</h5>
+
+            {providerProfileError && (
+              <div className="alert alert-danger py-2 mt-3 mb-0" style={{ fontSize: 13 }}>
+                {providerProfileError}
+              </div>
+            )}
+
+            <div className="form-check form-switch mt-3 d-flex align-items-center gap-2 ps-0">
+              <input
+                className="form-check-input ms-0"
+                type="checkbox"
+                role="switch"
+                id="providerProfileSwitch"
+                checked={providerProfile?.active || false}
+                onChange={toggleProviderProfile}
+                disabled={providerProfileLoading}
+                style={{ width: "40px", height: "20px", cursor: providerProfileLoading ? "not-allowed" : "pointer" }}
+              />
+              <label className="form-check-label fw-medium ps-1" htmlFor="providerProfileSwitch" style={{ fontSize: 14, cursor: "pointer" }}>
+                Yo también atiendo turnos
+              </label>
+            </div>
+            <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
+              Activá esto para aparecer como profesional, asignarte servicios y configurar tu disponibilidad.
+            </p>
+
             <div className="form-check form-switch mt-3 d-flex align-items-center gap-2 ps-0">
               <input
                 className="form-check-input ms-0"
                 type="checkbox"
                 role="switch"
                 id="employeeSwitch"
-                checked={user?.hasEmployees || false}
+                checked={providerProfile?.active || user?.hasEmployees || false}
                 onChange={(e) => updateHasEmployees?.(e.target.checked)}
-                style={{ width: "40px", height: "20px", cursor: "pointer" }}
+                disabled={providerProfile?.active}
+                style={{ width: "40px", height: "20px", cursor: providerProfile?.active ? "not-allowed" : "pointer" }}
               />
               <label className="form-check-label fw-medium ps-1" htmlFor="employeeSwitch" style={{ fontSize: 14, cursor: "pointer" }}>
-                Tengo empleados / profesionales a cargo
+                Gestionar personas que atienden
               </label>
             </div>
             <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
-              Activalo para mostrar la sección de equipo en el dashboard y el menú lateral.
+              Incluye tu perfil si atendés vos y otras personas si las cargás.
             </p>
           </div>
         </div>

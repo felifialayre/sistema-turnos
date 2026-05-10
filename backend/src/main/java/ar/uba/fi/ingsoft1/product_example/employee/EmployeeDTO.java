@@ -5,15 +5,21 @@ record EmployeeDTO(
         String name,
         String role,
         String contact,
-        Boolean active
+        Boolean active,
+        Boolean providerProfile
 ) {
+    public EmployeeDTO(long id, String name, String role, String contact, Boolean active) {
+        this(id, name, role, contact, active, false);
+    }
+
     public EmployeeDTO(Employee employee) {
         this(
                 employee.getId(),
                 employee.getName(),
                 employee.getRole(),
                 employee.getContact(),
-                employee.getActive()
+                employee.getActive(),
+                employee.getProviderProfile()
         );
     }
 }

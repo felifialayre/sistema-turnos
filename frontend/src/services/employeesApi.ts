@@ -17,7 +17,7 @@ function syncEmployees() {
 export const employeesApi = {
   list: () => api.get<Employee[]>("/employees"),
 
-  create: async (data: Omit<Employee, "id" | "active">) => {
+  create: async (data: Omit<Employee, "id" | "active" | "providerProfile">) => {
     const res = await api.post<Employee>("/employees", data);
     syncEmployees();
     return res;
@@ -30,6 +30,20 @@ export const employeesApi = {
   },
 
   assignedServices: (id: string) => api.get<Service[]>(`/employees/${id}/services`),
+
+  providerProfile: () => api.get<Employee>("/employees/provider-profile"),
+
+  activateProviderProfile: async () => {
+    const res = await api.patch<Employee>("/employees/provider-profile/activate");
+    syncEmployees();
+    return res;
+  },
+
+  deactivateProviderProfile: async () => {
+    const res = await api.patch<Employee>("/employees/provider-profile/deactivate");
+    syncEmployees();
+    return res;
+  },
 
   replaceAssignedServices: async (id: string, serviceIds: string[]) => {
     const res = await api.patch<Service[]>(`/employees/${id}/services`, {

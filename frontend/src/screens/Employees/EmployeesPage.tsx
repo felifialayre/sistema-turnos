@@ -3,7 +3,7 @@ import { Alert, Modal } from "react-bootstrap";
 
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Employee, EmployeeAvailabilityConfig, Service } from "@/services/types";
+import type { Employee, EmployeeAvailabilityConfig, EmployeeAvailabilityImpact, Service } from "@/services/types";
 
 interface FormState {
   name: string;
@@ -20,6 +20,14 @@ function isValidContact(contact: string) {
   return emailPattern.test(contact) || phonePattern.test(contact);
 }
 
+function formatDate(date: string) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 export default function EmployeesPage() {
   const [items, setItems] = useState<Employee[]>([]);
   const [showModal, setShow] = useState(false);
@@ -29,6 +37,7 @@ export default function EmployeesPage() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
   const [availabilityCheckingImpact, setAvailabilityCheckingImpact] = useState(false);
+  const [availabilityImpact, setAvailabilityImpact] = useState<EmployeeAvailabilityImpact | null>(null);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
@@ -79,6 +88,7 @@ export default function EmployeesPage() {
 
     setAvailabilityLoading(true);
     setAvailabilityError(null);
+    setAvailabilityImpact(null);
 
     employeesApi
       .availability(availabilityModalEmployee.id)
@@ -142,6 +152,7 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = async (employee: Employee) => {
+    if (employee.providerProfile) return;
     if (!window.confirm(`¿Estás seguro que querés borrar a "${employee.name}"?`)) return;
     setError(null);
     setLoading(true);
@@ -204,9 +215,16 @@ export default function EmployeesPage() {
   };
 
   const updateAvailabilityConfig = (dayOfWeek: number, patch: Partial<EmployeeAvailabilityConfig>) => {
+    setAvailabilityImpact(null);
     setAvailabilityConfigs((current) =>
       current.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, ...patch } : config)),
     );
+  };
+
+  const closeAvailabilityModal = () => {
+    setAvailabilityModalEmployee(null);
+    setAvailabilityImpact(null);
+    setAvailabilityError(null);
   };
 
   const saveAvailability = async () => {
@@ -224,28 +242,26 @@ export default function EmployeesPage() {
       return;
     }
 
-    setAvailabilityCheckingImpact(true);
-    try {
-      const impact = await employeesApi.availabilityImpact(availabilityModalEmployee.id, availabilityConfigs);
-      if (
-        impact.affectedFutureAppointments > 0 &&
-        !window.confirm(
-          `Este cambio dejaría ${impact.affectedFutureAppointments} turno(s) futuro(s) fuera de disponibilidad. Los turnos no se cancelan. ¿Querés continuar?`,
-        )
-      ) {
+    if (!availabilityImpact) {
+      setAvailabilityCheckingImpact(true);
+      try {
+        const impact = await employeesApi.availabilityImpact(availabilityModalEmployee.id, availabilityConfigs);
+        if (impact.affectedFutureAppointments > 0) {
+          setAvailabilityImpact(impact);
+          return;
+        }
+      } catch (err) {
+        setAvailabilityError(err instanceof Error ? err.message : "Error al consultar turnos afectados");
         return;
+      } finally {
+        setAvailabilityCheckingImpact(false);
       }
-    } catch (err) {
-      setAvailabilityError(err instanceof Error ? err.message : "Error al consultar turnos afectados");
-      return;
-    } finally {
-      setAvailabilityCheckingImpact(false);
     }
 
     setAvailabilitySaving(true);
     try {
       await employeesApi.updateAvailability(availabilityModalEmployee.id, availabilityConfigs);
-      setAvailabilityModalEmployee(null);
+      closeAvailabilityModal();
     } catch (err) {
       setAvailabilityError(err instanceof Error ? err.message : "Error al guardar disponibilidad");
     } finally {
@@ -263,15 +279,15 @@ export default function EmployeesPage() {
     <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
       <div>
         <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
-          Empleados
+          Personas que atienden
         </h1>
         <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
-          {items.length} {items.length === 1 ? "empleado" : "empleados"} · {items.filter((e) => e.active).length}{" "}
+          {items.length} {items.length === 1 ? "persona" : "personas"} · {items.filter((e) => e.active).length}{" "}
           activos
         </p>
       </div>
       <button className="btn-teal" onClick={openCreate}>
-        + Nuevo empleado
+        + Nueva persona
       </button>
     </div>
 
@@ -283,9 +299,9 @@ export default function EmployeesPage() {
 
     {items.length === 0 ? (
       <div className="card-soft p-4 text-center">
-        <p className="mb-3 text-muted">Todavía no creaste ningún empleado.</p>
+        <p className="mb-3 text-muted">Todavía no cargaste personas que atiendan.</p>
         <button className="btn-teal" onClick={openCreate}>
-          Crear el primero
+          Cargar la primera
         </button>
       </div>
     ) : (
@@ -306,12 +322,19 @@ export default function EmployeesPage() {
                 <tr key={employee.id}>
                   <td className={`ps-4 fw-medium ${!employee.active && "opacity-50"}`}>
                     {employee.name}
+                    {employee.providerProfile && (
+                      <span className="chip ms-2" style={{ fontSize: 11 }}>
+                        yo
+                      </span>
+                    )}
                   </td>
                   <td className={`${!employee.active && "opacity-50"}`}>{employee.role}</td>
                   <td className={`${!employee.active && "opacity-50"}`}>{employee.contact}</td>
                   <td>
                     <span className={`chip ${!employee.active && "chip-muted"}`}>
-                      {employee.active ? "activo" : "inactivo"}
+                      {employee.providerProfile
+                        ? employee.active ? "atiende" : "no atiende"
+                        : employee.active ? "activo" : "inactivo"}
                     </span>
                   </td>
                   <td className="text-end pe-4">
@@ -340,21 +363,25 @@ export default function EmployeesPage() {
                       >
                         Editar
                       </button>
-                      <button
-                        className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
-                        style={{ fontSize: 14 }}
-                        onClick={() => handleDelete(employee)}
-                        disabled={loading}
-                      >
-                        Eliminar
-                      </button>
+                      {!employee.providerProfile && (
+                        <button
+                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => handleDelete(employee)}
+                          disabled={loading}
+                        >
+                          Eliminar
+                        </button>
+                      )}
                       <button
                         className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
                         style={{ fontSize: 14 }}
                         onClick={() => toggle(employee)}
                         disabled={loading}
                       >
-                        {employee.active ? "Desactivar" : "Activar"}
+                        {employee.providerProfile
+                          ? employee.active ? "Dejar de atender" : "Volver a atender"
+                          : employee.active ? "Desactivar" : "Activar"}
                       </button>
                     </div>
                   </td>
@@ -368,7 +395,7 @@ export default function EmployeesPage() {
 
       <Modal show={showModal} onHide={() => setShow(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title style={{ fontSize: 18 }}>{editing ? "Editar empleado" : "Nuevo empleado"}</Modal.Title>
+          <Modal.Title style={{ fontSize: 18 }}>{editing ? "Editar persona" : "Nueva persona"}</Modal.Title>
         </Modal.Header>
         <form onSubmit={submit}>
           <Modal.Body>
@@ -495,7 +522,7 @@ export default function EmployeesPage() {
 
       <Modal
         show={Boolean(availabilityModalEmployee)}
-        onHide={() => setAvailabilityModalEmployee(null)}
+        onHide={closeAvailabilityModal}
         centered
         size="lg"
       >
@@ -506,6 +533,31 @@ export default function EmployeesPage() {
           {availabilityError && (
             <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
               {availabilityError}
+            </Alert>
+          )}
+
+          {availabilityImpact && availabilityImpact.affectedFutureAppointments > 0 && (
+            <Alert variant="warning" className="py-2" style={{ fontSize: 13 }}>
+              <div className="fw-medium mb-2">
+                Este cambio dejaría {availabilityImpact.affectedFutureAppointments} turno(s) futuro(s) fuera de
+                disponibilidad. Los turnos no se cancelan.
+              </div>
+              <div className="d-grid gap-2">
+                {availabilityImpact.appointmentsOutsideAvailability.map((appointment) => (
+                  <div
+                    key={appointment.id}
+                    className="rounded border bg-white px-2 py-2 d-flex flex-column flex-md-row justify-content-between gap-1"
+                  >
+                    <span>
+                      <strong>{appointment.clientName}</strong> · {appointment.serviceName}
+                    </span>
+                    <span style={{ color: "var(--gray-600)" }}>
+                      {formatDate(appointment.date)} · {appointment.startTime.slice(0, 5)}-
+                      {appointment.endTime.slice(0, 5)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </Alert>
           )}
 
@@ -585,7 +637,7 @@ export default function EmployeesPage() {
             type="button"
             className="btn btn-link"
             style={{ color: "var(--gray-600)" }}
-            onClick={() => setAvailabilityModalEmployee(null)}
+            onClick={closeAvailabilityModal}
             disabled={availabilitySaving || availabilityCheckingImpact}
           >
             Cerrar
@@ -596,7 +648,13 @@ export default function EmployeesPage() {
             onClick={saveAvailability}
             disabled={availabilityLoading || availabilitySaving || availabilityCheckingImpact}
           >
-            {availabilitySaving ? "Guardando..." : availabilityCheckingImpact ? "Consultando..." : "Guardar"}
+            {availabilitySaving
+              ? "Guardando..."
+              : availabilityCheckingImpact
+                ? "Consultando..."
+                : availabilityImpact
+                  ? "Guardar de todos modos"
+                  : "Guardar"}
           </button>
         </Modal.Footer>
       </Modal>

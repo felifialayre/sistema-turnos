@@ -16,6 +16,7 @@ export interface Employee {
   role: string;
   contact: string;
   active: boolean;
+  providerProfile: boolean;
 }
 
 export interface EmployeeServiceRemovalImpact {
