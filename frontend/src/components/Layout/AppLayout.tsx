@@ -14,7 +14,7 @@ export default function AppLayout() {
     { to: "/", label: "Dashboard", icon: "🏠", ready: true },
     { to: "/agenda", label: "Agenda", icon: "📅", ready: true },
     { to: "/servicios", label: "Servicios", icon: "🛎️", ready: true },
-    ...(user?.hasEmployees ? [{ to: "/empleados", label: "Empleados", icon: "👤", ready: true }] : []),
+    ...(user?.hasEmployees ? [{ to: "/empleados", label: "Equipo", icon: "👤", ready: true }] : []),
     { to: "/clientes", label: "Clientes", icon: "👥", ready: true },
     { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: true },
     { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },

@@ -279,15 +279,15 @@ export default function EmployeesPage() {
     <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
       <div>
         <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
-          Empleados
+          Personas que atienden
         </h1>
         <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
-          {items.length} {items.length === 1 ? "empleado" : "empleados"} · {items.filter((e) => e.active).length}{" "}
+          {items.length} {items.length === 1 ? "persona" : "personas"} · {items.filter((e) => e.active).length}{" "}
           activos
         </p>
       </div>
       <button className="btn-teal" onClick={openCreate}>
-        + Nuevo empleado
+        + Nueva persona
       </button>
     </div>
 
@@ -299,9 +299,9 @@ export default function EmployeesPage() {
 
     {items.length === 0 ? (
       <div className="card-soft p-4 text-center">
-        <p className="mb-3 text-muted">Todavía no creaste ningún empleado.</p>
+        <p className="mb-3 text-muted">Todavía no cargaste personas que atiendan.</p>
         <button className="btn-teal" onClick={openCreate}>
-          Crear el primero
+          Cargar la primera
         </button>
       </div>
     ) : (
@@ -391,7 +391,7 @@ export default function EmployeesPage() {
 
       <Modal show={showModal} onHide={() => setShow(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title style={{ fontSize: 18 }}>{editing ? "Editar empleado" : "Nuevo empleado"}</Modal.Title>
+          <Modal.Title style={{ fontSize: 18 }}>{editing ? "Editar persona" : "Nueva persona"}</Modal.Title>
         </Modal.Header>
         <form onSubmit={submit}>
           <Modal.Body>

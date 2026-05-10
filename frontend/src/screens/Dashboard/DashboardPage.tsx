@@ -260,7 +260,7 @@ export default function DashboardPage() {
                 Tenés profesionales a cargo. Gestioná sus agendas y permisos.
               </p>
               <Link to="/empleados" className="btn btn-outline-teal btn-sm fw-bold px-3">
-                Ver empleados
+                Ver equipo
               </Link>
             </div>
           </div>
@@ -311,7 +311,7 @@ export default function DashboardPage() {
               </label>
             </div>
             <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
-              Incluye tu perfil si atendés vos y otros empleados si los cargás.
+              Incluye tu perfil si atendés vos y otras personas si las cargás.
             </p>
           </div>
         </div>
