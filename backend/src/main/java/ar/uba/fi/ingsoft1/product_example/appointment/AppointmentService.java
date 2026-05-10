@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.time.LocalDateTime;
@@ -143,7 +145,7 @@ public class AppointmentService {
                     .stream()
                     .filter(a -> a.getEmployee() == null)
                     .toList();
-            return slots.stream().filter(slot -> {
+            return filterPastSlots(slots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
                 int slotEnd = slotStart + duration;
                 return existing.stream().noneMatch(a -> {
@@ -151,7 +153,7 @@ public class AppointmentService {
                     int aEnd = toMinutes(a.getEndTime());
                     return aStart < slotEnd && aEnd > slotStart;
                 });
-            }).toList();
+            }).toList(), date);
 
         } else if (employeeId != null) {
             Employee employee = employeeRepository.findById(employeeId)
@@ -176,7 +178,7 @@ public class AppointmentService {
                     .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
                     .toList();
 
-            return slots.stream().filter(slot -> {
+            return filterPastSlots(slots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
                 int slotEnd = slotStart + duration;
                 return existing.stream().noneMatch(a -> {
@@ -184,7 +186,7 @@ public class AppointmentService {
                     int aEnd = toMinutes(a.getEndTime());
                     return aStart < slotEnd && aEnd > slotStart;
                 });
-            }).toList();
+            }).toList(), date);
 
         } else {
             List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
@@ -198,7 +200,7 @@ public class AppointmentService {
                 List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
                 List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
                         .stream().filter(a -> a.getEmployee() == null).toList();
-                return slots.stream().filter(slot -> {
+                return filterPastSlots(slots.stream().filter(slot -> {
                     int slotStart = toMinutes(LocalTime.parse(slot));
                     int slotEnd = slotStart + duration;
                     return existing.stream().noneMatch(a -> {
@@ -206,7 +208,7 @@ public class AppointmentService {
                         int aEnd = toMinutes(a.getEndTime());
                         return aStart < slotEnd && aEnd > slotStart;
                     });
-                }).toList();
+                }).toList(), date);
             }
 
             List<Appointment> allExisting = appointmentRepository.findByProviderAndDate(provider, date);
@@ -214,7 +216,7 @@ public class AppointmentService {
             int schedEnd = toMinutes(scheduleConfig.getEndTime());
             List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
 
-            return allSlots.stream().filter(slot -> {
+            return filterPastSlots(allSlots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
                 int slotEnd = slotStart + duration;
                 return candidates.stream().anyMatch(candidate -> {
@@ -233,8 +235,19 @@ public class AppointmentService {
                                 return aStart < slotEnd && aEnd > slotStart;
                             });
                 });
-            }).toList();
+            }).toList(), date);
         }
+    }
+
+
+    private List<String> filterPastSlots(List<String> slots, LocalDate date) {
+        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
+        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
+        if (!date.equals(today)) return slots;
+        LocalTime now = ZonedDateTime.now(zone).toLocalTime();
+        return slots.stream()
+                .filter(slot -> LocalTime.parse(slot).isAfter(now))
+                .toList();
     }
 
     private int toMinutes(LocalTime t) {
