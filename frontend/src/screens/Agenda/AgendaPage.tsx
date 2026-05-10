@@ -478,13 +478,11 @@ export default function AgendaPage() {
       return;
     }
     setLoadingSlots(true);
-    const employeeId = assignedTo && assignedTo !== "prestador" ? Number(assignedTo) : undefined;
-    const providerOnly = assignedTo === "prestador";
+    const employeeId = assignedTo ? Number(assignedTo) : undefined;
     const params = new URLSearchParams({
       serviceId: String(form.catalogServiceId),
       date: form.date,
       ...(employeeId ? { employeeId: String(employeeId) } : {}),
-      ...(providerOnly ? { providerOnly: "true" } : {}),
     });
     appointmentsApi.getAvailableSlots(params.toString())
       .then((slots) => {
@@ -512,7 +510,7 @@ export default function AgendaPage() {
 
     const jsDay = d.getDay(); 
 
-    if (assignedTo && assignedTo !== "prestador") {
+    if (assignedTo) {
       const availability = employeeAvailability[assignedTo];
       if (!availability) return !activeDays.includes(jsDay);
       const backendDay = jsDay === 0 ? 7 : jsDay;
@@ -640,7 +638,7 @@ export default function AgendaPage() {
     : [];
 
   useEffect(() => {
-    if (!assignedTo || assignedTo === "prestador" || !selectedServiceId) return;
+    if (!assignedTo || !selectedServiceId) return;
     if (employeesForSelectedService.some((employee) => String(employee.id) === assignedTo)) return;
 
     setAssignedTo("");
@@ -685,10 +683,10 @@ export default function AgendaPage() {
             <button style={chipStyle(selectedEmployeeFilter === "todos")}
               onClick={() => setSelectedEmployeeFilter("todos")}>Todos</button>
             <button style={chipStyle(selectedEmployeeFilter === "prestador")}
-              onClick={() => setSelectedEmployeeFilter("prestador")}>{user?.nombre}</button>
+              onClick={() => setSelectedEmployeeFilter("prestador")}>Sin empleado</button>
             {employees.map((e) => (
               <button key={e.id} style={chipStyle(selectedEmployeeFilter === String(e.id))}
-                onClick={() => setSelectedEmployeeFilter(String(e.id))}>{e.name}</button>
+                onClick={() => setSelectedEmployeeFilter(String(e.id))}>{e.providerProfile ? `${e.name} (yo)` : e.name}</button>
             ))}
           </div>
         )}
@@ -854,15 +852,15 @@ export default function AgendaPage() {
                 <EmployeePicker
                   options={[
                     { value: "", label: form.catalogServiceId ? "Cualquier empleado disponible" : "Seleccioná un servicio" },
-                    ...(form.catalogServiceId ? [{ value: "prestador", label: user?.nombre ?? "" }] : []),
-                    ...employeesForSelectedService.map((e) => ({ value: String(e.id), label: e.name })),
+                    ...employeesForSelectedService.map((e) => ({
+                      value: String(e.id),
+                      label: e.providerProfile ? `${e.name} (yo)` : e.name,
+                    })),
                   ]}
                   value={assignedTo}
                   onChange={(val) => {
                     setAssignedTo(val);
-                    if (val === "prestador") {
-                      handleFormChange("employeeId", undefined);
-                    } else if (val !== "") {
+                    if (val !== "") {
                       handleFormChange("employeeId", Number(val));
                     } else {
                       handleFormChange("employeeId", undefined);
