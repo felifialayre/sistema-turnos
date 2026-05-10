@@ -477,6 +477,24 @@ export default function AgendaPage() {
       setAvailableSlots([]);
       return;
     }
+
+    if (hasEmployees && !assignedTo) {
+      const selectedDay = new Date(form.date + "T00:00:00").getDay() || 7;
+      const hasAvailableEmployee = employees.some((employee) => {
+        const employeeId = String(employee.id);
+        const isAssignedToService = employeeServiceIds[employeeId]?.includes(String(form.catalogServiceId));
+        const isAvailableThatDay = employeeAvailability[employeeId]?.some(
+          (config) => config.dayOfWeek === selectedDay && config.active,
+        );
+        return isAssignedToService && isAvailableThatDay;
+      });
+
+      if (!hasAvailableEmployee) {
+        setAvailableSlots([]);
+        return;
+      }
+    }
+
     setLoadingSlots(true);
     const employeeId = assignedTo ? Number(assignedTo) : undefined;
     const params = new URLSearchParams({
@@ -493,7 +511,7 @@ export default function AgendaPage() {
       })
       .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
-  }, [assignedTo, form.catalogServiceId, form.date]);
+  }, [assignedTo, employeeAvailability, employeeServiceIds, employees, form.catalogServiceId, form.date, hasEmployees]);
 
   const handleFormChange = (field: keyof AppointmentCreatePayload, value: string | number | undefined) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -911,7 +929,7 @@ export default function AgendaPage() {
                     onChange={(s) => handleFormChange("startTime", s + ":00")}
                   />
                 ) : form.catalogServiceId ? (
-                  hasEmployees && !assignedTo ? (
+                  hasEmployees && !assignedTo && !form.date ? (
                     <div className="form-control text-muted" style={{ fontSize: 12 }}>
                       Seleccioná una fecha
                     </div>
