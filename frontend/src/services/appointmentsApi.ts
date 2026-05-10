@@ -17,6 +17,9 @@ export interface Appointment {
   cancelled: boolean;
   cancellationReason: string | null;
   cancelledAt: string | null;
+  depositRequired: boolean;
+  depositAmount: string | null;
+  depositRefundable: boolean | null;
 }
 
 export interface AppointmentCreatePayload {

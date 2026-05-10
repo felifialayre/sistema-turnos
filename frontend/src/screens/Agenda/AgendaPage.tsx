@@ -785,6 +785,12 @@ export default function AgendaPage() {
               {selectedAppt.clientEmail && <div>📧 <b>Email:</b> {selectedAppt.clientEmail}</div>}
               {selectedAppt.clientPhone && <div>📱 <b>Teléfono:</b> {selectedAppt.clientPhone}</div>}
               {selectedAppt.internalNote && <div>📝 <b>Nota:</b> {selectedAppt.internalNote}</div>}
+              {selectedAppt.depositRequired && selectedAppt.depositAmount && (
+                <div style={{ background: "var(--teal-50, #f0fdfa)", border: "1px solid var(--teal-200, #99f6e4)", borderRadius: 8, padding: "8px 12px", marginTop: 4 }}>
+                  💳 <b>Seña:</b> ${Number(selectedAppt.depositAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}{" "}
+                  <span style={{ color: "var(--gray-500)" }}>({selectedAppt.depositRefundable ? "reembolsable" : "no reembolsable"})</span>
+                </div>
+              )}
               {selectedAppt.createdManually && (
                 <div><span className="chip chip-muted" style={{ fontSize: 11 }}>Turno manual</span></div>
               )}
@@ -968,6 +974,17 @@ export default function AgendaPage() {
               <textarea className="form-control" rows={2} placeholder="Ej: cliente sin teléfono, pago en efectivo..."
                 value={form.internalNote} autoComplete="off" onChange={(e) => handleFormChange("internalNote", e.target.value)} />
             </div>
+
+            {(() => {
+              const selectedService = services.find((s) => String(s.id) === String(form.catalogServiceId));
+              if (!selectedService?.depositRequired || !selectedService.depositAmount) return null;
+              return (
+                <div style={{ background: "var(--teal-50, #f0fdfa)", border: "1px solid var(--teal-200, #99f6e4)", borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 13 }}>
+                  💳 <b>Este servicio requiere una seña de ${Number(selectedService.depositAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}</b>{" "}
+                  <span style={{ color: "var(--gray-500)" }}>({selectedService.depositRefundable ? "reembolsable" : "no reembolsable"})</span>
+                </div>
+              );
+            })()}
 
             <div className="d-flex justify-content-end gap-2">
               <button className="btn btn-outline-secondary" onClick={() => { setShowForm(false); setAssignedTo(""); setTouched(false); setForm({ catalogServiceId: 0, employeeId: undefined, date: "", startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" }); }} disabled={saving}>Cancelar</button>
