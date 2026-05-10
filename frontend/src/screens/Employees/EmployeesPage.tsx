@@ -3,7 +3,7 @@ import { Alert, Modal } from "react-bootstrap";
 
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Employee, EmployeeAvailabilityConfig, Service } from "@/services/types";
+import type { Employee, EmployeeAvailabilityConfig, EmployeeAvailabilityImpact, Service } from "@/services/types";
 
 interface FormState {
   name: string;
@@ -20,6 +20,14 @@ function isValidContact(contact: string) {
   return emailPattern.test(contact) || phonePattern.test(contact);
 }
 
+function formatDate(date: string) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 export default function EmployeesPage() {
   const [items, setItems] = useState<Employee[]>([]);
   const [showModal, setShow] = useState(false);
@@ -29,6 +37,7 @@ export default function EmployeesPage() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
   const [availabilityCheckingImpact, setAvailabilityCheckingImpact] = useState(false);
+  const [availabilityImpact, setAvailabilityImpact] = useState<EmployeeAvailabilityImpact | null>(null);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
   const [assignedServiceIds, setAssignedServiceIds] = useState<Set<string>>(new Set());
@@ -79,6 +88,7 @@ export default function EmployeesPage() {
 
     setAvailabilityLoading(true);
     setAvailabilityError(null);
+    setAvailabilityImpact(null);
 
     employeesApi
       .availability(availabilityModalEmployee.id)
@@ -204,9 +214,16 @@ export default function EmployeesPage() {
   };
 
   const updateAvailabilityConfig = (dayOfWeek: number, patch: Partial<EmployeeAvailabilityConfig>) => {
+    setAvailabilityImpact(null);
     setAvailabilityConfigs((current) =>
       current.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, ...patch } : config)),
     );
+  };
+
+  const closeAvailabilityModal = () => {
+    setAvailabilityModalEmployee(null);
+    setAvailabilityImpact(null);
+    setAvailabilityError(null);
   };
 
   const saveAvailability = async () => {
@@ -224,28 +241,26 @@ export default function EmployeesPage() {
       return;
     }
 
-    setAvailabilityCheckingImpact(true);
-    try {
-      const impact = await employeesApi.availabilityImpact(availabilityModalEmployee.id, availabilityConfigs);
-      if (
-        impact.affectedFutureAppointments > 0 &&
-        !window.confirm(
-          `Este cambio dejaría ${impact.affectedFutureAppointments} turno(s) futuro(s) fuera de disponibilidad. Los turnos no se cancelan. ¿Querés continuar?`,
-        )
-      ) {
+    if (!availabilityImpact) {
+      setAvailabilityCheckingImpact(true);
+      try {
+        const impact = await employeesApi.availabilityImpact(availabilityModalEmployee.id, availabilityConfigs);
+        if (impact.affectedFutureAppointments > 0) {
+          setAvailabilityImpact(impact);
+          return;
+        }
+      } catch (err) {
+        setAvailabilityError(err instanceof Error ? err.message : "Error al consultar turnos afectados");
         return;
+      } finally {
+        setAvailabilityCheckingImpact(false);
       }
-    } catch (err) {
-      setAvailabilityError(err instanceof Error ? err.message : "Error al consultar turnos afectados");
-      return;
-    } finally {
-      setAvailabilityCheckingImpact(false);
     }
 
     setAvailabilitySaving(true);
     try {
       await employeesApi.updateAvailability(availabilityModalEmployee.id, availabilityConfigs);
-      setAvailabilityModalEmployee(null);
+      closeAvailabilityModal();
     } catch (err) {
       setAvailabilityError(err instanceof Error ? err.message : "Error al guardar disponibilidad");
     } finally {
@@ -495,7 +510,7 @@ export default function EmployeesPage() {
 
       <Modal
         show={Boolean(availabilityModalEmployee)}
-        onHide={() => setAvailabilityModalEmployee(null)}
+        onHide={closeAvailabilityModal}
         centered
         size="lg"
       >
@@ -506,6 +521,31 @@ export default function EmployeesPage() {
           {availabilityError && (
             <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
               {availabilityError}
+            </Alert>
+          )}
+
+          {availabilityImpact && availabilityImpact.affectedFutureAppointments > 0 && (
+            <Alert variant="warning" className="py-2" style={{ fontSize: 13 }}>
+              <div className="fw-medium mb-2">
+                Este cambio dejaría {availabilityImpact.affectedFutureAppointments} turno(s) futuro(s) fuera de
+                disponibilidad. Los turnos no se cancelan.
+              </div>
+              <div className="d-grid gap-2">
+                {availabilityImpact.appointmentsOutsideAvailability.map((appointment) => (
+                  <div
+                    key={appointment.id}
+                    className="rounded border bg-white px-2 py-2 d-flex flex-column flex-md-row justify-content-between gap-1"
+                  >
+                    <span>
+                      <strong>{appointment.clientName}</strong> · {appointment.serviceName}
+                    </span>
+                    <span style={{ color: "var(--gray-600)" }}>
+                      {formatDate(appointment.date)} · {appointment.startTime.slice(0, 5)}-
+                      {appointment.endTime.slice(0, 5)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </Alert>
           )}
 
@@ -585,7 +625,7 @@ export default function EmployeesPage() {
             type="button"
             className="btn btn-link"
             style={{ color: "var(--gray-600)" }}
-            onClick={() => setAvailabilityModalEmployee(null)}
+            onClick={closeAvailabilityModal}
             disabled={availabilitySaving || availabilityCheckingImpact}
           >
             Cerrar
@@ -596,7 +636,13 @@ export default function EmployeesPage() {
             onClick={saveAvailability}
             disabled={availabilityLoading || availabilitySaving || availabilityCheckingImpact}
           >
-            {availabilitySaving ? "Guardando..." : availabilityCheckingImpact ? "Consultando..." : "Guardar"}
+            {availabilitySaving
+              ? "Guardando..."
+              : availabilityCheckingImpact
+                ? "Consultando..."
+                : availabilityImpact
+                  ? "Guardar de todos modos"
+                  : "Guardar"}
           </button>
         </Modal.Footer>
       </Modal>
