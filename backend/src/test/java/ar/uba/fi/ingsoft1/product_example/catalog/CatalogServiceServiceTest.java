@@ -291,4 +291,26 @@ class CatalogServiceServiceTest {
 
         assertTrue(response.orElseThrow().active());
     }
+
+    @Test
+    void deleteServiceSuccessfully() {
+        var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
+
+        catalogServiceService.deleteService(ID);
+
+        //We validate that the repository effectively removes the service from the database
+        verify(catalogServiceRepository).delete(service);
+    }
+
+    @Test
+    void deleteServiceThrowsNotFoundWhenNotOwned() {
+        //We simulate that the service does not exist or does not belong to the current user
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> catalogServiceService.deleteService(ID));
+
+        assertEquals(404, ex.getStatusCode().value());
+    }
 }
