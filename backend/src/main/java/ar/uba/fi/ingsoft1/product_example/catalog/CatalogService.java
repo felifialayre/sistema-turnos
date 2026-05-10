@@ -45,7 +45,7 @@ public class CatalogService {
     @Column(nullable = false)
     private Boolean active;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
     private Boolean depositRequired = false;
 
     @Column(precision = 5, scale = 2)

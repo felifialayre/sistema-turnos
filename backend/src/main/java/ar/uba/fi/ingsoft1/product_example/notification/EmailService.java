@@ -30,11 +30,11 @@ public class EmailService {
             String url = apiUrl + "/users/confirm?token=" + token;
 
             message.setText(
-                "Hola \n\n" +
-                "¡Qué alegría tenerte en nuestra plataforma! Estás a un solo paso de empezar.\n\n" +
-                "Por favor, confirmá tu cuenta haciendo clic acá:\n\n" + url + "\n\n" +
-                "Saludos,\n" +
-                "📅 TurnosApp."
+                    "Hola \n\n" +
+                            "¡Qué alegría tenerte en nuestra plataforma! Estás a un solo paso de empezar.\n\n" +
+                            "Por favor, confirmá tu cuenta haciendo clic acá:\n\n" + url + "\n\n" +
+                            "Saludos,\n" +
+                            "📅 TurnosApp."
             );
 
             mailSender.send(message);
