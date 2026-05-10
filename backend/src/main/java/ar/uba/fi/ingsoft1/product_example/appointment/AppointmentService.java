@@ -73,6 +73,9 @@ public class AppointmentService {
         } else {
             LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
             employee = autoAssignEmployee(provider, service, dto.date(), dto.startTime(), endTime);
+            if (employee == null && hasActiveEmployees(provider)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No employee is available for this slot.");
+            }
         }
 
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
@@ -115,7 +118,7 @@ public class AppointmentService {
 
 
 
-    public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId, boolean providerOnly) {
+    public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
@@ -137,27 +140,19 @@ public class AppointmentService {
 
         int duration = service.getDurationMinutes();
 
-        if (providerOnly) {
-            int startMin = toMinutes(scheduleConfig.getStartTime());
-            int endMin = toMinutes(scheduleConfig.getEndTime());
-            List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
-            List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
-                    .stream()
-                    .filter(a -> a.getEmployee() == null)
-                    .toList();
-            return filterPastSlots(slots.stream().filter(slot -> {
-                int slotStart = toMinutes(LocalTime.parse(slot));
-                int slotEnd = slotStart + duration;
-                return existing.stream().noneMatch(a -> {
-                    int aStart = toMinutes(a.getStartTime());
-                    int aEnd = toMinutes(a.getEndTime());
-                    return aStart < slotEnd && aEnd > slotStart;
-                });
-            }).toList(), date);
-
-        } else if (employeeId != null) {
+        if (employeeId != null) {
             Employee employee = employeeRepository.findById(employeeId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+
+            if (!employee.getUser().getId().equals(provider.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
+            }
+            if (!Boolean.TRUE.equals(employee.getActive()) || Boolean.TRUE.equals(employee.getDeleted())) {
+                return List.of();
+            }
+            if (employee.getAssignedServices().stream().noneMatch(assigned -> assigned.getId().equals(service.getId()))) {
+                return List.of();
+            }
 
             EmployeeAvailabilityConfig empConfig = availabilityRepository
                     .findByEmployeeOrderByDayOfWeekAsc(employee)
@@ -189,12 +184,15 @@ public class AppointmentService {
             }).toList(), date);
 
         } else {
-            List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+            List<Employee> activeEmployees = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true);
+            List<Employee> candidates = activeEmployees
                     .stream()
                     .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
                     .toList();
 
             if (candidates.isEmpty()) {
+                if (!activeEmployees.isEmpty()) return List.of();
+
                 int startMin = toMinutes(scheduleConfig.getStartTime());
                 int endMin = toMinutes(scheduleConfig.getEndTime());
                 List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
@@ -365,6 +363,10 @@ public class AppointmentService {
         }
 
         return null; 
+    }
+
+    private boolean hasActiveEmployees(User provider) {
+        return !employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true).isEmpty();
     }
 
     private void validateSlotWithinSchedule(CatalogService service, LocalDate date, LocalTime startTime, int durationMinutes) {
