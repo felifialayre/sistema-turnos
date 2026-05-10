@@ -593,7 +593,6 @@ export default function AgendaPage() {
       ...form,
       startTime: form.startTime.length === 5 ? form.startTime + ":00" : form.startTime,
       employeeId: hasEmployees ? form.employeeId : undefined,
-      providerOnly: hasEmployees && assignedTo === "prestador",
       clientEmail: form.clientEmail || undefined,
       clientPhone: form.clientPhone || undefined,
       internalNote: form.internalNote || undefined,

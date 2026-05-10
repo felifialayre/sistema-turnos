@@ -70,7 +70,7 @@ public class AppointmentService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not assigned to this service.");
             }
             validateSlotWithinEmployeeAvailability(employee, dto.date(), dto.startTime(), service.getDurationMinutes());
-        } else if (!Boolean.TRUE.equals(dto.providerOnly())) {
+        } else {
             LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
             employee = autoAssignEmployee(provider, service, dto.date(), dto.startTime(), endTime);
         }

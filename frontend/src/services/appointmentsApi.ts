@@ -22,7 +22,6 @@ export interface Appointment {
 export interface AppointmentCreatePayload {
   catalogServiceId: number;
   employeeId?: number;
-  providerOnly?: boolean;
   date: string;
   startTime: string;
   clientName: string;
