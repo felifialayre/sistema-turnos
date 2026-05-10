@@ -17,7 +17,7 @@ function syncEmployees() {
 export const employeesApi = {
   list: () => api.get<Employee[]>("/employees"),
 
-  create: async (data: Omit<Employee, "id" | "active">) => {
+  create: async (data: Omit<Employee, "id" | "active" | "providerProfile">) => {
     const res = await api.post<Employee>("/employees", data);
     syncEmployees();
     return res;

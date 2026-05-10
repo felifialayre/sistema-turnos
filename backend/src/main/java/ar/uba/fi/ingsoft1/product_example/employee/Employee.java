@@ -52,6 +52,9 @@ public class Employee {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private Boolean deleted = false;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private Boolean providerProfile = false;
+
     @ManyToMany
     @JoinTable(
             name = "employee_catalog_services",
@@ -71,6 +74,7 @@ public class Employee {
         this.contact = contact;
         this.active = active;
         this.deleted = false;
+        this.providerProfile = false;
         this.assignedServices = new HashSet<>();
         this.availabilityConfigs = new ArrayList<>();
     }
@@ -82,6 +86,7 @@ public class Employee {
         this.user = user;
         this.active = true;
         this.deleted = false;
+        this.providerProfile = false;
         this.assignedServices = new HashSet<>();
         this.availabilityConfigs = new ArrayList<>();
     }
