@@ -332,7 +332,9 @@ export default function EmployeesPage() {
                   <td className={`${!employee.active && "opacity-50"}`}>{employee.contact}</td>
                   <td>
                     <span className={`chip ${!employee.active && "chip-muted"}`}>
-                      {employee.active ? "activo" : "inactivo"}
+                      {employee.providerProfile
+                        ? employee.active ? "atiende" : "no atiende"
+                        : employee.active ? "activo" : "inactivo"}
                     </span>
                   </td>
                   <td className="text-end pe-4">
@@ -377,7 +379,9 @@ export default function EmployeesPage() {
                         onClick={() => toggle(employee)}
                         disabled={loading}
                       >
-                        {employee.active ? "Desactivar" : "Activar"}
+                        {employee.providerProfile
+                          ? employee.active ? "Dejar de atender" : "Volver a atender"
+                          : employee.active ? "Desactivar" : "Activar"}
                       </button>
                     </div>
                   </td>
