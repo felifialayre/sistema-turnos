@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { ApiError } from "@/services/apiClient";
 import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
 import type { Employee, Service } from "@/services/types";
@@ -79,8 +80,35 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    employeesApi.providerProfile().then(setProviderProfile).catch(() => setProviderProfile(null));
-  }, []);
+    let mounted = true;
+
+    employeesApi
+      .providerProfile()
+      .then((profile) => {
+        if (!mounted) return;
+        setProviderProfile(profile);
+        if (profile.active) updateHasEmployees?.(true);
+      })
+      .catch(async (err) => {
+        if (!(err instanceof ApiError) || err.status !== 404) {
+          if (mounted) setProviderProfile(null);
+          return;
+        }
+
+        try {
+          const profile = await employeesApi.activateProviderProfile();
+          if (!mounted) return;
+          setProviderProfile(profile);
+          updateHasEmployees?.(true);
+        } catch {
+          if (mounted) setProviderProfile(null);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [updateHasEmployees]);
 
   const activeServices = services.filter((s) => s.active).length;
 
@@ -273,16 +301,17 @@ export default function DashboardPage() {
                 type="checkbox"
                 role="switch"
                 id="employeeSwitch"
-                checked={user?.hasEmployees || false}
+                checked={providerProfile?.active || user?.hasEmployees || false}
                 onChange={(e) => updateHasEmployees?.(e.target.checked)}
-                style={{ width: "40px", height: "20px", cursor: "pointer" }}
+                disabled={providerProfile?.active}
+                style={{ width: "40px", height: "20px", cursor: providerProfile?.active ? "not-allowed" : "pointer" }}
               />
               <label className="form-check-label fw-medium ps-1" htmlFor="employeeSwitch" style={{ fontSize: 14, cursor: "pointer" }}>
-                Tengo empleados / profesionales a cargo
+                Gestionar personas que atienden
               </label>
             </div>
             <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
-              Activalo para mostrar la sección de equipo en el dashboard y el menú lateral.
+              Incluye tu perfil si atendés vos y otros empleados si los cargás.
             </p>
           </div>
         </div>
