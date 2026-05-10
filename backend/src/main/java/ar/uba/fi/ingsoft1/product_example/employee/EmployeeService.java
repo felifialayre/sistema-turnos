@@ -189,6 +189,9 @@ class EmployeeService {
         employee.setActive(true);
         employee.setDeleted(false);
         employee.setProviderProfile(true);
+        if (employee.getAssignedServices().isEmpty()) {
+            employee.setAssignedServices(new HashSet<>(catalogServiceRepository.findByUserAndActive(currentUser, true)));
+        }
 
         return new EmployeeDTO(employeeRepository.save(employee));
     }

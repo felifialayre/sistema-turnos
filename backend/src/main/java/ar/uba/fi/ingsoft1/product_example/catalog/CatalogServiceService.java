@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -21,6 +22,7 @@ class CatalogServiceService {
 
     private final CatalogServiceRepository catalogServiceRepository;
     private final UserRepository userRepository;
+    private final EmployeeRepository employeeRepository;
 
     public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
         User currentUser = getCurrentUser();
@@ -65,7 +67,9 @@ class CatalogServiceService {
                 data.price(),
                 currentUser
         );
-        return new CatalogServiceDTO(catalogServiceRepository.save(newService));
+        CatalogService savedService = catalogServiceRepository.save(newService);
+        assignToActiveProviderProfile(currentUser, savedService);
+        return new CatalogServiceDTO(savedService);
     }
 
     public Optional<CatalogServiceDTO> updateService(Long id, CatalogServiceUpdateDTO update) {
@@ -99,5 +103,15 @@ class CatalogServiceService {
         CatalogService service = catalogServiceRepository.findByIdAndUser(id, currentUser)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         catalogServiceRepository.delete(service);
+    }
+
+    private void assignToActiveProviderProfile(User currentUser, CatalogService service) {
+        employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+                .filter(employee -> Boolean.TRUE.equals(employee.getActive()))
+                .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
+                .ifPresent(employee -> {
+                    employee.getAssignedServices().add(service);
+                    employeeRepository.save(employee);
+                });
     }
 }
