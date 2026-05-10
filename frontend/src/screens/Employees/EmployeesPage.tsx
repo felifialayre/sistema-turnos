@@ -50,8 +50,10 @@ export default function EmployeesPage() {
   const [form, setForm] = useState<FormState>(empty);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [providerProfileLoading, setProviderProfileLoading] = useState(false);
 
   const reload = () => employeesApi.list().then(setItems);
+  const providerProfile = items.find((employee) => employee.providerProfile);
 
   useEffect(() => {
     reload().catch((err) => setError(err instanceof Error ? err.message : "Error al cargar empleados"));
@@ -152,6 +154,7 @@ export default function EmployeesPage() {
   };
 
   const handleDelete = async (employee: Employee) => {
+    if (employee.providerProfile) return;
     if (!window.confirm(`¿Estás seguro que querés borrar a "${employee.name}"?`)) return;
     setError(null);
     setLoading(true);
@@ -162,6 +165,20 @@ export default function EmployeesPage() {
       setError(err instanceof Error ? err.message : "Error al borrar el empleado");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const toggleProviderProfile = async () => {
+    setError(null);
+    setProviderProfileLoading(true);
+    try {
+      if (providerProfile?.active) await employeesApi.deactivateProviderProfile();
+      else await employeesApi.activateProviderProfile();
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al actualizar el perfil del prestador");
+    } finally {
+      setProviderProfileLoading(false);
     }
   };
 
@@ -296,6 +313,31 @@ export default function EmployeesPage() {
       </Alert>
     )}
 
+    <div className="card-soft p-3 mb-3 border d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+      <div>
+        <div className="fw-medium" style={{ color: "var(--navy-900)" }}>
+          También atiendo turnos personalmente
+        </div>
+        <div className="text-secondary" style={{ fontSize: 13 }}>
+          {providerProfile?.active
+            ? "Tu perfil aparece como una persona más del equipo."
+            : "Activá tu perfil para asignarte servicios y disponibilidad."}
+        </div>
+      </div>
+      <button
+        type="button"
+        className={providerProfile?.active ? "btn btn-outline-secondary" : "btn-teal"}
+        onClick={toggleProviderProfile}
+        disabled={providerProfileLoading || loading}
+      >
+        {providerProfileLoading
+          ? "Actualizando..."
+          : providerProfile?.active
+            ? "Dejar de atender"
+            : "Atiendo turnos"}
+      </button>
+    </div>
+
     {items.length === 0 ? (
       <div className="card-soft p-4 text-center">
         <p className="mb-3 text-muted">Todavía no creaste ningún empleado.</p>
@@ -321,6 +363,11 @@ export default function EmployeesPage() {
                 <tr key={employee.id}>
                   <td className={`ps-4 fw-medium ${!employee.active && "opacity-50"}`}>
                     {employee.name}
+                    {employee.providerProfile && (
+                      <span className="chip ms-2" style={{ fontSize: 11 }}>
+                        yo
+                      </span>
+                    )}
                   </td>
                   <td className={`${!employee.active && "opacity-50"}`}>{employee.role}</td>
                   <td className={`${!employee.active && "opacity-50"}`}>{employee.contact}</td>
@@ -355,14 +402,16 @@ export default function EmployeesPage() {
                       >
                         Editar
                       </button>
-                      <button
-                        className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
-                        style={{ fontSize: 14 }}
-                        onClick={() => handleDelete(employee)}
-                        disabled={loading}
-                      >
-                        Eliminar
-                      </button>
+                      {!employee.providerProfile && (
+                        <button
+                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => handleDelete(employee)}
+                          disabled={loading}
+                        >
+                          Eliminar
+                        </button>
+                      )}
                       <button
                         className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
                         style={{ fontSize: 14 }}
