@@ -10,10 +10,26 @@ record CatalogServiceCreateDTO(
         String name,
 
         @NotNull
-        @Positive(message = "La duración debe ser mayor a 0") // No acepta 0 ni negativos
+        @Positive(message = "La duración debe ser mayor a 0")
         Integer durationMinutes,
 
         @NotNull
         @Positive(message = "El precio debe ser mayor a 0")
-        BigDecimal price
-) {}
+        BigDecimal price,
+
+        Boolean depositRequired,
+
+        @DecimalMin(value = "1", inclusive = true, message = "El porcentaje de seña debe ser al menos 1")
+        @DecimalMax(value = "100", inclusive = true, message = "El porcentaje de seña no puede superar 100")
+        BigDecimal depositPercentage,
+
+        Boolean depositRefundable
+) {
+    @AssertTrue(message = "El porcentaje de seña es obligatorio cuando se requiere seña")
+    boolean isDepositPercentageProvidedWhenRequired() {
+        if (Boolean.TRUE.equals(depositRequired)) {
+            return depositPercentage != null;
+        }
+        return true;
+    }
+}

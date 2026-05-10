@@ -45,6 +45,15 @@ public class CatalogService {
     @Column(nullable = false)
     private Boolean active;
 
+    @Column(nullable = false)
+    private Boolean depositRequired = false;
+
+    @Column(precision = 5, scale = 2)
+    private BigDecimal depositPercentage;
+
+    @Column
+    private Boolean depositRefundable;
+
     @OneToMany(mappedBy = "catalogService", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ScheduleConfig> schedules = new ArrayList<>();
 
@@ -54,6 +63,7 @@ public class CatalogService {
         this.price = price;
         this.user = user;
         this.active = true;
+        this.depositRequired = false;
         this.schedules = new ArrayList<>();
     }
 
@@ -64,6 +74,7 @@ public class CatalogService {
         this.durationMinutes = durationMinutes;
         this.price = price;
         this.active = active;
+        this.depositRequired = false;
         this.schedules = new ArrayList<>();
     }
 }

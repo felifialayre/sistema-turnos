@@ -1,5 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -14,7 +16,15 @@ record CatalogServiceUpdateDTO(
     @Positive(message = "El precio debe ser mayor a 0")
     BigDecimal price,
 
-    Boolean active
+    Boolean active,
+
+    Boolean depositRequired,
+
+    @DecimalMin(value = "1", inclusive = true, message = "El porcentaje de seña debe ser al menos 1")
+    @DecimalMax(value = "100", inclusive = true, message = "El porcentaje de seña no puede superar 100")
+    BigDecimal depositPercentage,
+
+    Boolean depositRefundable
 ) {
     public CatalogService applyTo(CatalogService service) {
         if (name != null) {
@@ -28,6 +38,19 @@ record CatalogServiceUpdateDTO(
         }
         if (active != null) {
             service.setActive(active);
+        }
+        if (depositRequired != null) {
+            service.setDepositRequired(depositRequired);
+            if (!depositRequired) {
+                service.setDepositPercentage(null);
+                service.setDepositRefundable(null);
+            }
+        }
+        if (depositPercentage != null) {
+            service.setDepositPercentage(depositPercentage);
+        }
+        if (depositRefundable != null) {
+            service.setDepositRefundable(depositRefundable);
         }
         return service;
     }

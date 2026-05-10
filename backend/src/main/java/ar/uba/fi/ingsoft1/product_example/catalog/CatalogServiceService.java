@@ -65,6 +65,12 @@ class CatalogServiceService {
                 data.price(),
                 currentUser
         );
+        boolean depositRequired = Boolean.TRUE.equals(data.depositRequired());
+        newService.setDepositRequired(depositRequired);
+        if (depositRequired) {
+            newService.setDepositPercentage(data.depositPercentage());
+            newService.setDepositRefundable(data.depositRefundable());
+        }
         return new CatalogServiceDTO(catalogServiceRepository.save(newService));
     }
 
@@ -77,6 +83,12 @@ class CatalogServiceService {
                         if (catalogServiceRepository.existsByNameIgnoreCaseAndUser(update.name(), currentUser)) {
                             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un servicio con ese nombre");
                         }
+                    }
+                    if (Boolean.TRUE.equals(update.depositRequired())
+                            && update.depositPercentage() == null
+                            && service.getDepositPercentage() == null) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "El porcentaje de seña es obligatorio cuando se requiere seña");
                     }
                     return update.applyTo(service);
                 })

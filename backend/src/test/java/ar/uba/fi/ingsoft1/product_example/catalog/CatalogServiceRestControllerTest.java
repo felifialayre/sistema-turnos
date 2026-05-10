@@ -38,7 +38,7 @@ class CatalogServiceRestControllerTest {
     @WithMockUser
     void getExistingServiceById() throws Exception {
         final long id = 1;
-        var dto = new CatalogServiceDTO(id, "Corte", 30, "1200.50", true);
+        var dto = new CatalogServiceDTO(id, "Corte", 30, "1200.50", true, false, null, null, null);
         when(catalogServiceService.getServiceById(id)).thenReturn(Optional.of(dto));
 
         mockMvc.perform(get("/catalog-services/" + id).contentType(MediaType.APPLICATION_JSON))
@@ -74,8 +74,8 @@ class CatalogServiceRestControllerTest {
     @Test
     @WithMockUser
     void getAllServicesReturnsListWhenAuthenticated() throws Exception {
-        var s1 = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true);
-        var s2 = new CatalogServiceDTO(2L, "Tinte", 60, "2500.00", false);
+        var s1 = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true, false, null, null, null);
+        var s2 = new CatalogServiceDTO(2L, "Tinte", 60, "2500.00", false, false, null, null, null);
         when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty())))
                 .thenReturn(List.of(s1, s2));
 
@@ -91,7 +91,7 @@ class CatalogServiceRestControllerTest {
     @Test
     @WithMockUser
     void getServicesFilteredByActiveTrue() throws Exception {
-        var active = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true);
+        var active = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true, false, null, null, null);
         when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(true))))
                 .thenReturn(List.of(active));
 
@@ -124,8 +124,8 @@ class CatalogServiceRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createServiceSuccessfully() throws Exception {
-        var newService = new CatalogServiceCreateDTO("Corte", 30, new BigDecimal("1200.50"));
-        var resultService = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true);
+        var newService = new CatalogServiceCreateDTO("Corte", 30, new BigDecimal("1200.50"), null, null, null);
+        var resultService = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true, false, null, null, null);
         when(catalogServiceService.createService(newService)).thenReturn(resultService);
 
         mockMvc.perform(post("/catalog-services")
@@ -139,6 +139,42 @@ class CatalogServiceRestControllerTest {
                         jsonPath("$.price").value("1200.50"),
                         jsonPath("$.active").value(true)
                 );
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void createServiceWithDeposit_returns201WithDepositAmount() throws Exception {
+        var newService = new CatalogServiceCreateDTO("Corte", 30, new BigDecimal("1200.50"), true, new BigDecimal("50.00"), false);
+        var result = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true, true, "50.00", false, "600.25");
+        when(catalogServiceService.createService(newService)).thenReturn(result);
+
+        mockMvc.perform(post("/catalog-services")
+                        .content("{\"name\":\"Corte\",\"durationMinutes\":30,\"price\":\"1200.50\",\"depositRequired\":true,\"depositPercentage\":50.00,\"depositRefundable\":false}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpectAll(
+                        status().isCreated(),
+                        jsonPath("$.depositRequired").value(true),
+                        jsonPath("$.depositAmount").value("600.25"),
+                        jsonPath("$.depositRefundable").value(false)
+                );
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void createServiceWithDepositRequiredButNoPercentage_returns400() throws Exception {
+        mockMvc.perform(post("/catalog-services")
+                        .content("{\"name\":\"Corte\",\"durationMinutes\":30,\"price\":\"1200.50\",\"depositRequired\":true}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void createServiceWithDepositPercentageOutOfRange_returns400() throws Exception {
+        mockMvc.perform(post("/catalog-services")
+                        .content("{\"name\":\"Corte\",\"durationMinutes\":30,\"price\":\"1200.50\",\"depositRequired\":true,\"depositPercentage\":150}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -228,8 +264,8 @@ class CatalogServiceRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updateServiceNameSuccessfully() throws Exception {
-        var update = new CatalogServiceUpdateDTO("Corte premium", null, null, null);
-        var result = new CatalogServiceDTO(1L, "Corte premium", 30, "1200.50", true);
+        var update = new CatalogServiceUpdateDTO("Corte premium", null, null, null, null, null, null);
+        var result = new CatalogServiceDTO(1L, "Corte premium", 30, "1200.50", true, false, null, null, null);
         when(catalogServiceService.updateService(1L, update)).thenReturn(Optional.of(result));
 
         mockMvc.perform(patch("/catalog-services/1")
@@ -245,8 +281,8 @@ class CatalogServiceRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deactivateServiceSuccessfully() throws Exception {
-        var update = new CatalogServiceUpdateDTO(null, null, null, false);
-        var result = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", false);
+        var update = new CatalogServiceUpdateDTO(null, null, null, false, null, null, null);
+        var result = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", false, false, null, null, null);
         when(catalogServiceService.updateService(1L, update)).thenReturn(Optional.of(result));
 
         mockMvc.perform(patch("/catalog-services/1")
@@ -262,7 +298,7 @@ class CatalogServiceRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updateAbsentServiceReturns404() throws Exception {
-        var update = new CatalogServiceUpdateDTO(null, null, null, false);
+        var update = new CatalogServiceUpdateDTO(null, null, null, false, null, null, null);
         when(catalogServiceService.updateService(99L, update)).thenReturn(Optional.empty());
 
         mockMvc.perform(patch("/catalog-services/99")
