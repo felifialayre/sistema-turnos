@@ -1,15 +1,25 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
-import { LS_SERVICES_SYNC, servicesApi } from "@/services/servicesApi";
+import { LS_SERVICES_SYNC, servicesApi, type ServiceInput } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
 
 interface FormState {
   name: string;
   durationMin: string;
   price: string;
+  depositRequired: boolean;
+  depositPercentage: string;
+  depositRefundable: boolean;
 }
-const empty: FormState = { name: "", durationMin: "30", price: "" };
+const empty: FormState = {
+  name: "",
+  durationMin: "30",
+  price: "",
+  depositRequired: false,
+  depositPercentage: "",
+  depositRefundable: false,
+};
 
 export default function ServicesPage() {
   const [items, setItems] = useState<Service[]>([]);
@@ -40,9 +50,17 @@ export default function ServicesPage() {
     setError(null);
     setShow(true);
   };
+
   const openEdit = (s: Service) => {
     setEditing(s);
-    setForm({ name: s.name, durationMin: String(s.durationMinutes), price: String(s.price) });
+    setForm({
+      name: s.name,
+      durationMin: String(s.durationMinutes),
+      price: String(s.price),
+      depositRequired: s.depositRequired,
+      depositPercentage: s.depositPercentage ?? "",
+      depositRefundable: s.depositRefundable ?? false,
+    });
     setError(null);
     setShow(true);
   };
@@ -59,10 +77,25 @@ export default function ServicesPage() {
     if (!Number.isFinite(dur) || dur <= 0) return setError("La duración debe ser un número positivo.");
     if (!Number.isFinite(price) || price <= 0) return setError("El precio debe ser un número positivo.");
 
+    if (form.depositRequired) {
+      const pct = Number(form.depositPercentage);
+      if (!form.depositPercentage || !Number.isFinite(pct) || pct < 1 || pct > 100)
+        return setError("El porcentaje de seña debe ser un número entre 1 y 100.");
+    }
+
+    const payload: ServiceInput = {
+      name,
+      durationMinutes: dur,
+      price,
+      depositRequired: form.depositRequired,
+      depositPercentage: form.depositRequired ? Number(form.depositPercentage) : null,
+      depositRefundable: form.depositRequired ? form.depositRefundable : null,
+    };
+
     setLoading(true);
     try {
-      if (editing) await servicesApi.update(editing.id, { name, durationMinutes: dur, price });
-      else await servicesApi.create({ name, durationMinutes: dur, price });
+      if (editing) await servicesApi.update(editing.id, payload);
+      else await servicesApi.create(payload);
       await reload();
       setShow(false);
     } catch (err) {
@@ -94,6 +127,12 @@ export default function ServicesPage() {
     if (a.active !== b.active) return a.active ? -1 : 1;
     return a.name.localeCompare(b.name);
   });
+
+  const depositLabel = (s: Service) => {
+    if (!s.depositRequired || !s.depositPercentage) return "—";
+    const refund = s.depositRefundable ? "reembolsable" : "no reembolsable";
+    return `${s.depositPercentage}% · ${refund}`;
+  };
 
   return (
     <div className="container-fluid p-0">
@@ -128,6 +167,7 @@ export default function ServicesPage() {
                   <th className="ps-4 py-3">Servicio</th>
                   <th className="py-3">Duración</th>
                   <th className="py-3">Precio</th>
+                  <th className="py-3">Seña</th>
                   <th className="py-3">Estado</th>
                   <th className="text-end pe-4 py-3">Acciones</th>
                 </tr>
@@ -138,14 +178,14 @@ export default function ServicesPage() {
                     <td className={`ps-4 fw-medium ${!s.active && "opacity-50"}`}>{s.name}</td>
                     <td className={`${!s.active && "opacity-50"}`}>{s.durationMinutes} min</td>
                     <td className={`${!s.active && "opacity-50"}`}>${s.price.toLocaleString("es-AR")}</td>
-
+                    <td className={`${!s.active && "opacity-50"}`} style={{ fontSize: 13 }}>
+                      {depositLabel(s)}
+                    </td>
                     <td>
                       <span className={`chip ${!s.active && "chip-muted"}`}>{s.active ? "activo" : "inactivo"}</span>
                     </td>
-
                     <td className="text-end pe-4">
                       <div className="d-flex justify-content-end gap-3">
-
                         <button
                           className="btn btn-link p-0 text-decoration-none fw-medium"
                           style={{ color: "var(--teal-600)", fontSize: 14 }}
@@ -153,7 +193,6 @@ export default function ServicesPage() {
                         >
                           Editar
                         </button>
-
                         <button
                           className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
                           style={{ fontSize: 14 }}
@@ -161,7 +200,6 @@ export default function ServicesPage() {
                         >
                           Eliminar
                         </button>
-
                         <button
                           className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
                           style={{ fontSize: 14 }}
@@ -201,7 +239,7 @@ export default function ServicesPage() {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </div>
-            <div className="row g-3">
+            <div className="row g-3 mb-3">
               <div className="col-6">
                 <label className="form-label" style={{ fontSize: 12 }}>
                   Duración (min)
@@ -228,6 +266,54 @@ export default function ServicesPage() {
                 />
               </div>
             </div>
+
+            <div className="form-check form-switch mb-3">
+              <input
+                className="form-check-input"
+                type="checkbox"
+                id="depositRequired"
+                checked={form.depositRequired}
+                onChange={(e) =>
+                  setForm({ ...form, depositRequired: e.target.checked, depositPercentage: "", depositRefundable: false })
+                }
+              />
+              <label className="form-check-label" htmlFor="depositRequired" style={{ fontSize: 14 }}>
+                Requiere seña
+              </label>
+            </div>
+
+            {form.depositRequired && (
+              <div className="row g-3 ps-1">
+                <div className="col-6">
+                  <label className="form-label" style={{ fontSize: 12 }}>
+                    Porcentaje de seña (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    className="form-control"
+                    placeholder="ej: 30"
+                    value={form.depositPercentage}
+                    onChange={(e) => setForm({ ...form, depositPercentage: e.target.value })}
+                  />
+                </div>
+                <div className="col-6 d-flex align-items-end pb-2">
+                  <div className="form-check form-switch">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      id="depositRefundable"
+                      checked={form.depositRefundable}
+                      onChange={(e) => setForm({ ...form, depositRefundable: e.target.checked })}
+                    />
+                    <label className="form-check-label" htmlFor="depositRefundable" style={{ fontSize: 14 }}>
+                      Reembolsable
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
           </Modal.Body>
           <Modal.Footer>
             <button

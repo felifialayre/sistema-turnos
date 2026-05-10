@@ -4,16 +4,25 @@ import type { Service } from "./types";
 
 export const LS_SERVICES_SYNC = "sync_services_list";
 
+export interface ServiceInput {
+  name: string;
+  durationMinutes: number;
+  price: number;
+  depositRequired?: boolean;
+  depositPercentage?: number | null;
+  depositRefundable?: boolean | null;
+}
+
 export const servicesApi = {
   list: () => api.get<Service[]>("/catalog-services"),
 
-  create: async (data: Omit<Service, "id" | "active">) => {
+  create: async (data: ServiceInput) => {
     const res = await api.post<Service>("/catalog-services", data);
     localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString());
     return res;
   },
 
-  update: async (id: string, patch: Partial<Service>) => {
+  update: async (id: string, patch: Partial<ServiceInput> & Pick<Partial<Service>, "active">) => {
     const res = await api.patch<Service>(`/catalog-services/${id}`, patch);
     localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString());
     return res;

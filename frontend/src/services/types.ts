@@ -4,6 +4,10 @@ export interface Service {
   durationMinutes: number;
   price: number;
   active: boolean;
+  depositRequired: boolean;
+  depositPercentage: string | null;
+  depositRefundable: boolean | null;
+  depositAmount: string | null;
 }
  
 export interface Employee {
