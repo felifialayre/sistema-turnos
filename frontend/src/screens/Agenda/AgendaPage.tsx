@@ -281,30 +281,56 @@ function EmployeePicker({ options, value, onChange, disabled }: {
 function computeLayout(appts: Appointment[]): Map<number, { col: number; totalCols: number }> {
   const result = new Map<number, { col: number; totalCols: number }>();
   const sorted = [...appts].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-  const colEnds: number[] = [];
-  const cols: number[] = [];
+
+  // Paso 1: agrupar en clusters de solapamiento real
+  // Un cluster agrupa turnos que se solapan entre sí (no transitivamente)
+  const clusters: Appointment[][] = [];
   for (const appt of sorted) {
     const start = timeToMinutes(appt.startTime);
     const end = timeToMinutes(appt.endTime);
-    let assigned = -1;
-    for (let c = 0; c < colEnds.length; c++) {
-      if (colEnds[c] <= start) {
-        assigned = c;
-        colEnds[c] = end;
+    let placed = false;
+    for (const cluster of clusters) {
+      const overlapsAny = cluster.some(c => {
+        const cStart = timeToMinutes(c.startTime);
+        const cEnd = timeToMinutes(c.endTime);
+        return start < cEnd && end > cStart;
+      });
+      if (overlapsAny) {
+        cluster.push(appt);
+        placed = true;
         break;
       }
     }
-    if (assigned === -1) {
-      assigned = colEnds.length;
-      colEnds.push(end);
-    }
-    cols.push(assigned);
+    if (!placed) clusters.push([appt]);
   }
 
-  const totalCols = colEnds.length;
-  sorted.forEach((appt, i) => {
-    result.set(appt.id, { col: cols[i], totalCols });
-  });
+  // Paso 2: para cada cluster asignar columnas independientemente
+  for (const cluster of clusters) {
+    const clusterSorted = [...cluster].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+    const colEnds: number[] = [];
+    const cols: number[] = [];
+    for (const appt of clusterSorted) {
+      const start = timeToMinutes(appt.startTime);
+      const end = timeToMinutes(appt.endTime);
+      let assigned = -1;
+      for (let c = 0; c < colEnds.length; c++) {
+        if (colEnds[c] <= start) {
+          assigned = c;
+          colEnds[c] = end;
+          break;
+        }
+      }
+      if (assigned === -1) {
+        assigned = colEnds.length;
+        colEnds.push(end);
+      }
+      cols.push(assigned);
+    }
+    const totalCols = colEnds.length;
+    clusterSorted.forEach((appt, i) => {
+      result.set(appt.id, { col: cols[i], totalCols });
+    });
+  }
 
   return result;
 }
@@ -451,10 +477,12 @@ export default function AgendaPage() {
     }
     setLoadingSlots(true);
     const employeeId = assignedTo && assignedTo !== "prestador" ? Number(assignedTo) : undefined;
+    const providerOnly = assignedTo === "prestador";
     const params = new URLSearchParams({
       serviceId: String(form.catalogServiceId),
       date: form.date,
       ...(employeeId ? { employeeId: String(employeeId) } : {}),
+      ...(providerOnly ? { providerOnly: "true" } : {}),
     });
     appointmentsApi.getAvailableSlots(params.toString())
       .then((slots) => {
@@ -690,7 +718,7 @@ export default function AgendaPage() {
             <div style={{ fontSize: 13, color: "var(--gray-600)" }} className="d-flex flex-column gap-2">
               <div>🛎️ <b>Servicio:</b> {selectedAppt.serviceName}</div>
               <div>🕐 <b>Horario:</b> {selectedAppt.startTime.slice(0, 5)} – {selectedAppt.endTime.slice(0, 5)}</div>
-              {selectedAppt.employeeName && <div>👤 <b>Empleado:</b> {selectedAppt.employeeName}</div>}
+              <div>👤 <b>Empleado:</b> {selectedAppt.employeeName ?? user?.nombre}</div>
               {selectedAppt.clientEmail && <div>📧 <b>Email:</b> {selectedAppt.clientEmail}</div>}
               {selectedAppt.clientPhone && <div>📱 <b>Teléfono:</b> {selectedAppt.clientPhone}</div>}
               {selectedAppt.internalNote && <div>📝 <b>Nota:</b> {selectedAppt.internalNote}</div>}

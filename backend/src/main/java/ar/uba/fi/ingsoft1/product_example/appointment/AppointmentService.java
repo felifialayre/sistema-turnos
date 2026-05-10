@@ -112,7 +112,7 @@ public class AppointmentService {
 
 
 
-    public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
+    public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId, boolean providerOnly) {
         User provider = getCurrentUser();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
@@ -134,7 +134,26 @@ public class AppointmentService {
 
         int duration = service.getDurationMinutes();
 
-        if (employeeId != null) {
+        if (providerOnly) {
+            // Slots para el prestador directamente
+            int startMin = toMinutes(scheduleConfig.getStartTime());
+            int endMin = toMinutes(scheduleConfig.getEndTime());
+            List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
+            List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
+                    .stream()
+                    .filter(a -> a.getEmployee() == null)
+                    .toList();
+            return slots.stream().filter(slot -> {
+                int slotStart = toMinutes(LocalTime.parse(slot));
+                int slotEnd = slotStart + duration;
+                return existing.stream().noneMatch(a -> {
+                    int aStart = toMinutes(a.getStartTime());
+                    int aEnd = toMinutes(a.getEndTime());
+                    return aStart < slotEnd && aEnd > slotStart;
+                });
+            }).toList();
+
+        } else if (employeeId != null) {
             // Slots para un empleado específico
             Employee employee = employeeRepository.findById(employeeId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
