@@ -33,6 +33,25 @@ class EmployeeRestController {
         return employeeService.getEmployees(filter);
     }
 
+    @GetMapping("/provider-profile")
+    public ResponseEntity<EmployeeDTO> getProviderProfile() {
+        return employeeService.getProviderProfile()
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
+    @PatchMapping("/provider-profile/activate")
+    public EmployeeDTO activateProviderProfile() {
+        return employeeService.activateProviderProfile();
+    }
+
+    @PatchMapping("/provider-profile/deactivate")
+    public ResponseEntity<EmployeeDTO> deactivateProviderProfile() {
+        return employeeService.deactivateProviderProfile()
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<EmployeeDTO> getEmployeeById(@PathVariable Long id) {
         return employeeService.getEmployeeById(id)

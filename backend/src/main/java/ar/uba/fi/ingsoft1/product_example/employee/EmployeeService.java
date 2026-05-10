@@ -165,6 +165,46 @@ class EmployeeService {
         return new EmployeeDTO(employeeRepository.save(employee));
     }
 
+    public Optional<EmployeeDTO> getProviderProfile() {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+                .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
+                .map(EmployeeDTO::new);
+    }
+
+    public EmployeeDTO activateProviderProfile() {
+        User currentUser = getCurrentUser();
+        Employee employee = employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+                .orElseGet(() -> {
+                    Employee created = new Employee(
+                            getProviderName(currentUser),
+                            "Prestador",
+                            currentUser.getUsername(),
+                            currentUser
+                    );
+                    created.setProviderProfile(true);
+                    return created;
+                });
+
+        employee.setActive(true);
+        employee.setDeleted(false);
+        employee.setProviderProfile(true);
+
+        return new EmployeeDTO(employeeRepository.save(employee));
+    }
+
+    public Optional<EmployeeDTO> deactivateProviderProfile() {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+                .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
+                .map(employee -> {
+                    employee.setActive(false);
+                    return employee;
+                })
+                .map(employeeRepository::save)
+                .map(EmployeeDTO::new);
+    }
+
     public Optional<List<EmployeeAssignedServiceDTO>> replaceAssignedServices(Long id, EmployeeServiceAssignmentDTO data) {
         User currentUser = getCurrentUser();
         return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
@@ -228,6 +268,13 @@ class EmployeeService {
             services.add(service);
         }
         return services;
+    }
+
+    private String getProviderName(User currentUser) {
+        if (currentUser.getNombre() != null && !currentUser.getNombre().isBlank()) {
+            return currentUser.getNombre().trim();
+        }
+        return currentUser.getUsername().split("@")[0];
     }
 
     private List<EmployeeAvailabilityConfig> createDefaultAvailability(Employee employee) {
