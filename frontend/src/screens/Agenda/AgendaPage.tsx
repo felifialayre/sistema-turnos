@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useRef } from "react";
 import { Alert } from "react-bootstrap";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-import { appointmentsApi, type Appointment, type AppointmentCreatePayload } from "@/services/appointmentsApi";
+import { appointmentsApi, type BlockDayPreview, type Appointment, type AppointmentCreatePayload } from "@/services/appointmentsApi";
 import { servicesApi } from "@/services/servicesApi";
 import { employeesApi, LS_EMPLOYEES_SYNC } from "@/services/employeesApi";
 import { scheduleApi } from "@/services/scheduleApi";
@@ -344,6 +344,11 @@ export default function AgendaPage() {
   const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [blockingDay, setBlockingDay] = useState<string | null>(null);
+  const [blockPreview, setBlockPreview] = useState<BlockDayPreview | null>(null);
+  const [blockReason, setBlockReason] = useState("cancelación del prestador");
+  const [blockLoading, setBlockLoading] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -537,6 +542,44 @@ export default function AgendaPage() {
     }
   };
 
+
+  const handleOpenBlockDay = async (dayStr: string) => {
+    setBlockingDay(dayStr);
+    setBlockPreview(null);
+    setBlockError(null);
+    setBlockReason("cancelación del prestador");
+    setBlockLoading(true);
+    try {
+      const preview = await appointmentsApi.previewBlockDay(dayStr);
+      setBlockPreview(preview);
+    } catch {
+      setBlockError("Error al consultar los turnos afectados.");
+    } finally {
+      setBlockLoading(false);
+    }
+  };
+
+  const handleCloseBlockDay = () => {
+    setBlockingDay(null);
+    setBlockPreview(null);
+    setBlockError(null);
+  };
+
+  const handleConfirmBlockDay = async () => {
+    if (!blockingDay) return;
+    setBlockLoading(true);
+    try {
+      await appointmentsApi.blockDay(blockingDay, blockReason);
+      const updated = await appointmentsApi.getByRange(toDateString(weekStart), toDateString(weekEnd));
+      setAppointments(updated);
+      handleCloseBlockDay();
+    } catch (err) {
+      setBlockError(err instanceof Error ? err.message : "Error al bloquear el día.");
+    } finally {
+      setBlockLoading(false);
+    }
+  };
+
   const handleSubmit = async () => {
     setTouched(true);
     setFormError(null);
@@ -663,7 +706,7 @@ export default function AgendaPage() {
               const { dow, num } = formatDayHeader(d);
               const today = isToday(d);
               return (
-                <div key={i} style={{ textAlign: "center", padding: "8px 0" }}>
+                <div key={i} style={{ textAlign: "center", padding: "8px 0", position: "relative" }}>
                   <div style={{ fontSize: 11, color: "var(--gray-400)", fontWeight: 500 }}>{dow}</div>
                   <div style={{
                     fontSize: 18, fontWeight: 700,
@@ -673,6 +716,13 @@ export default function AgendaPage() {
                     display: "flex", alignItems: "center", justifyContent: "center",
                     margin: "2px auto 0",
                   }}>{num}</div>
+                  {d >= TODAY && (
+                    <button
+                      title="Bloquear este día"
+                      onClick={() => handleOpenBlockDay(toDateString(d))}
+                      style={{ position: "absolute", top: 4, right: 4, background: "none", border: "none", cursor: "pointer", fontSize: 14, color: "var(--gray-400)", padding: 0, lineHeight: 1 }}
+                    >🚫</button>
+                  )}
                 </div>
               );
             })}
@@ -925,6 +975,75 @@ export default function AgendaPage() {
                 {saving ? "Guardando..." : "Guardar turno"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {blockingDay && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center" }}
+          onClick={handleCloseBlockDay}
+        >
+          <div
+            className="card-soft p-4"
+            style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 16 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
+                Bloquear {new Date(blockingDay + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
+              </h5>
+              <button onClick={handleCloseBlockDay} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
+            </div>
+
+            {blockError && (
+              <div className="alert alert-danger py-2" style={{ fontSize: 13 }}>{blockError}</div>
+            )}
+
+            {blockLoading && !blockPreview ? (
+              <p style={{ color: "var(--gray-600)", fontSize: 14 }}>Consultando turnos afectados...</p>
+            ) : blockPreview && (
+              <>
+                {blockPreview.affectedAppointments === 0 ? (
+                  <p style={{ fontSize: 14, color: "var(--gray-600)" }}>
+                    No hay turnos activos para este día. Podés bloquearlo sin afectar a ningún cliente.
+                  </p>
+                ) : (
+                  <>
+                    <p style={{ fontSize: 14 }}>
+                      Se cancelarán <b>{blockPreview.affectedAppointments} turno(s)</b>:{" "}
+                      <span style={{ color: "var(--gray-600)" }}>{blockPreview.clientNames.join(", ")}</span>.
+                    </p>
+                    <div className="alert alert-warning py-2" style={{ fontSize: 13 }}>
+                      ⚠️ Si cobraste señas, recordá gestionar los reembolsos manualmente.
+                    </div>
+                  </>
+                )}
+
+                <div className="mb-3">
+                  <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>Motivo</label>
+                  <input
+                    className="form-control"
+                    value={blockReason}
+                    onChange={(e) => setBlockReason(e.target.value)}
+                    placeholder="Ej: feriado, enfermedad, vacaciones..."
+                  />
+                </div>
+
+                <div className="d-flex justify-content-end gap-2">
+                  <button className="btn btn-link" style={{ color: "var(--gray-600)" }} onClick={handleCloseBlockDay} disabled={blockLoading}>
+                    Cancelar
+                  </button>
+                  <button
+                    style={{ fontSize: 13, fontWeight: 600, background: "var(--error, #ef4444)", color: "#fff", border: "none", borderRadius: 8, padding: "8px 18px", cursor: blockLoading ? "not-allowed" : "pointer", opacity: blockLoading ? 0.7 : 1 }}
+                    disabled={blockLoading}
+                    onClick={handleConfirmBlockDay}
+                  >
+                    {blockLoading ? "Bloqueando..." : "Confirmar bloqueo"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
