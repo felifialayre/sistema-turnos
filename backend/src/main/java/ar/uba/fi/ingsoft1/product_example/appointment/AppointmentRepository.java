@@ -13,14 +13,23 @@ import java.util.List;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
-    List<Appointment> findByProviderAndDate(User provider, LocalDate date);
+    @Query("SELECT a FROM Appointment a WHERE a.provider = :provider AND a.date = :date AND (a.cancelled = false OR a.cancelled IS NULL)")
+    List<Appointment> findByProviderAndDate(@Param("provider") User provider, @Param("date") LocalDate date);
 
-    List<Appointment> findByProviderAndDateBetween(User provider, LocalDate from, LocalDate to);
+    @Query("SELECT a FROM Appointment a WHERE a.provider = :provider AND a.date BETWEEN :from AND :to AND (a.cancelled = false OR a.cancelled IS NULL)")
+    List<Appointment> findByProviderAndDateBetween(
+            @Param("provider") User provider,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
+    @Query("SELECT a FROM Appointment a WHERE a.provider = :provider AND a.date = :date")
+    List<Appointment> findAllIncludingCancelledByProviderAndDate(@Param("provider") User provider, @Param("date") LocalDate date);
 
     @Query("""
         SELECT a FROM Appointment a
         WHERE a.provider = :provider
         AND a.employee = :employee
+        AND (a.cancelled = false OR a.cancelled IS NULL)
         AND (
             a.date > :today
             OR (a.date = :today AND a.startTime >= :now)
@@ -38,6 +47,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         SELECT COUNT(a) > 0 FROM Appointment a
         WHERE a.provider = :provider
         AND a.employee = :employee
+        AND (a.cancelled = false OR a.cancelled IS NULL)
         AND a.date = :date
         AND a.startTime < :endTime
         AND a.endTime > :startTime
@@ -54,6 +64,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         SELECT COUNT(a) > 0 FROM Appointment a
         WHERE a.provider = :provider
         AND a.employee IS NULL
+        AND (a.cancelled = false OR a.cancelled IS NULL)
         AND a.date = :date
         AND a.startTime < :endTime
         AND a.endTime > :startTime
@@ -70,6 +81,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         WHERE a.provider = :provider
         AND a.employee = :employee
         AND a.catalogService = :service
+        AND (a.cancelled = false OR a.cancelled IS NULL)
         AND (
             a.date > :today
             OR (a.date = :today AND a.startTime >= :now)

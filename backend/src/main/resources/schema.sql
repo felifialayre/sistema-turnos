@@ -14,3 +14,7 @@ WHERE user_id IS NULL
       FROM users
       WHERE role = 'ADMIN'
   );
+
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS cancelled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS cancellation_reason VARCHAR(300);
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP;

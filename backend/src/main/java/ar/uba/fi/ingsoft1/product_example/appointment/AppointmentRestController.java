@@ -34,8 +34,16 @@ class AppointmentRestController {
         return ResponseEntity.ok(appointmentService.getAppointmentsByDate(date));
     }
 
+    @GetMapping("/range")
+    @Operation(summary = "Get appointments within a date range")
+    ResponseEntity<List<AppointmentDTO>> getByRange(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(appointmentService.getAppointmentsByRange(from, to));
+    }
+
     @GetMapping("/available-slots")
-    @Operation(summary = "Get available slots for a service on a date")
+    @Operation(summary = "Get available time slots for a service on a given date")
     ResponseEntity<List<String>> getAvailableSlots(
             @RequestParam Long serviceId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -44,11 +52,24 @@ class AppointmentRestController {
         return ResponseEntity.ok(appointmentService.getAvailableSlots(serviceId, date, employeeId, providerOnly));
     }
 
-    @GetMapping("/range")
-    @Operation(summary = "Get appointments within a date range")
-    ResponseEntity<List<AppointmentDTO>> getByRange(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(appointmentService.getAppointmentsByRange(from, to));
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Cancel an appointment (gestor cancels a client's slot)")
+    ResponseEntity<Void> cancel(@PathVariable Long id) {
+        appointmentService.cancelAppointment(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/block-day/preview")
+    @Operation(summary = "Preview how many appointments would be affected by blocking a full day")
+    ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(appointmentService.previewBlockDay(date));
+    }
+
+    @PostMapping("/block-day")
+    @Operation(summary = "Block a full day and cancel all its active appointments")
+    ResponseEntity<Void> blockDay(@Valid @RequestBody BlockDayDTO dto) {
+        appointmentService.blockDay(dto);
+        return ResponseEntity.noContent().build();
     }
 }

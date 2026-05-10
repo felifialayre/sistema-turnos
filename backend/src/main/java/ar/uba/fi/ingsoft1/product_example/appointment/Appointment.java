@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Entity
@@ -58,6 +59,15 @@ public class Appointment {
     @Column(nullable = false)
     private Boolean createdManually;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private Boolean cancelled = false;
+
+    @Column(length = 300)
+    private String cancellationReason;
+
+    @Column
+    private LocalDateTime cancelledAt;
+
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
                        String clientName, String clientEmail, String clientPhone,
@@ -73,5 +83,6 @@ public class Appointment {
         this.clientPhone = clientPhone;
         this.internalNote = internalNote;
         this.createdManually = createdManually;
+        this.cancelled = false;
     }
 }

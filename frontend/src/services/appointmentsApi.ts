@@ -14,6 +14,9 @@ export interface Appointment {
   clientPhone: string | null;
   internalNote: string | null;
   createdManually: boolean;
+  cancelled: boolean;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
 }
 
 export interface AppointmentCreatePayload {
@@ -25,6 +28,11 @@ export interface AppointmentCreatePayload {
   clientEmail?: string;
   clientPhone?: string;
   internalNote?: string;
+}
+
+export interface BlockDayPreview {
+  affectedAppointments: number;
+  clientNames: string[];
 }
 
 export const appointmentsApi = {
@@ -39,4 +47,13 @@ export const appointmentsApi = {
 
   getAvailableSlots: (params: string) =>
     api.get<string[]>(`/appointments/available-slots?${params}`),
+
+  cancel: (id: number) =>
+    api.del<void>(`/appointments/${id}`),
+
+  previewBlockDay: (date: string) =>
+    api.get<BlockDayPreview>(`/appointments/block-day/preview?date=${date}`),
+
+  blockDay: (date: string, reason: string) =>
+    api.post<void>("/appointments/block-day", { date, reason }),
 };

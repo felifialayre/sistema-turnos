@@ -282,8 +282,6 @@ function computeLayout(appts: Appointment[]): Map<number, { col: number; totalCo
   const result = new Map<number, { col: number; totalCols: number }>();
   const sorted = [...appts].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
 
-  // Paso 1: agrupar en clusters de solapamiento real
-  // Un cluster agrupa turnos que se solapan entre sí (no transitivamente)
   const clusters: Appointment[][] = [];
   for (const appt of sorted) {
     const start = timeToMinutes(appt.startTime);
@@ -304,7 +302,6 @@ function computeLayout(appts: Appointment[]): Map<number, { col: number; totalCo
     if (!placed) clusters.push([appt]);
   }
 
-  // Paso 2: para cada cluster asignar columnas independientemente
   for (const cluster of clusters) {
     const clusterSorted = [...cluster].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
     const colEnds: number[] = [];
@@ -345,6 +342,8 @@ export default function AgendaPage() {
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
   const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelConfirm, setCancelConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -455,7 +454,6 @@ export default function AgendaPage() {
       .finally(() => setLoading(false));
   }, [weekStart]);
 
-  // Cargar activeDays cuando cambia el servicio
   useEffect(() => {
     if (!form.catalogServiceId) {
       setActiveDays([]);
@@ -469,7 +467,6 @@ export default function AgendaPage() {
     }).catch(() => setActiveDays([]));
   }, [form.catalogServiceId]);
 
-  // Cargar slots disponibles desde el backend
   useEffect(() => {
     if (!form.catalogServiceId || !form.date) {
       setAvailableSlots([]);
@@ -522,6 +519,22 @@ export default function AgendaPage() {
       return !activeDays.includes(jsDay);
     }
     return false;
+  };
+
+
+  const handleCancel = async () => {
+    if (!selectedAppt) return;
+    setCancelling(true);
+    try {
+      await appointmentsApi.cancel(selectedAppt.id);
+      setSelectedAppt(null);
+      setCancelConfirm(false);
+      setAppointments((prev) => prev.filter((a) => a.id !== selectedAppt.id));
+    } catch {
+      alert("No se pudo cancelar el turno.");
+    } finally {
+      setCancelling(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -705,15 +718,15 @@ export default function AgendaPage() {
         </div>
       </div>
 
-      {/* Popup detalle turno */}
+      {/* Popup appointment detail */}
       {selectedAppt && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.4)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}
-          onClick={() => setSelectedAppt(null)}>
+          onClick={() => { setSelectedAppt(null); setCancelConfirm(false); }}>
           <div className="card-soft p-4" style={{ width: "100%", maxWidth: 380, background: "#fff", borderRadius: 16 }}
             onClick={(e) => e.stopPropagation()}>
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>{selectedAppt.clientName}</h5>
-              <button onClick={() => setSelectedAppt(null)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
+              <button onClick={() => { setSelectedAppt(null); setCancelConfirm(false); }} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}>×</button>
             </div>
             <div style={{ fontSize: 13, color: "var(--gray-600)" }} className="d-flex flex-column gap-2">
               <div>🛎️ <b>Servicio:</b> {selectedAppt.serviceName}</div>
@@ -725,6 +738,36 @@ export default function AgendaPage() {
               {selectedAppt.createdManually && (
                 <div><span className="chip chip-muted" style={{ fontSize: 11 }}>Turno manual</span></div>
               )}
+            </div>
+            <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--gray-100)" }}>
+              {cancelConfirm ? (
+                <div>
+                  <p style={{ fontSize: 13, color: "var(--gray-600)", marginBottom: 8 }}>
+                    ¿Confirmás la cancelación del turno de <b>{selectedAppt.clientName}</b>?
+                  </p>
+                  <div className="d-flex gap-2">
+                    <button className="btn btn-danger btn-sm" onClick={handleCancel} disabled={cancelling}>
+                      {cancelling ? "Cancelando..." : "Sí, cancelar"}
+                    </button>
+                    <button className="btn btn-outline-secondary btn-sm" onClick={() => setCancelConfirm(false)} disabled={cancelling}>
+                      Volver
+                    </button>
+                  </div>
+                </div>
+              ) : (() => {
+                const apptDate = new Date(selectedAppt.date + "T" + selectedAppt.startTime);
+                const isPast = apptDate < new Date();
+                return (
+                  <button
+                    className="btn btn-outline-danger btn-sm w-100"
+                    onClick={() => setCancelConfirm(true)}
+                    disabled={isPast}
+                    title={isPast ? "No se puede cancelar un turno pasado" : ""}
+                  >
+                    Cancelar turno
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>

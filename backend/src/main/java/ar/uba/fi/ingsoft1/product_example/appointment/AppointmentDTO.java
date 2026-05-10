@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 public record AppointmentDTO(
@@ -16,7 +17,10 @@ public record AppointmentDTO(
     String clientEmail,
     String clientPhone,
     String internalNote,
-    Boolean createdManually
+    Boolean createdManually,
+    Boolean cancelled,
+    String cancellationReason,
+    LocalDateTime cancelledAt
 ) {
     public static AppointmentDTO from(Appointment a) {
         return new AppointmentDTO(
@@ -32,7 +36,10 @@ public record AppointmentDTO(
             a.getClientEmail(),
             a.getClientPhone(),
             a.getInternalNote(),
-            a.getCreatedManually()
+            a.getCreatedManually(),
+            a.getCancelled() != null ? a.getCancelled() : false,
+            a.getCancellationReason(),
+            a.getCancelledAt()
         );
     }
 }
