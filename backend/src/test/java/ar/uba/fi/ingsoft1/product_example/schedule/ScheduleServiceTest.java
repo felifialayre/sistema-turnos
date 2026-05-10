@@ -243,4 +243,117 @@ class ScheduleServiceTest {
             throw new RuntimeException(e);
         }
     }
+
+    @Test
+    void updateScheduleWithBreakSuccessfully() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // We simulate the activation of rest on Monday (day 1) from 1:00 p.m. to 2:00 p.m
+        List<ScheduleConfigDTO> updates = existing.stream().map(c -> {
+            if (c.getDayOfWeek() == 1) {
+                return new ScheduleConfigDTO(c.getId(), 1, true,
+                        LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
+                        true, LocalTime.of(13, 0), LocalTime.of(14, 0));
+            }
+            return new ScheduleConfigDTO(c);
+        }).toList();
+
+        List<ScheduleConfigDTO> result = scheduleService.updateSchedule(SERVICE_ID, updates);
+
+        assertNotNull(result);
+        verify(scheduleRepository, atLeastOnce()).save(argThat(sc ->
+                sc.getDayOfWeek() == 1 && Boolean.TRUE.equals(sc.getHasBreak()) &&
+                sc.getBreakStartTime().equals(LocalTime.of(13, 0)) &&
+                sc.getBreakEndTime().equals(LocalTime.of(14, 0))
+        ));
+    }
+
+    @Test
+    void updateScheduleDeactivatesBreakSuccessfully() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        // We simulate that there was already an active break
+        existing.get(0).setHasBreak(true);
+        existing.get(0).setBreakStartTime(LocalTime.of(13, 0));
+        existing.get(0).setBreakEndTime(LocalTime.of(14, 0));
+
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // We deactivate the break on Monday (day 1)
+        List<ScheduleConfigDTO> updates = existing.stream().map(c -> {
+            if (c.getDayOfWeek() == 1) {
+                return new ScheduleConfigDTO(c.getId(), 1, true,
+                        LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
+                        false, LocalTime.of(13, 0), LocalTime.of(14, 0));
+            }
+            return new ScheduleConfigDTO(c);
+        }).toList();
+
+        scheduleService.updateSchedule(SERVICE_ID, updates);
+
+        verify(scheduleRepository, atLeastOnce()).save(argThat(sc ->
+                sc.getDayOfWeek() == 1 && Boolean.FALSE.equals(sc.getHasBreak())
+        ));
+    }
+
+    @Test
+    void updateScheduleThrowsExceptionWhenBreakEndIsBeforeBreakStart() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        // We try to set up a break where the end (1:00 p.m.) is before the start (2:00 p.m.)
+        List<ScheduleConfigDTO> updates = List.of(
+            new ScheduleConfigDTO(1L, 1, true,
+                    LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
+                    true, LocalTime.of(14, 0), LocalTime.of(13, 0))
+        );
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> scheduleService.updateSchedule(SERVICE_ID, updates));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertEquals("El fin del descanso debe ser posterior al inicio.", ex.getReason());
+    }
+
+    @Test
+    void updateScheduleThrowsExceptionWhenBreakIsOutsideShift() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        // Day from 9:00 a.m. to 6:00 p.m., we try to set the break from 8:00 a.m. to 8:30 a.m
+        List<ScheduleConfigDTO> updates = List.of(
+            new ScheduleConfigDTO(1L, 1, true,
+                    LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
+                    true, LocalTime.of(8, 0), LocalTime.of(8, 30))
+        );
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> scheduleService.updateSchedule(SERVICE_ID, updates));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertEquals("El descanso debe estar dentro del horario de la jornada.", ex.getReason());
+    }
+    
+    @Test
+    void updateScheduleThrowsExceptionWhenBreakEndsAfterShift() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        // Day from 9:00 a.m. to 6:00 p.m., we try to set the break from 5:30 p.m. to 6:30 p.m.
+        List<ScheduleConfigDTO> updates = List.of(
+            new ScheduleConfigDTO(1L, 1, true,
+                    LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
+                    true, LocalTime.of(17, 30), LocalTime.of(18, 30))
+        );
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> scheduleService.updateSchedule(SERVICE_ID, updates));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertEquals("El descanso debe estar dentro del horario de la jornada.", ex.getReason());
+    }
 }
