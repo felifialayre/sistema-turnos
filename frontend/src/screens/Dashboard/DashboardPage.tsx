@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Service } from "@/services/types";
+import type { Employee, Service } from "@/services/types";
 
 function copyToClipboard(text: string, cb: () => void) {
   navigator.clipboard
@@ -62,6 +63,9 @@ export default function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [showVerified, setShowVerified] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
+  const [providerProfile, setProviderProfile] = useState<Employee | null>(null);
+  const [providerProfileLoading, setProviderProfileLoading] = useState(false);
+  const [providerProfileError, setProviderProfileError] = useState<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get("verified") === "true") {
@@ -74,7 +78,30 @@ export default function DashboardPage() {
     servicesApi.list().then(setServices).catch(() => setServices([]));
   }, []);
 
+  useEffect(() => {
+    employeesApi.providerProfile().then(setProviderProfile).catch(() => setProviderProfile(null));
+  }, []);
+
   const activeServices = services.filter((s) => s.active).length;
+
+  const toggleProviderProfile = async () => {
+    setProviderProfileError(null);
+    setProviderProfileLoading(true);
+    try {
+      if (providerProfile?.active) {
+        const updated = await employeesApi.deactivateProviderProfile();
+        setProviderProfile(updated);
+      } else {
+        const updated = await employeesApi.activateProviderProfile();
+        setProviderProfile(updated);
+        updateHasEmployees?.(true);
+      }
+    } catch (err) {
+      setProviderProfileError(err instanceof Error ? err.message : "No se pudo actualizar tu perfil de atención.");
+    } finally {
+      setProviderProfileLoading(false);
+    }
+  };
 
   return (
     <div className="container-fluid p-0">
@@ -214,6 +241,32 @@ export default function DashboardPage() {
         <div className="col-12">
           <div className="card-soft p-4 border-0 shadow-sm">
             <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>Configuración rápida</h5>
+
+            {providerProfileError && (
+              <div className="alert alert-danger py-2 mt-3 mb-0" style={{ fontSize: 13 }}>
+                {providerProfileError}
+              </div>
+            )}
+
+            <div className="form-check form-switch mt-3 d-flex align-items-center gap-2 ps-0">
+              <input
+                className="form-check-input ms-0"
+                type="checkbox"
+                role="switch"
+                id="providerProfileSwitch"
+                checked={providerProfile?.active || false}
+                onChange={toggleProviderProfile}
+                disabled={providerProfileLoading}
+                style={{ width: "40px", height: "20px", cursor: providerProfileLoading ? "not-allowed" : "pointer" }}
+              />
+              <label className="form-check-label fw-medium ps-1" htmlFor="providerProfileSwitch" style={{ fontSize: 14, cursor: "pointer" }}>
+                Yo también atiendo turnos
+              </label>
+            </div>
+            <p className="text-muted mb-0 mt-2" style={{ fontSize: 12 }}>
+              Activá esto para aparecer como profesional, asignarte servicios y configurar tu disponibilidad.
+            </p>
+
             <div className="form-check form-switch mt-3 d-flex align-items-center gap-2 ps-0">
               <input
                 className="form-check-input ms-0"
