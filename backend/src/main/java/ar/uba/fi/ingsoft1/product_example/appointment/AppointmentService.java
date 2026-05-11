@@ -17,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -39,8 +40,18 @@ public class AppointmentService {
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
 
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
+
+        // Rigorously validate that the turn is not in the past
+        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
+        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
+        LocalTime now = ZonedDateTime.now(zone).toLocalTime();
+
+        if (dto.date().isBefore(today) || (dto.date().isEqual(today) && dto.startTime().isBefore(now))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot create an appointment in the past.");
+        }
 
         CatalogService service = catalogServiceRepository.findById(dto.catalogServiceId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
