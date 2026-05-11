@@ -42,7 +42,6 @@ function formatMonth(d: Date): string {
 }
 
 const HOUR_HEIGHT = 64;
-const HOURS = Array.from({ length: 13 }, (_, i) => i + 7);
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
@@ -62,11 +61,14 @@ function getColor(id: number | null, colorMap: Map<number | null, number>) {
   return BLOCK_COLORS[idx];
 }
 
-function AppointmentBlock({ appt, colorMap, col, totalCols, providerName, onClick }: { appt: Appointment; colorMap: Map<number | null, number>; col: number; totalCols: number; providerName: string; onClick: () => void }) {
+function AppointmentBlock({ 
+  appt, colorMap, col, totalCols, providerName, onClick, gridStartMin 
+}: { 
+  appt: Appointment; colorMap: Map<number | null, number>; col: number; totalCols: number; providerName: string; onClick: () => void; gridStartMin: number; 
+}) {
   const startMin = timeToMinutes(appt.startTime);
   const endMin = timeToMinutes(appt.endTime);
-  const topMin = timeToMinutes("07:00");
-  const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
+  const top = ((startMin - gridStartMin) / 60) * HOUR_HEIGHT;
   const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
   const color = getColor(appt.employeeId, colorMap);
   const colWidth = 100 / totalCols;
@@ -693,6 +695,23 @@ export default function AgendaPage() {
     fontWeight: active ? 600 : 400,
   });
 
+  let minHour = 7;
+  let maxHour = 19;
+
+  filteredAppointments.forEach((appt) => {
+    const startH = parseInt(appt.startTime.split(":")[0], 10);
+    const endH = parseInt(appt.endTime.split(":")[0], 10);
+    const endM = parseInt(appt.endTime.split(":")[1], 10);
+
+    if (startH < minHour) minHour = startH;
+    const roundedEndH = endM > 0 ? endH + 1 : endH;
+    if (roundedEndH > maxHour) maxHour = roundedEndH;
+  });
+
+  const dynamicHours = Array.from({ length: maxHour - minHour + 1 }, (_, i) => i + minHour);
+  const gridStartMin = minHour * 60;
+
+
   return (
     <div className="container-fluid p-0">
       {/* Header */}
@@ -772,7 +791,7 @@ export default function AgendaPage() {
             <div style={{ display: "grid", gridTemplateColumns: "52px repeat(7, 1fr)" }}>
               {/* Hour labels */}
               <div>
-                {HOURS.map((h) => (
+                {dynamicHours.map((h) => (
                   <div key={h} style={{ height: HOUR_HEIGHT, display: "flex", alignItems: "flex-start", justifyContent: "flex-end", paddingRight: 8, paddingTop: 2 }}>
                     <span style={{ fontSize: 11, color: "var(--gray-400)" }}>{h}:00</span>
                   </div>
@@ -785,7 +804,7 @@ export default function AgendaPage() {
                 const dayAppts = appointmentsByDay(dayStr);
                 return (
                   <div key={di} style={{ borderLeft: "1px solid #e5e7eb", position: "relative" }}>
-                    {HOURS.map((h) => (
+                    {dynamicHours.map((h) => (
                       <div key={h} style={{ height: HOUR_HEIGHT, borderTop: "1px solid #e5e7eb" }} />
                     ))}
                     <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -793,7 +812,7 @@ export default function AgendaPage() {
                         const layout = computeLayout(dayAppts);
                         return dayAppts.map((a) => {
                           const { col, totalCols } = layout.get(a.id) ?? { col: 0, totalCols: 1 };
-                          return <AppointmentBlock key={a.id} appt={a} colorMap={employeeColorMap} col={col} totalCols={totalCols} providerName={user?.nombre ?? ""} onClick={() => setSelectedAppt(a)} />;
+                          return <AppointmentBlock key={a.id} appt={a} colorMap={employeeColorMap} col={col} totalCols={totalCols} providerName={user?.nombre ?? ""} onClick={() => setSelectedAppt(a)} gridStartMin={gridStartMin} />;
                         });
                       })()}
                     </div>
