@@ -605,6 +605,22 @@ export default function AgendaPage() {
     if (!form.clientEmail && !form.clientPhone) return setFormError("Completá los campos obligatorios.");
     if (availableSlots.length === 0) return setFormError("No hay horarios disponibles para este día.");
 
+    // Strict validation of Email format
+    if (form.clientEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(form.clientEmail)) {
+        return setFormError("El formato del email es inválido.");
+      }
+    }
+    
+    if (availableSlots.length === 0) return setFormError("No hay horarios disponibles para este día.");
+
+    // Avoid booking appointments in the past if the tab is left open
+    const selectedDateTime = new Date(`${form.date}T${form.startTime.slice(0, 5)}:00`);
+    if (selectedDateTime < new Date()) {
+      return setFormError("No podés reservar un turno en un horario que ya pasó.");
+    }
+
     const payload: AppointmentCreatePayload = {
       ...form,
       startTime: form.startTime.length === 5 ? form.startTime + ":00" : form.startTime,
@@ -624,7 +640,12 @@ export default function AgendaPage() {
       setForm({ catalogServiceId: 0, employeeId: undefined, date: "", startTime: "09:00:00", clientName: "", clientEmail: "", clientPhone: "", internalNote: "" });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al crear el turno.";
-      setFormError(msg);
+      // Handling when someone wins our turn in hand
+      if (msg.toLowerCase().includes("taken") || msg.includes("409")) {
+        setFormError("Ese horario acaba de ser reservado por otra persona. Por favor, elegí otro.");
+      } else {
+        setFormError(msg);
+      }
     } finally {
       setSaving(false);
     }
