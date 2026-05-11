@@ -44,7 +44,6 @@ public class AppointmentService {
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
 
-        // Rigorously validate that the turn is not in the past
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
         LocalDate today = ZonedDateTime.now(zone).toLocalDate();
         LocalTime now = ZonedDateTime.now(zone).toLocalTime();
@@ -89,7 +88,9 @@ public class AppointmentService {
             }
         }
 
-        validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
+        if (employee == null) {
+            validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
+        }
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
 
@@ -126,8 +127,6 @@ public class AppointmentService {
                 .map(AppointmentDTO::from)
                 .toList();
     }
-
-
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
@@ -174,8 +173,8 @@ public class AppointmentService {
 
             if (empConfig == null) return List.of();
 
-            int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime()));
-            int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime()));
+            int startMin = toMinutes(empConfig.getStartTime());
+            int endMin = toMinutes(empConfig.getEndTime());
             if (startMin >= endMin) return List.of();
 
             List<String> slots = generateSlots(startMin, endMin, duration, empConfig.getPauseMinutes());
@@ -221,8 +220,23 @@ public class AppointmentService {
             }
 
             List<Appointment> allExisting = appointmentRepository.findByProviderAndDate(provider, date);
+            
             int schedStart = toMinutes(scheduleConfig.getStartTime());
             int schedEnd = toMinutes(scheduleConfig.getEndTime());
+
+            for (Employee candidate : candidates) {
+                EmployeeAvailabilityConfig empConfig = availabilityRepository
+                        .findByEmployeeOrderByDayOfWeekAsc(candidate)
+                        .stream()
+                        .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
+                        .findFirst().orElse(null);
+                
+                if (empConfig != null) {
+                    schedStart = Math.min(schedStart, toMinutes(empConfig.getStartTime()));
+                    schedEnd = Math.max(schedEnd, toMinutes(empConfig.getEndTime()));
+                }
+            }
+
             List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
 
             return filterPastSlots(allSlots.stream().filter(slot -> {
@@ -247,7 +261,6 @@ public class AppointmentService {
             }).toList(), date);
         }
     }
-
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
@@ -274,7 +287,6 @@ public class AppointmentService {
         }
         return slots;
     }
-
 
     public void cancelAppointment(Long appointmentId) {
         User provider = getCurrentUser();
@@ -373,7 +385,7 @@ public class AppointmentService {
             if (!overlaps) return candidate;
         }
 
-        return null; 
+        return null;
     }
 
     private boolean hasActiveEmployees(User provider) {
