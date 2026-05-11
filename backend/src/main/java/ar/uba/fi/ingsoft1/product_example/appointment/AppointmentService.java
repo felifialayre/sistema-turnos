@@ -187,7 +187,7 @@ public class AppointmentService {
 
             for (Appointment appt : toCancel) {
                 appt.setCancelled(true);
-                appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked by provider");
+                appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked.");
                 appt.setCancelledAt(LocalDateTime.now());
                 appointmentRepository.save(appt);
             }
