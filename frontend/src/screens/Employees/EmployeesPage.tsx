@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState, useRef } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
@@ -50,6 +50,7 @@ export default function EmployeesPage() {
   const [form, setForm] = useState<FormState>(empty);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   const reload = () => employeesApi.list().then(setItems);
 
@@ -101,6 +102,8 @@ export default function EmployeesPage() {
     setEditing(null);
     setForm(empty);
     setError(null);
+    setLoading(false);
+    isSubmittingRef.current = false;
     setShow(true);
   };
 
@@ -108,21 +111,39 @@ export default function EmployeesPage() {
     setEditing(employee);
     setForm({ name: employee.name, role: employee.role, contact: employee.contact });
     setError(null);
+    setLoading(false);
+    isSubmittingRef.current = false;
     setShow(true);
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+
     setError(null);
 
     const name = form.name.trim();
     const role = form.role.trim();
     const contact = form.contact.trim();
 
-    if (!name) return setError("El nombre no puede estar vacío.");
-    if (!role) return setError("El rol no puede estar vacío.");
-    if (!contact) return setError("El contacto no puede estar vacío.");
-    if (!isValidContact(contact)) return setError("El contacto debe ser un email o teléfono válido.");
+    if (!name) {
+      isSubmittingRef.current = false;
+      return setError("El nombre no puede estar vacío.");
+    }
+    if (!role) {
+      isSubmittingRef.current = false;
+      return setError("El rol no puede estar vacío.");
+    }
+    if (!contact) {
+      isSubmittingRef.current = false;
+      return setError("El contacto no puede estar vacío.");
+    }
+    if (!isValidContact(contact)) {
+      isSubmittingRef.current = false;
+      return setError("El contacto debe ser un email o teléfono válido.");
+    }
 
     setLoading(true);
     try {
@@ -132,8 +153,8 @@ export default function EmployeesPage() {
       setShow(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar el empleado");
-    } finally {
       setLoading(false);
+      isSubmittingRef.current = false;
     }
   };
 
