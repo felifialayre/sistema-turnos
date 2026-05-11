@@ -138,66 +138,61 @@ public class AppointmentService {
                 .toList();
     }
 
-    public BlockDayPreviewDTO previewBlockDay(LocalDate date) {
+    public BlockDayPreviewDTO previewBlockDay(LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
-
-        boolean alreadyBlocked = blockedDayRepository.existsByProviderAndDate(provider, date);
-
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
-
-        List<Appointment> affected = appointmentRepository
-                .findAllIncludingCancelledByProviderAndDate(provider, date)
+        
+        List<Appointment> appointments = appointmentRepository
+                .findByProviderAndDate(provider, date)
                 .stream()
                 .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
-                .filter(a -> a.getDate().isAfter(today)
-                        || (a.getDate().isEqual(today) && a.getStartTime().isAfter(now)))
+                .filter(a -> employeeId == null || a.getEmployee().getId().equals(employeeId))
                 .toList();
 
-        return new BlockDayPreviewDTO(
-                affected.size(),
-                affected.stream().map(Appointment::getClientName).toList(),
-                alreadyBlocked
-        );
+        boolean alreadyBlocked = blockedDayRepository.findByProviderAndDate(provider, date)
+            .map(blocked -> employeeId == null
+                ? blocked.getEmployee() == null
+                : blocked.getEmployee() != null && blocked.getEmployee().getId().equals(employeeId))
+            .orElse(false);
+
+        List<String> names = appointments.stream()
+                .map(Appointment::getClientName)
+                .toList();
+
+        return new BlockDayPreviewDTO(appointments.size(), names, alreadyBlocked);
     }
 
-    /**
-     * Bloquea el día: persiste el BlockedDay.
-     * NO cancela los turnos existentes (eso es responsabilidad de la historia de cancelación de jornada).
-     * Es idempotente: si ya está bloqueado no hace nada.
-     */
-    
+    @Transactional
     public void blockDay(BlockDayDTO dto, boolean cancelExisting) {
         User provider = getCurrentUser();
-        Employee targetEmployee = null;
         LocalDate today = LocalDate.now();
 
         if (dto.date().isBefore(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pueden bloquear días pasados.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block past dates.");
         }
-        
+
+        Employee targetEmployee = null;
         if (dto.employeeId() != null) {
             targetEmployee = employeeRepository.findById(dto.employeeId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
         }
 
         if (cancelExisting) {
-            // Filtramos turnos por el empleado seleccionado (si existe)
+            final Employee filterEmployee = targetEmployee;
             List<Appointment> toCancel = appointmentRepository
                     .findByProviderAndDate(provider, dto.date())
                     .stream()
                     .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
-                    .filter(a -> dto.employeeId() == null || a.getEmployee().getId().equals(dto.employeeId()))
+                    .filter(a -> filterEmployee == null || a.getEmployee().getId().equals(filterEmployee.getId()))
                     .toList();
 
             for (Appointment appt : toCancel) {
                 appt.setCancelled(true);
-                appt.setCancellationReason(dto.reason());
+                appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked by provider");
+                appt.setCancelledAt(LocalDateTime.now());
                 appointmentRepository.save(appt);
             }
         }
 
-        // Guardamos el bloqueo específico para ese empleado
         blockedDayRepository.save(new BlockedDay(provider, dto.date(), dto.reason(), targetEmployee));
     }
 

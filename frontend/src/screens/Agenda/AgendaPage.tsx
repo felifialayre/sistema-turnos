@@ -458,7 +458,7 @@ export default function AgendaPage() {
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [activeDays, setActiveDays] = useState<number[]>([]);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | number | null>("all");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>("all");
 
   const hasEmployees = user?.hasEmployees ?? false;
   const weekEnd = addDays(weekStart, 6);
@@ -711,9 +711,8 @@ export default function AgendaPage() {
     if (!blockingDay) return;
 
     setBlockLoading(true);
-    setBlockError(null);
 
-    const empId = selectedEmployeeId === "all" ? null : Number(selectedEmployeeId);
+    const empId = selectedEmployeeId === "all" || selectedEmployeeId == null ? null : Number(selectedEmployeeId);
 
     try {
       await appointmentsApi.blockDay(
@@ -725,14 +724,13 @@ export default function AgendaPage() {
         cancelExisting,
       );
 
-      // Actualizamos el estado local
-      setBlockedDays((prev) => new Set(prev).add(blockingDay));
-
+      setBlockPreview(null);
+      setBlockReason("");
       handleCloseBlockDay();
-      loadWeekData(); // Recargamos para refrescar la grilla y los turnos cancelados
-    } catch (err) {
-      setBlockError("No se pudo procesar el bloqueo del día.");
-      console.error(err);
+      loadWeekData();
+    } catch {
+      setBlockPreview(null);
+      setBlockError("Hubo un error. Los datos se han actualizado, intentá de nuevo.");
     } finally {
       setBlockLoading(false);
     }
@@ -823,6 +821,24 @@ export default function AgendaPage() {
         );
       })
     : [];
+
+  useEffect(() => {
+    setBlockPreview(null);
+    setBlockError(null);
+
+    if (blockingDay) {
+      const loadPreview = async () => {
+        try {
+          const employeeId = selectedEmployeeId === "all" || !selectedEmployeeId ? null : Number(selectedEmployeeId);
+          const data = await appointmentsApi.previewBlockDay(blockingDay, employeeId);
+          setBlockPreview(data);
+        } catch {
+          setBlockError("Error al obtener la información actualizada.");
+        }
+      };
+      loadPreview();
+    }
+  }, [blockingDay, selectedEmployeeId]);
 
   useEffect(() => {
     if (!assignedTo || !selectedServiceId) return;
@@ -1526,170 +1542,175 @@ export default function AgendaPage() {
         </div>
       )}
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Modal bloquear / desbloquear día                                    */}
-      {/* ------------------------------------------------------------------ */}
+      {/* Modal bloquear / desbloquear día */}
       {blockingDay && (
-  <div
-    style={{
-      position: "fixed",
-      inset: 0,
-      background: "rgba(0,0,0,.5)",
-      zIndex: 1100,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-    }}
-    onClick={handleCloseBlockDay}
-  >
-    <div
-      className="card-soft p-4"
-      style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 16 }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
-          {blockPreview?.alreadyBlocked ? "🔓 " : "🔒 "}
-          {new Date(blockingDay + "T12:00:00").toLocaleDateString("es-AR", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </h5>
-        <button
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,.5)",
+            zIndex: 1100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
           onClick={handleCloseBlockDay}
-          style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "var(--gray-400)" }}
         >
-          ×
-        </button>
-      </div>
+          <div
+            className="card-soft p-4"
+            style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 16 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
+                {blockPreview?.alreadyBlocked ? "🔓 " : "🔒 "}
+                {new Date(blockingDay + "T12:00:00").toLocaleDateString("es-AR", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                })}
+              </h5>
+              <button
+                onClick={handleCloseBlockDay}
+                style={{
+                  background: "none",
+                  border: "none",
+                  fontSize: 20,
+                  cursor: "pointer",
+                  color: "var(--gray-400)",
+                }}
+              >
+                ×
+              </button>
+            </div>
 
-      {blockError && (
-        <div className="alert alert-danger py-2" style={{ fontSize: 13 }}>
-          {blockError}
+            {blockError && (
+              <div className="alert alert-danger py-2" style={{ fontSize: 13 }}>
+                {blockError}
+              </div>
+            )}
+
+            {/* --- Selector de Empleado --- */}
+            <div className="mb-3">
+              <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
+                ¿A quién afecta el bloqueo?
+              </label>
+              <select
+                className="form-select form-select-sm"
+                value={selectedEmployeeId === null ? "all" : selectedEmployeeId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedEmployeeId(val === "all" ? null : val);
+                }}
+                style={{ fontSize: 13 }}
+                disabled={blockLoading || blockPreview?.alreadyBlocked}
+              >
+                <option value="all">Todo el local (Universal)</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {blockLoading && !blockPreview ? (
+              <p style={{ color: "var(--gray-600)", fontSize: 14 }}>Consultando información...</p>
+            ) : (
+              blockPreview && (
+                <>
+                  {/* ── Modo desbloquear ── */}
+                  {blockPreview.alreadyBlocked ? (
+                    <>
+                      <p style={{ fontSize: 14, color: "var(--gray-700)" }}>
+                        Este día está <b>bloqueado</b> para {selectedEmployeeId ? "este empleado" : "todo el local"}.
+                      </p>
+                      {blockPreview.affectedAppointments > 0 && (
+                        <div className="alert alert-info py-2" style={{ fontSize: 13 }}>
+                          ℹ️ Hay <b>{blockPreview.affectedAppointments} turno(s)</b> activos:{" "}
+                          {blockPreview.clientNames.join(", ")}.
+                        </div>
+                      )}
+                      <div className="d-flex justify-content-end gap-2 mt-3">
+                        <button className="btn btn-outline-secondary btn-sm" onClick={handleCloseBlockDay}>
+                          Cerrar
+                        </button>
+                        <button className="btn btn-success btn-sm" onClick={() => handleUnblockDay()}>
+                          Desbloquear día
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    /* ── Modo bloquear ── */
+                    <>
+                      {blockPreview.affectedAppointments === 0 ? (
+                        <p style={{ fontSize: 14, color: "var(--gray-600)" }}>
+                          No hay turnos activos para {selectedEmployeeId ? "este empleado" : "esta jornada"}.
+                        </p>
+                      ) : (
+                        <div className="mb-3">
+                          <p style={{ fontSize: 14 }}>
+                            Hay <b>{blockPreview.affectedAppointments} turno(s)</b> de{" "}
+                            {selectedEmployeeId ? "este empleado" : "varios clientes"}:{" "}
+                            <span style={{ color: "var(--gray-600)" }}>{blockPreview.clientNames.join(", ")}</span>.
+                          </p>
+                          <div className="alert alert-warning py-2" style={{ fontSize: 13 }}>
+                            {selectedEmployeeId
+                              ? "Para bloquear a este empleado, debés cancelar sus turnos."
+                              : "Para cerrar el local, debés cancelar todos los turnos del día."}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mb-3">
+                        <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
+                          Motivo
+                        </label>
+                        <input
+                          className="form-control"
+                          value={blockReason}
+                          onChange={(e) => setBlockReason(e.target.value)}
+                          placeholder="Ej: feriado, enfermedad..."
+                        />
+                      </div>
+
+                      <div className="d-flex flex-column gap-2">
+                        {blockPreview.affectedAppointments > 0 && (
+                          <button
+                            className="btn btn-danger btn-sm fw-bold"
+                            disabled={blockLoading || !blockReason.trim()}
+                            onClick={() => handleConfirmBlockDay(true)}
+                          >
+                            {blockLoading ? "Procesando..." : "Cancelar turnos y Bloquear"}
+                          </button>
+                        )}
+
+                        <button
+                          className="btn btn-outline-danger btn-sm"
+                          disabled={blockLoading}
+                          onClick={() => handleConfirmBlockDay(false)}
+                        >
+                          {blockPreview.affectedAppointments > 0
+                            ? "Bloquear sin cancelar (solo preventivo)"
+                            : "Confirmar bloqueo"}
+                        </button>
+
+                        <button
+                          className="btn btn-link btn-sm text-decoration-none text-secondary"
+                          onClick={handleCloseBlockDay}
+                          disabled={blockLoading}
+                        >
+                          Cerrar
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </>
+              )
+            )}
+          </div>
         </div>
       )}
-
-      {/* --- AGREGADO: Selector de Empleado --- */}
-      <div className="mb-3">
-        <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
-          ¿A quién afecta el bloqueo?
-        </label>
-        <select
-          className="form-select form-select-sm"
-          value={selectedEmployeeId === null ? "all" : selectedEmployeeId}
-          onChange={(e) => {
-            const val = e.target.value;
-            setSelectedEmployeeId(val === "all" ? null : Number(val));
-          }}
-          style={{ fontSize: 13 }}
-          disabled={blockLoading || blockPreview?.alreadyBlocked}
-        >
-          <option value="all">Todo el local (Universal)</option>
-          {employees.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-              {emp.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {blockLoading && !blockPreview ? (
-        <p style={{ color: "var(--gray-600)", fontSize: 14 }}>Consultando información...</p>
-      ) : (
-        blockPreview && (
-          <>
-            {/* ── Modo desbloquear ── */}
-            {blockPreview.alreadyBlocked ? (
-              <>
-                <p style={{ fontSize: 14, color: "var(--gray-700)" }}>
-                  Este día está <b>bloqueado</b> para {selectedEmployeeId ? "este empleado" : "todo el local"}.
-                </p>
-                {blockPreview.affectedAppointments > 0 && (
-                  <div className="alert alert-info py-2" style={{ fontSize: 13 }}>
-                    ℹ️ Hay <b>{blockPreview.affectedAppointments} turno(s)</b> activos: {blockPreview.clientNames.join(", ")}.
-                  </div>
-                )}
-                <div className="d-flex justify-content-end gap-2 mt-3">
-                  <button className="btn btn-outline-secondary btn-sm" onClick={handleCloseBlockDay}>
-                    Cerrar
-                  </button>
-                  <button className="btn btn-success btn-sm" onClick={() => handleUnblockDay()}>
-                    Desbloquear día
-                  </button>
-                </div>
-              </>
-            ) : (
-              /* ── Modo bloquear ── */
-              <>
-                {blockPreview.affectedAppointments === 0 ? (
-                  <p style={{ fontSize: 14, color: "var(--gray-600)" }}>
-                    No hay turnos activos para {selectedEmployeeId ? "este empleado" : "esta jornada"}.
-                  </p>
-                ) : (
-                  <div className="mb-3">
-                    <p style={{ fontSize: 14 }}>
-                      Hay <b>{blockPreview.affectedAppointments} turno(s)</b> de{" "}
-                      {selectedEmployeeId ? "este empleado" : "varios clientes"}:{" "}
-                      <span style={{ color: "var(--gray-600)" }}>{blockPreview.clientNames.join(", ")}</span>.
-                    </p>
-                    <div className="alert alert-warning py-2" style={{ fontSize: 13 }}>
-                      {selectedEmployeeId 
-                        ? "Para bloquear a este empleado, debés cancelar sus turnos." 
-                        : "Para cerrar el local, debés cancelar todos los turnos del día."}
-                    </div>
-                  </div>
-                )}
-
-                <div className="mb-3">
-                  <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
-                    Motivo
-                  </label>
-                  <input
-                    className="form-control"
-                    value={blockReason}
-                    onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="Ej: feriado, enfermedad..."
-                  />
-                </div>
-
-                <div className="d-flex flex-column gap-2">
-                  {blockPreview.affectedAppointments > 0 && (
-                    <button
-                      className="btn btn-danger btn-sm fw-bold"
-                      disabled={blockLoading || !blockReason.trim()}
-                      onClick={() => handleConfirmBlockDay(true)}
-                    >
-                      {blockLoading ? "Procesando..." : "Cancelar turnos y Bloquear"}
-                    </button>
-                  )}
-
-                  <button
-                    className="btn btn-outline-danger btn-sm"
-                    disabled={blockLoading}
-                    onClick={() => handleConfirmBlockDay(false)}
-                  >
-                    {blockPreview.affectedAppointments > 0
-                      ? "Bloquear sin cancelar (solo preventivo)"
-                      : "Confirmar bloqueo"}
-                  </button>
-
-                  <button
-                    className="btn btn-link btn-sm text-decoration-none text-secondary"
-                    onClick={handleCloseBlockDay}
-                    disabled={blockLoading}
-                  >
-                    Cerrar
-                  </button>
-                </div>
-              </>
-            )}
-          </>
-        )
-      )}
-    </div>
-  </div>
-)}
     </div>
   );
 }

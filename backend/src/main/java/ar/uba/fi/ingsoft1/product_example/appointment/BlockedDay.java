@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.User; // <--- AGREGADO
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
     name = "blocked_days",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"provider_id", "date"})
+    uniqueConstraints = @UniqueConstraint(columnNames = {"provider_id", "date", "employee_id"}) // <--- ACTUALIZADO
 )
 @Data
 @NoArgsConstructor
@@ -33,12 +33,12 @@ public class BlockedDay {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "employee_id", nullable = true) // null = bloqueo total
-    private Employee employee;
-
-    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "provider_id", nullable = false)
     private User provider;
+
+    @ManyToOne(fetch = FetchType.LAZY) // <--- AGREGADO
+    @JoinColumn(name = "employee_id", nullable = true) 
+    private Employee employee;
 
     @Column(nullable = false)
     private LocalDate date;

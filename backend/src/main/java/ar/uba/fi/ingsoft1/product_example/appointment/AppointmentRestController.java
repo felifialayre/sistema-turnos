@@ -75,19 +75,17 @@ class AppointmentRestController {
     }
 
     @GetMapping("/block-day/preview")
-    @Operation(summary = "Preview appointments affected by blocking a day (also returns alreadyBlocked)")
-    ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok(appointmentService.previewBlockDay(date));
+    public ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long employeeId) { // <--- AGREGAR ESTO
+        return ResponseEntity.ok(appointmentService.previewBlockDay(date, employeeId));
     }
 
-    // Reemplaza el método blockDay en AppointmentRestController.java
-
     @PostMapping("/block-day")
-    @Operation(summary = "Bloquear un día y opcionalmente cancelar turnos existentes")
+    @Operation(summary = "Block a day and optionally cancel existing appointments")
     ResponseEntity<Void> blockDay(
             @Valid @RequestBody BlockDayDTO dto,
-            @RequestParam(defaultValue = "false") boolean cancelExisting) {
+            @RequestParam(defaultValue = "false") boolean cancelExisting) { // <--- AGREGADO
         appointmentService.blockDay(dto, cancelExisting);
         return ResponseEntity.noContent().build();
     }
