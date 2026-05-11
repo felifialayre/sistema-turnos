@@ -3,7 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.employee;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-class EmployeeContactValidator implements ConstraintValidator<EmployeeContact, String> {
+public class EmployeeContactValidator implements ConstraintValidator<EmployeeContact, String> {
 
     private static final String EMAIL_PATTERN = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$";
     private static final String PHONE_PATTERN = "^\\+?[0-9][0-9\\s().-]{6,19}$";
