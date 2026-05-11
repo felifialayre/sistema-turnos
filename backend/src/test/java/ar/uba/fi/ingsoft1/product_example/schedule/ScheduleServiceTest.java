@@ -8,8 +8,13 @@ import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,12 +28,20 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class ScheduleServiceTest {
 
-    private ScheduleService scheduleService;
+    @Mock
     private ScheduleConfigRepository scheduleRepository;
+    
+    @Mock
     private UserRepository userRepository;
+    
+    @Mock
     private CatalogServiceRepository catalogServiceRepository;
+
+    @InjectMocks
+    private ScheduleService scheduleService;
 
     private User owner;
     private User otherUser;
@@ -38,16 +51,9 @@ class ScheduleServiceTest {
 
     @BeforeEach
     void setup() {
-        scheduleRepository = mock(ScheduleConfigRepository.class);
-        userRepository = mock(UserRepository.class);
-        catalogServiceRepository = mock(CatalogServiceRepository.class);
-
-        scheduleService = new ScheduleService(scheduleRepository, userRepository, catalogServiceRepository);
-
         owner = new User("owner@mail.com", "hash", UserRole.ADMIN);
         owner.setNombre("Owner");
         owner.setRubro("Peluquería");
-        // Asignamos un ID al owner via reflection para poder comparar
         setId(owner, 1L);
 
         otherUser = new User("other@mail.com", "hash", UserRole.ADMIN);
@@ -56,9 +62,53 @@ class ScheduleServiceTest {
         catalogService = new CatalogService("Corte", 30, new java.math.BigDecimal("1000.00"), owner);
         setCatalogServiceId(catalogService, SERVICE_ID);
 
+        lenient().when(userRepository.findByUsername("owner@mail.com")).thenReturn(Optional.of(owner));
+        lenient().when(userRepository.findByUsername("other@mail.com")).thenReturn(Optional.of(otherUser));
+        lenient().when(catalogServiceRepository.findById(SERVICE_ID)).thenReturn(Optional.of(catalogService));
+
         mockSecurityContext("owner@mail.com");
-        when(userRepository.findByUsername("owner@mail.com")).thenReturn(Optional.of(owner));
-        when(catalogServiceRepository.findById(SERVICE_ID)).thenReturn(Optional.of(catalogService));
+    }
+
+    private void mockSecurityContext(String username) {
+        JwtUserDetails jwtUser = new JwtUserDetails(username, UserRole.ADMIN, "Peluquería", "Owner");
+        Authentication authentication = mock(Authentication.class);
+        lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
+        SecurityContext securityContext = mock(SecurityContext.class);
+        lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
+        SecurityContextHolder.setContext(securityContext);
+    }
+
+    private void setId(User user, Long id) {
+        try {
+            var field = User.class.getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(user, id);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void setCatalogServiceId(CatalogService service, Long id) {
+        try {
+            var field = CatalogService.class.getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(service, id);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private List<ScheduleConfig> buildDefaultConfigs() {
+        List<ScheduleConfig> configs = new ArrayList<>();
+        for (int i = 1; i <= 7; i++) {
+            boolean isWeekend = (i == 6 || i == 7);
+            ScheduleConfig sc = new ScheduleConfig(
+                    (long) i, catalogService, i, !isWeekend,
+                    LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0
+            );
+            configs.add(sc);
+        }
+        return configs;
     }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -97,7 +147,6 @@ class ScheduleServiceTest {
 
         List<ScheduleConfigDTO> result = scheduleService.getSchedule(SERVICE_ID);
 
-        // Days 1-5 (Mon-Fri) should be active, 6-7 (Sat-Sun) inactive
         result.stream().filter(d -> d.dayOfWeek() <= 5).forEach(d ->
                 assertTrue(d.active(), "Weekday " + d.dayOfWeek() + " should be active"));
         result.stream().filter(d -> d.dayOfWeek() > 5).forEach(d ->
@@ -130,7 +179,6 @@ class ScheduleServiceTest {
     @Test
     void getScheduleThrowsForbiddenForOtherUsersService() {
         mockSecurityContext("other@mail.com");
-        when(userRepository.findByUsername("other@mail.com")).thenReturn(Optional.of(otherUser));
 
         var ex = assertThrows(ResponseStatusException.class,
                 () -> scheduleService.getSchedule(SERVICE_ID));
@@ -148,7 +196,6 @@ class ScheduleServiceTest {
                 .thenReturn(existing);
         when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        // Desactivar el lunes (día 1) y cambiar horario
         List<ScheduleConfigDTO> updates = existing.stream().map(c -> {
             if (c.getDayOfWeek() == 1) {
                 return new ScheduleConfigDTO(c.getId(), 1, false,
@@ -166,7 +213,6 @@ class ScheduleServiceTest {
     @Test
     void updateScheduleThrowsForbiddenForOtherUsersService() {
         mockSecurityContext("other@mail.com");
-        when(userRepository.findByUsername("other@mail.com")).thenReturn(Optional.of(otherUser));
 
         var ex = assertThrows(ResponseStatusException.class,
                 () -> scheduleService.updateSchedule(SERVICE_ID, List.of()));
@@ -201,49 +247,6 @@ class ScheduleServiceTest {
         ));
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // Helpers
-    // ────────────────────────────────────────────────────────────────────────
-
-    private void mockSecurityContext(String username) {
-        var principal = new JwtUserDetails(username, UserRole.ADMIN, "Peluquería", "Owner");
-        var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of());
-        SecurityContextHolder.getContext().setAuthentication(auth);
-    }
-
-    private List<ScheduleConfig> buildDefaultConfigs() {
-        List<ScheduleConfig> configs = new ArrayList<>();
-        for (int i = 1; i <= 7; i++) {
-            boolean isWeekend = (i == 6 || i == 7);
-            ScheduleConfig sc = new ScheduleConfig(
-                    (long) i, catalogService, i, !isWeekend,
-                    LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0
-            );
-            configs.add(sc);
-        }
-        return configs;
-    }
-
-    private void setId(User user, Long id) {
-        try {
-            var field = User.class.getDeclaredField("id");
-            field.setAccessible(true);
-            field.set(user, id);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private void setCatalogServiceId(CatalogService service, Long id) {
-        try {
-            var field = CatalogService.class.getDeclaredField("id");
-            field.setAccessible(true);
-            field.set(service, id);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     @Test
     void updateScheduleWithBreakSuccessfully() {
         List<ScheduleConfig> existing = buildDefaultConfigs();
@@ -251,7 +254,6 @@ class ScheduleServiceTest {
                 .thenReturn(existing);
         when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        // We simulate the activation of rest on Monday (day 1) from 1:00 p.m. to 2:00 p.m
         List<ScheduleConfigDTO> updates = existing.stream().map(c -> {
             if (c.getDayOfWeek() == 1) {
                 return new ScheduleConfigDTO(c.getId(), 1, true,
@@ -274,7 +276,6 @@ class ScheduleServiceTest {
     @Test
     void updateScheduleDeactivatesBreakSuccessfully() {
         List<ScheduleConfig> existing = buildDefaultConfigs();
-        // We simulate that there was already an active break
         existing.get(0).setHasBreak(true);
         existing.get(0).setBreakStartTime(LocalTime.of(13, 0));
         existing.get(0).setBreakEndTime(LocalTime.of(14, 0));
@@ -283,7 +284,6 @@ class ScheduleServiceTest {
                 .thenReturn(existing);
         when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        // We deactivate the break on Monday (day 1)
         List<ScheduleConfigDTO> updates = existing.stream().map(c -> {
             if (c.getDayOfWeek() == 1) {
                 return new ScheduleConfigDTO(c.getId(), 1, true,
@@ -303,10 +303,9 @@ class ScheduleServiceTest {
     @Test
     void updateScheduleThrowsExceptionWhenBreakEndIsBeforeBreakStart() {
         List<ScheduleConfig> existing = buildDefaultConfigs();
-        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+        lenient().when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
                 .thenReturn(existing);
 
-        // We try to set up a break where the end (1:00 p.m.) is before the start (2:00 p.m.)
         List<ScheduleConfigDTO> updates = List.of(
             new ScheduleConfigDTO(1L, 1, true,
                     LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
@@ -316,16 +315,15 @@ class ScheduleServiceTest {
         var ex = assertThrows(ResponseStatusException.class,
                 () -> scheduleService.updateSchedule(SERVICE_ID, updates));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertEquals("El fin del descanso debe ser posterior al inicio.", ex.getReason());
+        assertEquals("El fin del descanso debe ser posterior al inicio.", ex.getReason());    
     }
 
     @Test
     void updateScheduleThrowsExceptionWhenBreakIsOutsideShift() {
         List<ScheduleConfig> existing = buildDefaultConfigs();
-        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+        lenient().when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
                 .thenReturn(existing);
 
-        // Day from 9:00 a.m. to 6:00 p.m., we try to set the break from 8:00 a.m. to 8:30 a.m
         List<ScheduleConfigDTO> updates = List.of(
             new ScheduleConfigDTO(1L, 1, true,
                     LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,
@@ -341,10 +339,9 @@ class ScheduleServiceTest {
     @Test
     void updateScheduleThrowsExceptionWhenBreakEndsAfterShift() {
         List<ScheduleConfig> existing = buildDefaultConfigs();
-        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+        lenient().when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
                 .thenReturn(existing);
 
-        // Day from 9:00 a.m. to 6:00 p.m., we try to set the break from 5:30 p.m. to 6:30 p.m.
         List<ScheduleConfigDTO> updates = List.of(
             new ScheduleConfigDTO(1L, 1, true,
                     LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0,

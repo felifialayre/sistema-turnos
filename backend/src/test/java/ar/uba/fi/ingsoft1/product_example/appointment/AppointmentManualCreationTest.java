@@ -1,0 +1,214 @@
+package ar.uba.fi.ingsoft1.product_example.appointment;
+
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class AppointmentManualCreationTest {
+
+    @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
+    private CatalogServiceRepository catalogServiceRepository;
+    @Mock
+    private EmployeeRepository employeeRepository;
+    @Mock
+    private EmployeeAvailabilityConfigRepository availabilityRepository;
+    @Mock
+    private UserRepository userRepository;
+
+    @InjectMocks
+    private AppointmentService appointmentService;
+
+    private User mockProvider;
+    private CatalogService mockService;
+    private Employee mockEmployee;
+    private LocalDate futureDate;
+    private LocalTime validTime;
+
+    @BeforeEach
+    void setUp() {
+        futureDate = LocalDate.now().plusDays(7);
+        validTime = LocalTime.of(10, 0);
+
+        mockProvider = new User();
+        mockProvider.setId(1L);
+        mockProvider.setUsername("prestador@test.com");
+
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        Authentication authentication = mock(Authentication.class);
+        lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
+        SecurityContext securityContext = mock(SecurityContext.class);
+        lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
+        SecurityContextHolder.setContext(securityContext);
+
+        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+
+        mockService = new CatalogService();
+        mockService.setId(10L);
+        mockService.setName("Corte de Pelo");
+        mockService.setDurationMinutes(30);
+        mockService.setActive(true);
+        mockService.setUser(mockProvider);
+
+        mockEmployee = new Employee();
+        mockEmployee.setId(100L);
+        mockEmployee.setUser(mockProvider);
+        mockEmployee.setActive(true);
+        mockEmployee.setDeleted(false);
+        HashSet<CatalogService> assignedServices = new HashSet<>();
+        assignedServices.add(mockService);
+        mockEmployee.setAssignedServices(assignedServices);
+
+        EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
+                1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0), 0
+        );
+        lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
+                .thenReturn(List.of(config));
+    }
+
+    @Test
+    void testShouldCreateManualAppointmentSuccessfully() {
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
+        
+        when(appointmentRepository.existsOverlappingEmployeeSlot(
+                eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
+        )).thenReturn(false);
+
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
+            Appointment saved = invocation.getArgument(0);
+            saved.setId(500L);
+            return saved;
+        });
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, futureDate, validTime, 
+                "Juan Pérez", null, "1112345678", "Cliente sin email, pago en efectivo."
+        );
+
+        AppointmentDTO result = appointmentService.createAppointment(dto);
+
+        assertNotNull(result);
+        assertEquals("Juan Pérez", result.clientName());
+        assertEquals("1112345678", result.clientPhone());
+        assertNull(result.clientEmail());
+        assertEquals("Cliente sin email, pago en efectivo.", result.internalNote());
+        
+        verify(appointmentRepository, times(1)).save(any(Appointment.class));
+    }
+
+    @Test
+    void testShouldFailToCreateAppointmentWithoutContactInfo() {
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, futureDate, validTime, 
+                "Juan Pérez", null, null, "Nota"
+        );
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            appointmentService.createAppointment(dto);
+        });
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("Client must have at least an email or phone number"));
+    }
+
+    @Test
+    void testShouldFailWhenTimeSlotIsAlreadyOccupied() {
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
+
+        when(appointmentRepository.existsOverlappingEmployeeSlot(
+                eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
+        )).thenReturn(true);
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, futureDate, validTime, 
+                "Juan Pérez", "juan@mail.com", null, null
+        );
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            appointmentService.createAppointment(dto);
+        });
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("already taken"));
+    }
+
+    @Test
+    void testShouldFailWhenAppointmentIsOutsideEmployeeAvailability() {
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
+
+        EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
+                1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true,
+                LocalTime.of(8, 0), LocalTime.of(10, 0), 0
+        );
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
+                .thenReturn(List.of(config));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, futureDate, validTime, 
+                "Juan Pérez", "juan@mail.com", null, null
+        );
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            appointmentService.createAppointment(dto);
+        });
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("outside the employee availability"));
+    }
+
+    @Test
+    void testShouldFailWhenAppointmentIsInThePast() {
+        LocalDate pastDate = LocalDate.now().minusDays(1);
+        
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, pastDate, validTime, 
+                "Juan Pérez", "juan@mail.com", null, null
+        );
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            appointmentService.createAppointment(dto);
+        });
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("Cannot create an appointment in the past"));
+        
+        verify(catalogServiceRepository, never()).findById(any());
+        verify(appointmentRepository, never()).save(any());
+    }
+}
