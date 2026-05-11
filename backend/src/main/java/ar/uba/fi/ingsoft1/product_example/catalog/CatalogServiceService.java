@@ -11,7 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import org.springframework.dao.DataIntegrityViolationException;
 import java.util.List;
 import java.util.Optional;
 
@@ -114,7 +114,24 @@ class CatalogServiceService {
         User currentUser = getCurrentUser();
         CatalogService service = catalogServiceRepository.findByIdAndUser(id, currentUser)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        catalogServiceRepository.delete(service);
+        employeeRepository.findAll().stream()
+                .filter(e -> e.getUser().getId().equals(currentUser.getId()))
+                .forEach(employee -> {
+                    boolean removed = employee.getAssignedServices().removeIf(s -> s.getId().equals(service.getId()));
+                    if (removed) {
+                        employeeRepository.save(employee);
+                    }
+                });
+
+        catalogServiceRepository.flush();
+
+        try {
+            catalogServiceRepository.delete(service);
+            catalogServiceRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, 
+                "No se puede eliminar este servicio porque ya tiene turnos asociados. Te recomendamos desactivarlo desde la lista.");
+        }
     }
 
     private void assignToActiveProviderProfile(User currentUser, CatalogService service) {
