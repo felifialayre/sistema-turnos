@@ -263,6 +263,41 @@ export default function EmployeesPage() {
       return;
     }
 
+    for (const config of availabilityConfigs) {
+      if (!config.active) continue;
+
+      if (!config.startTime || !config.endTime) {
+        setAvailabilityError(`Completá los horarios de inicio y fin para el ${dayLabels[config.dayOfWeek - 1]}.`);
+        return;
+      }
+
+      const [startH, startM] = config.startTime.split(":").map(Number);
+      const [endH, endM] = config.endTime.split(":").map(Number);
+
+      let durationMins = (endH * 60 + endM) - (startH * 60 + startM);
+
+      if (durationMins < 0) {
+        durationMins += 24 * 60;
+      }
+
+      if (durationMins === 0) {
+        setAvailabilityError(`El inicio y fin no pueden ser iguales en el ${dayLabels[config.dayOfWeek - 1]}.`);
+        return;
+      }
+
+      if (config.pauseMinutes < 0) {
+        setAvailabilityError(`La pausa no puede ser negativa en el ${dayLabels[config.dayOfWeek - 1]}.`);
+        return;
+      }
+
+      if (config.pauseMinutes >= durationMins) {
+        setAvailabilityError(
+          `La pausa (${config.pauseMinutes} min) no puede ser mayor o igual a la duración del turno (${durationMins} min) en el ${dayLabels[config.dayOfWeek - 1]}.`
+        );
+        return;
+      }
+    }
+
     if (!availabilityImpact) {
       setAvailabilityCheckingImpact(true);
       try {
