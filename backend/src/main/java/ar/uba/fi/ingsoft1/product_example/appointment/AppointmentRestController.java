@@ -1,17 +1,25 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/appointments")
@@ -42,6 +50,14 @@ class AppointmentRestController {
         return ResponseEntity.ok(appointmentService.getAppointmentsByRange(from, to));
     }
 
+    @GetMapping("/blocked-days")
+    @Operation(summary = "Get blocked days within a date range")
+    ResponseEntity<List<String>> getBlockedDays(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(appointmentService.getBlockedDaysInRange(from, to));
+    }
+
     @GetMapping("/available-slots")
     @Operation(summary = "Get available time slots for a service on a given date")
     ResponseEntity<List<String>> getAvailableSlots(
@@ -52,23 +68,35 @@ class AppointmentRestController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Cancel an appointment (gestor cancels a client's slot)")
+    @Operation(summary = "Cancel an appointment")
     ResponseEntity<Void> cancel(@PathVariable Long id) {
         appointmentService.cancelAppointment(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/block-day/preview")
-    @Operation(summary = "Preview how many appointments would be affected by blocking a full day")
+    @Operation(summary = "Preview appointments affected by blocking a day (also returns alreadyBlocked)")
     ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.ok(appointmentService.previewBlockDay(date));
     }
 
+    // Reemplaza el método blockDay en AppointmentRestController.java
+
     @PostMapping("/block-day")
-    @Operation(summary = "Block a full day and cancel all its active appointments")
-    ResponseEntity<Void> blockDay(@Valid @RequestBody BlockDayDTO dto) {
-        appointmentService.blockDay(dto);
+    @Operation(summary = "Bloquear un día y opcionalmente cancelar turnos existentes")
+    ResponseEntity<Void> blockDay(
+            @Valid @RequestBody BlockDayDTO dto,
+            @RequestParam(defaultValue = "false") boolean cancelExisting) {
+        appointmentService.blockDay(dto, cancelExisting);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/block-day")
+    @Operation(summary = "Unblock a previously blocked day")
+    ResponseEntity<Void> unblockDay(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        appointmentService.unblockDay(date);
         return ResponseEntity.noContent().build();
     }
 }

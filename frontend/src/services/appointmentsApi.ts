@@ -36,6 +36,7 @@ export interface AppointmentCreatePayload {
 export interface BlockDayPreview {
   affectedAppointments: number;
   clientNames: string[];
+  alreadyBlocked: boolean;
 }
 
 export const appointmentsApi = {
@@ -48,6 +49,9 @@ export const appointmentsApi = {
   getByRange: (from: string, to: string) =>
     api.get<Appointment[]>(`/appointments/range?from=${from}&to=${to}`),
 
+  getBlockedDays: (from: string, to: string) =>
+    api.get<string[]>(`/appointments/blocked-days?from=${from}&to=${to}`),
+
   getAvailableSlots: (params: string) =>
     api.get<string[]>(`/appointments/available-slots?${params}`),
 
@@ -57,6 +61,9 @@ export const appointmentsApi = {
   previewBlockDay: (date: string) =>
     api.get<BlockDayPreview>(`/appointments/block-day/preview?date=${date}`),
 
-  blockDay: (date: string, reason: string) =>
-    api.post<void>("/appointments/block-day", { date, reason }),
+  blockDay: (dto: { date: string, reason: string, employeeId: number | null }, cancelExisting: boolean) =>
+    api.post<void>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
+
+  unblockDay: (date: string) =>
+    api.del<void>(`/appointments/block-day?date=${date}`),
 };

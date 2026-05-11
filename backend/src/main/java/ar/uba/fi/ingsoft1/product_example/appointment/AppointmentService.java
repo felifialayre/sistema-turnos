@@ -1,5 +1,20 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -12,20 +27,6 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.LocalTime;
-import java.util.ArrayList;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
 
 @Service
 @Transactional
@@ -33,11 +34,16 @@ import java.util.Optional;
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
+    private final BlockedDayRepository blockedDayRepository;
     private final CatalogServiceRepository catalogServiceRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
+
+    // -------------------------------------------------------------------------
+    // Crear turno
+    // -------------------------------------------------------------------------
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
@@ -51,9 +57,13 @@ public class AppointmentService {
         if (!service.getActive()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service is not available.");
         }
-
         if (dto.clientEmail() == null && dto.clientPhone() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client must have at least an email or phone number.");
+        }
+
+        // Día bloqueado — no se pueden crear turnos
+        if (blockedDayRepository.existsByProviderAndDate(provider, dto.date())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This day is blocked and cannot receive new appointments.");
         }
 
         Employee employee = null;
@@ -100,26 +110,117 @@ public class AppointmentService {
         return AppointmentDTO.from(appointmentRepository.save(appointment));
     }
 
+    // -------------------------------------------------------------------------
+    // Consultas de turnos
+    // -------------------------------------------------------------------------
+
     public List<AppointmentDTO> getAppointmentsByDate(LocalDate date) {
         User provider = getCurrentUser();
         return appointmentRepository.findByProviderAndDate(provider, date)
-                .stream()
-                .map(AppointmentDTO::from)
-                .toList();
+                .stream().map(AppointmentDTO::from).toList();
     }
 
     public List<AppointmentDTO> getAppointmentsByRange(LocalDate from, LocalDate to) {
         User provider = getCurrentUser();
         return appointmentRepository.findByProviderAndDateBetween(provider, from, to)
+                .stream().map(AppointmentDTO::from).toList();
+    }
+
+    // -------------------------------------------------------------------------
+    // Días bloqueados
+    // -------------------------------------------------------------------------
+
+    public List<String> getBlockedDaysInRange(LocalDate from, LocalDate to) {
+        User provider = getCurrentUser();
+        return blockedDayRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
-                .map(AppointmentDTO::from)
+                .map(b -> b.getDate().toString())
                 .toList();
     }
 
+    public BlockDayPreviewDTO previewBlockDay(LocalDate date) {
+        User provider = getCurrentUser();
 
+        boolean alreadyBlocked = blockedDayRepository.existsByProviderAndDate(provider, date);
+
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+
+        List<Appointment> affected = appointmentRepository
+                .findAllIncludingCancelledByProviderAndDate(provider, date)
+                .stream()
+                .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                .filter(a -> a.getDate().isAfter(today)
+                        || (a.getDate().isEqual(today) && a.getStartTime().isAfter(now)))
+                .toList();
+
+        return new BlockDayPreviewDTO(
+                affected.size(),
+                affected.stream().map(Appointment::getClientName).toList(),
+                alreadyBlocked
+        );
+    }
+
+    /**
+     * Bloquea el día: persiste el BlockedDay.
+     * NO cancela los turnos existentes (eso es responsabilidad de la historia de cancelación de jornada).
+     * Es idempotente: si ya está bloqueado no hace nada.
+     */
+    
+    public void blockDay(BlockDayDTO dto, boolean cancelExisting) {
+        User provider = getCurrentUser();
+        Employee targetEmployee = null;
+        LocalDate today = LocalDate.now();
+
+        if (dto.date().isBefore(today)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pueden bloquear días pasados.");
+        }
+        
+        if (dto.employeeId() != null) {
+            targetEmployee = employeeRepository.findById(dto.employeeId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        }
+
+        if (cancelExisting) {
+            // Filtramos turnos por el empleado seleccionado (si existe)
+            List<Appointment> toCancel = appointmentRepository
+                    .findByProviderAndDate(provider, dto.date())
+                    .stream()
+                    .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                    .filter(a -> dto.employeeId() == null || a.getEmployee().getId().equals(dto.employeeId()))
+                    .toList();
+
+            for (Appointment appt : toCancel) {
+                appt.setCancelled(true);
+                appt.setCancellationReason(dto.reason());
+                appointmentRepository.save(appt);
+            }
+        }
+
+        // Guardamos el bloqueo específico para ese empleado
+        blockedDayRepository.save(new BlockedDay(provider, dto.date(), dto.reason(), targetEmployee));
+    }
+
+    public void unblockDay(LocalDate date) {
+        User provider = getCurrentUser();
+
+        BlockedDay blocked = blockedDayRepository.findByProviderAndDate(provider, date)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This day is not blocked."));
+
+        blockedDayRepository.delete(blocked);
+    }
+
+    // -------------------------------------------------------------------------
+    // Slots disponibles
+    // -------------------------------------------------------------------------
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
+
+        // Si el día está bloqueado, no hay slots
+        if (blockedDayRepository.existsByProviderAndDate(provider, date)) {
+            return List.of();
+        }
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
@@ -185,8 +286,7 @@ public class AppointmentService {
 
         } else {
             List<Employee> activeEmployees = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true);
-            List<Employee> candidates = activeEmployees
-                    .stream()
+            List<Employee> candidates = activeEmployees.stream()
                     .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
                     .toList();
 
@@ -237,6 +337,41 @@ public class AppointmentService {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Cancelar turno individual
+    // -------------------------------------------------------------------------
+
+    public void cancelAppointment(Long appointmentId) {
+        User provider = getCurrentUser();
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found."));
+
+        if (!appointment.getProvider().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only cancel your own appointments.");
+        }
+        if (Boolean.TRUE.equals(appointment.getCancelled())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment is already cancelled.");
+        }
+
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+        boolean isPast = appointment.getDate().isBefore(today)
+                || (appointment.getDate().isEqual(today) && appointment.getStartTime().isBefore(now));
+
+        if (isPast) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel a past appointment.");
+        }
+
+        appointment.setCancelled(true);
+        appointment.setCancellationReason("cancelación del prestador");
+        appointment.setCancelledAt(LocalDateTime.now());
+        appointmentRepository.save(appointment);
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers privados
+    // -------------------------------------------------------------------------
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
@@ -264,80 +399,6 @@ public class AppointmentService {
         return slots;
     }
 
-
-    public void cancelAppointment(Long appointmentId) {
-        User provider = getCurrentUser();
-
-        Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found."));
-
-        if (!appointment.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only cancel your own appointments.");
-        }
-
-        if (Boolean.TRUE.equals(appointment.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment is already cancelled.");
-        }
-
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
-        boolean isPast = appointment.getDate().isBefore(today)
-                || (appointment.getDate().isEqual(today) && appointment.getStartTime().isBefore(now));
-
-        if (isPast) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel a past appointment.");
-        }
-
-        appointment.setCancelled(true);
-        appointment.setCancellationReason("cancelación del prestador");
-        appointment.setCancelledAt(LocalDateTime.now());
-        appointmentRepository.save(appointment);
-    }
-
-    public BlockDayPreviewDTO previewBlockDay(LocalDate date) {
-        User provider = getCurrentUser();
-
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
-
-        List<Appointment> affected = appointmentRepository.findAllIncludingCancelledByProviderAndDate(provider, date)
-                .stream()
-                .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
-                .filter(a -> a.getDate().isAfter(today)
-                        || (a.getDate().isEqual(today) && a.getStartTime().isAfter(now)))
-                .toList();
-
-        return new BlockDayPreviewDTO(
-                affected.size(),
-                affected.stream().map(Appointment::getClientName).toList()
-        );
-    }
-
-    public void blockDay(BlockDayDTO dto) {
-        User provider = getCurrentUser();
-
-        if (!dto.date().isAfter(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Can only block future days.");
-        }
-
-        List<Appointment> toCancel = appointmentRepository.findAllIncludingCancelledByProviderAndDate(provider, dto.date())
-                .stream()
-                .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
-                .toList();
-
-        String reason = dto.reason() != null && !dto.reason().isBlank()
-                ? dto.reason()
-                : "cancelación del prestador";
-
-        for (Appointment a : toCancel) {
-            a.setCancelled(true);
-            a.setCancellationReason(reason);
-            a.setCancelledAt(LocalDateTime.now());
-        }
-
-        appointmentRepository.saveAll(toCancel);
-    }
-
     private Employee autoAssignEmployee(User provider, CatalogService service, LocalDate date, LocalTime startTime, LocalTime endTime) {
         int dayOfWeek = date.getDayOfWeek().getValue();
 
@@ -361,8 +422,7 @@ public class AppointmentService {
             boolean overlaps = appointmentRepository.existsOverlappingEmployeeSlot(provider, candidate, date, startTime, endTime);
             if (!overlaps) return candidate;
         }
-
-        return null; 
+        return null;
     }
 
     private boolean hasActiveEmployees(User provider) {
@@ -389,12 +449,7 @@ public class AppointmentService {
         }
     }
 
-    private void validateSlotWithinEmployeeAvailability(
-            Employee employee,
-            LocalDate date,
-            LocalTime startTime,
-            int durationMinutes
-    ) {
+    private void validateSlotWithinEmployeeAvailability(Employee employee, LocalDate date, LocalTime startTime, int durationMinutes) {
         int dayOfWeek = date.getDayOfWeek().getValue();
 
         EmployeeAvailabilityConfig config = availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee)
