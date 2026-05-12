@@ -54,8 +54,17 @@ class AppointmentRestController {
     @Operation(summary = "Get blocked days within a date range")
     ResponseEntity<List<String>> getBlockedDays(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long employeeId) {
+        return ResponseEntity.ok(appointmentService.getBlockedDaysInRange(from, to, employeeId));
+    }
+
+    @GetMapping("/blocked-days/details")
+    @Operation(summary = "Get blocked days with employee detail within a date range")
+    ResponseEntity<List<BlockedDayDetailDTO>> getBlockedDayDetails(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(appointmentService.getBlockedDaysInRange(from, to));
+        return ResponseEntity.ok(appointmentService.getBlockedDayDetailsInRange(from, to));
     }
 
     @GetMapping("/available-slots")
@@ -93,8 +102,9 @@ class AppointmentRestController {
     @DeleteMapping("/block-day")
     @Operation(summary = "Unblock a previously blocked day")
     ResponseEntity<Void> unblockDay(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        appointmentService.unblockDay(date);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long employeeId) {
+        appointmentService.unblockDay(date, employeeId);
         return ResponseEntity.noContent().build();
     }
 }

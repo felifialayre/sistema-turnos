@@ -39,6 +39,13 @@ export interface BlockDayPreview {
   alreadyBlocked: boolean;
 }
 
+export interface BlockedDayDetail {
+  date: string;
+  employeeId: number | null;
+  employeeName: string | null;
+  reason: string | null;
+}
+
 export const appointmentsApi = {
   create: (data: AppointmentCreatePayload) => api.post<Appointment>("/appointments", data),
 
@@ -46,7 +53,13 @@ export const appointmentsApi = {
 
   getByRange: (from: string, to: string) => api.get<Appointment[]>(`/appointments/range?from=${from}&to=${to}`),
 
-  getBlockedDays: (from: string, to: string) => api.get<string[]>(`/appointments/blocked-days?from=${from}&to=${to}`),
+  getBlockedDays: (from: string, to: string, employeeId?: number | null) =>
+    api.get<string[]>(
+      `/appointments/blocked-days?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ""}`,
+    ),
+
+  getBlockedDayDetails: (from: string, to: string) =>
+    api.get<BlockedDayDetail[]>(`/appointments/blocked-days/details?from=${from}&to=${to}`),
 
   getAvailableSlots: (params: string) => api.get<string[]>(`/appointments/available-slots?${params}`),
 
@@ -60,5 +73,6 @@ export const appointmentsApi = {
   blockDay: (dto: { date: string; reason: string; employeeId: number | null }, cancelExisting: boolean) =>
     api.post<void>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
 
-  unblockDay: (date: string) => api.del<void>(`/appointments/block-day?date=${date}`),
+  unblockDay: (date: string, employeeId?: number | null) =>
+    api.del<void>(`/appointments/block-day?date=${date}${employeeId ? `&employeeId=${employeeId}` : ""}`),
 };

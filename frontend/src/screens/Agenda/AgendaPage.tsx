@@ -8,6 +8,7 @@ import {
   type Appointment,
   type AppointmentCreatePayload,
   type BlockDayPreview,
+  type BlockedDayDetail,
   appointmentsApi,
 } from "@/services/appointmentsApi";
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
@@ -431,6 +432,8 @@ export default function AgendaPage() {
 
   // — Bloqueo de días —
   const [blockedDays, setBlockedDays] = useState<Set<string>>(new Set());
+  const [blockedDetailsByDate, setBlockedDetailsByDate] = useState<Record<string, BlockedDayDetail[]>>({});
+  const [openBlockedInfo, setOpenBlockedInfo] = useState<string | null>(null);
   const [blockingDay, setBlockingDay] = useState<string | null>(null);
   const [blockPreview, setBlockPreview] = useState<BlockDayPreview | null>(null);
   const [blockReason, setBlockReason] = useState("bloqueado por el prestador");
@@ -551,19 +554,45 @@ export default function AgendaPage() {
     setError(null);
     const from = toDateString(weekStart);
     const to = toDateString(weekEnd);
-    Promise.all([appointmentsApi.getByRange(from, to), appointmentsApi.getBlockedDays(from, to)])
-      .then(([appts, blocked]) => {
+    const empId = selectedEmployeeId === "all" || selectedEmployeeId == null ? null : Number(selectedEmployeeId);
+    Promise.all([
+      appointmentsApi.getByRange(from, to),
+      appointmentsApi.getBlockedDays(from, to, empId),
+      appointmentsApi.getBlockedDayDetails(from, to),
+    ])
+      .then(([appts, blocked, details]) => {
         setAppointments(appts);
         setBlockedDays(new Set(blocked));
+        const byDate: Record<string, BlockedDayDetail[]> = {};
+        for (const d of details) {
+          if (!byDate[d.date]) byDate[d.date] = [];
+          byDate[d.date].push(d);
+        }
+        setBlockedDetailsByDate(byDate);
       })
       .catch(() => setError("Error al cargar los turnos."))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStart]);
+  }, [weekStart, selectedEmployeeId]);
 
   useEffect(() => {
     loadWeekData();
   }, [loadWeekData]);
+
+  // Cerrar el popover de "empleados bloqueados" al clickear fuera o presionar Escape
+  useEffect(() => {
+    if (!openBlockedInfo) return;
+    const close = () => setOpenBlockedInfo(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openBlockedInfo]);
 
   // -------------------------------------------------------------------------
   // Slots disponibles
@@ -741,7 +770,8 @@ export default function AgendaPage() {
     if (!blockingDay) return;
     setBlockError(null);
     try {
-      await appointmentsApi.unblockDay(blockingDay);
+      const empId = selectedEmployeeId === "all" || selectedEmployeeId == null ? null : Number(selectedEmployeeId);
+      await appointmentsApi.unblockDay(blockingDay, empId);
       setBlockedDays((prev) => {
         const next = new Set(prev);
         next.delete(blockingDay);
@@ -939,6 +969,10 @@ export default function AgendaPage() {
               const dayStr = toDateString(d);
               const isBlocked = blockedDays.has(dayStr);
               const isFutureOrToday = d >= TODAY;
+              // Bloqueos parciales: hay empleados bloqueados pero el día NO está globalmente marcado
+              // como bloqueado para el filtro actual (típicamente filtro "Todos").
+              const partialBlocks = (blockedDetailsByDate[dayStr] ?? []).filter((b) => b.employeeId != null);
+              const hasPartialBlocks = !isBlocked && partialBlocks.length > 0;
               return (
                 <div
                   key={i}
@@ -969,20 +1003,87 @@ export default function AgendaPage() {
                   </div>
                   <div
                     style={{
-                      fontSize: 18,
-                      fontWeight: 700,
-                      color: today ? "#fff" : "var(--navy-900)",
-                      background: today ? "var(--teal-500, #14b8a6)" : "transparent",
-                      borderRadius: "50%",
-                      width: 32,
-                      height: 32,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
+                      gap: 4,
                       margin: "2px auto 0",
                     }}
                   >
-                    {num}
+                    <div
+                      style={{
+                        fontSize: 18,
+                        fontWeight: 700,
+                        color: today ? "#fff" : "var(--navy-900)",
+                        background: today ? "var(--teal-500, #14b8a6)" : "transparent",
+                        borderRadius: "50%",
+                        width: 32,
+                        height: 32,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {num}
+                    </div>
+                    {hasPartialBlocks && (
+                      <div style={{ position: "relative" }}>
+                        <button
+                          type="button"
+                          title={`${partialBlocks.length} empleado${partialBlocks.length > 1 ? "s" : ""} bloqueado${partialBlocks.length > 1 ? "s" : ""} este día`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenBlockedInfo((cur) => (cur === dayStr ? null : dayStr));
+                          }}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            cursor: "pointer",
+                            padding: 0,
+                            fontSize: 14,
+                            lineHeight: 1,
+                            color: "#f59e0b",
+                          }}
+                          aria-label="Ver empleados bloqueados"
+                        >
+                          ⚠️
+                        </button>
+                        {openBlockedInfo === dayStr && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            style={{
+                              position: "absolute",
+                              top: "calc(100% + 6px)",
+                              left: "50%",
+                              transform: "translateX(-50%)",
+                              background: "#fff",
+                              border: "1px solid #e5e7eb",
+                              borderRadius: 6,
+                              boxShadow: "0 4px 12px rgba(0,0,0,.1)",
+                              padding: "8px 10px",
+                              zIndex: 30,
+                              minWidth: 160,
+                              textAlign: "left",
+                            }}
+                          >
+                            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--gray-600)", marginBottom: 4 }}>
+                              Empleados bloqueados
+                            </div>
+                            <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: 12 }}>
+                              {partialBlocks.map((b) => (
+                                <li
+                                  key={b.employeeId}
+                                  style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 0" }}
+                                >
+                                  <span>🔒</span>
+                                  <span>{b.employeeName}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {/* Botón bloquear/desbloquear — solo días de hoy en adelante */}
                   {isFutureOrToday && (

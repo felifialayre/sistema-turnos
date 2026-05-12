@@ -61,11 +61,6 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client must have at least an email or phone number.");
         }
 
-        // Día bloqueado — no se pueden crear turnos
-        if (blockedDayRepository.existsByProviderAndDate(provider, dto.date())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This day is blocked and cannot receive new appointments.");
-        }
-
         Employee employee = null;
         if (dto.employeeId() != null) {
             employee = employeeRepository.findById(dto.employeeId())
@@ -86,6 +81,13 @@ public class AppointmentService {
             if (employee == null && hasActiveEmployees(provider)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No employee is available for this slot.");
             }
+        }
+
+        // Día bloqueado — global o específico del empleado
+        boolean dayBlocked = blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, dto.date())
+                || (employee != null && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), employee));
+        if (dayBlocked) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This day is blocked and cannot receive new appointments.");
         }
 
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
@@ -130,11 +132,26 @@ public class AppointmentService {
     // Días bloqueados
     // -------------------------------------------------------------------------
 
-    public List<String> getBlockedDaysInRange(LocalDate from, LocalDate to) {
+    public List<BlockedDayDetailDTO> getBlockedDayDetailsInRange(LocalDate from, LocalDate to) {
         User provider = getCurrentUser();
         return blockedDayRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
+                .map(BlockedDayDetailDTO::from)
+                .toList();
+    }
+
+    public List<String> getBlockedDaysInRange(LocalDate from, LocalDate to, Long employeeId) {
+        User provider = getCurrentUser();
+        return blockedDayRepository.findByProviderAndDateBetween(provider, from, to)
+                .stream()
+                // Si se pide para un empleado puntual: incluir bloqueos globales (employee == null)
+                // y los específicos de ese empleado. Si no se pasa employeeId, traer solo los globales.
+                .filter(b -> {
+                    if (employeeId == null) return b.getEmployee() == null;
+                    return b.getEmployee() == null || b.getEmployee().getId().equals(employeeId);
+                })
                 .map(b -> b.getDate().toString())
+                .distinct()
                 .toList();
     }
 
@@ -148,11 +165,13 @@ public class AppointmentService {
                 .filter(a -> employeeId == null || a.getEmployee().getId().equals(employeeId))
                 .toList();
 
-        boolean alreadyBlocked = blockedDayRepository.findByProviderAndDate(provider, date)
-            .map(blocked -> employeeId == null
-                ? blocked.getEmployee() == null
-                : blocked.getEmployee() != null && blocked.getEmployee().getId().equals(employeeId))
-            .orElse(false);
+        boolean alreadyBlocked = employeeId == null
+            ? blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)
+            : blockedDayRepository.findByProviderAndDateAndEmployee(
+                    provider, date,
+                    employeeRepository.findById(employeeId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found.")))
+                .isPresent();
 
         List<String> names = appointments.stream()
                 .map(Appointment::getClientName)
@@ -196,11 +215,19 @@ public class AppointmentService {
         blockedDayRepository.save(new BlockedDay(provider, dto.date(), dto.reason(), targetEmployee));
     }
 
-    public void unblockDay(LocalDate date) {
+    public void unblockDay(LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
 
-        BlockedDay blocked = blockedDayRepository.findByProviderAndDate(provider, date)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This day is not blocked."));
+        BlockedDay blocked;
+        if (employeeId != null) {
+            Employee employee = employeeRepository.findById(employeeId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+            blocked = blockedDayRepository.findByProviderAndDateAndEmployee(provider, date, employee)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This day is not blocked for the specified employee."));
+        } else {
+            blocked = blockedDayRepository.findByProviderAndDateAndEmployeeIsNull(provider, date)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This day is not blocked."));
+        }
 
         blockedDayRepository.delete(blocked);
     }
@@ -211,11 +238,6 @@ public class AppointmentService {
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
-
-        // Si el día está bloqueado, no hay slots
-        if (blockedDayRepository.existsByProviderAndDate(provider, date)) {
-            return List.of();
-        }
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
@@ -259,6 +281,12 @@ public class AppointmentService {
 
             if (empConfig == null) return List.of();
 
+            // Día bloqueado globalmente o para este empleado
+            if (blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)
+                    || blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, employee)) {
+                return List.of();
+            }
+
             int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime()));
             int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime()));
             if (startMin >= endMin) return List.of();
@@ -280,9 +308,15 @@ public class AppointmentService {
             }).toList(), date);
 
         } else {
+            // Sin empleado específico: solo el bloqueo global afecta
+            if (blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)) {
+                return List.of();
+            }
+
             List<Employee> activeEmployees = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true);
             List<Employee> candidates = activeEmployees.stream()
                     .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
+                    .filter(e -> !blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, e))
                     .toList();
 
             if (candidates.isEmpty()) {
@@ -400,6 +434,7 @@ public class AppointmentService {
         List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
+                .filter(e -> !blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, e))
                 .toList();
 
         for (Employee candidate : candidates) {
