@@ -89,13 +89,16 @@ function AppointmentBlock({
   const endMin = timeToMinutes(appt.endTime);
   const topMin = timeToMinutes("07:00");
   const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
-  const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
+  const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 20);
   const color = getColor(appt.employeeId, colorMap);
   const colWidth = 100 / totalCols;
   const leftPct = col * colWidth;
+  const isShort = height < 34;
+  const isTiny = height < 22;
 
   return (
     <div
+      title={`${appt.clientName} · ${appt.serviceName} · ${appt.startTime.slice(0, 5)} · ${appt.employeeName ?? providerName}`}
       style={{
         position: "absolute",
         top,
@@ -105,21 +108,29 @@ function AppointmentBlock({
         background: color.bg,
         borderLeft: `3px solid ${color.border}`,
         borderRadius: 6,
-        padding: "2px 6px",
+        padding: isShort ? "1px 6px" : "2px 6px",
         overflow: "hidden",
-        fontSize: 11,
+        fontSize: isTiny ? 10 : 11,
+        lineHeight: 1.15,
         color: color.text,
-        zIndex: 1,
+        zIndex: 2,
         cursor: "pointer",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
       }}
       onClick={onClick}
     >
       <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {appt.clientName}
+        {isShort
+          ? `${appt.clientName} · ${appt.startTime.slice(0, 5)}`
+          : appt.clientName}
       </div>
-      <div style={{ opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {appt.serviceName} · {appt.startTime.slice(0, 5)} · {appt.employeeName ?? providerName}
-      </div>
+      {!isShort && (
+        <div style={{ opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {appt.serviceName} · {appt.startTime.slice(0, 5)} · {appt.employeeName ?? providerName}
+        </div>
+      )}
     </div>
   );
 }
@@ -364,11 +375,13 @@ function EmployeePicker({
   );
 }
 
-function computeLayout(appts: Appointment[]): Map<number, { col: number; totalCols: number }> {
-  const result = new Map<number, { col: number; totalCols: number }>();
-  const sorted = [...appts].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+type TimeRangeItem = { id: number; startTime: string; endTime: string };
 
-  const clusters: Appointment[][] = [];
+function computeLayout<T extends TimeRangeItem>(items: T[]): Map<number, { col: number; totalCols: number }> {
+  const result = new Map<number, { col: number; totalCols: number }>();
+  const sorted = [...items].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+  const clusters: T[][] = [];
   for (const appt of sorted) {
     const start = timeToMinutes(appt.startTime);
     const end = timeToMinutes(appt.endTime);
@@ -441,11 +454,10 @@ export default function AgendaPage() {
   const [blockReason, setBlockReason] = useState("bloqueado por el prestador");
   const [blockLoading, setBlockLoading] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
-  // — Rangos horarios bloqueados —
   const [blockMode, setBlockMode] = useState<"day" | "range">("day");
+  const [blockTab, setBlockTab] = useState<"create" | "existing">("create");
   const [rangeStart, setRangeStart] = useState<string>("09:00");
   const [rangeEnd, setRangeEnd] = useState<string>("10:00");
-  const [rangesForDay, setRangesForDay] = useState<BlockedTimeRange[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -561,12 +573,15 @@ export default function AgendaPage() {
     setError(null);
     const from = toDateString(weekStart);
     const to = toDateString(weekEnd);
-    const empId = selectedEmployeeId === "all" || selectedEmployeeId == null ? null : Number(selectedEmployeeId);
+    let empId: number | null = null;
+    if (selectedEmployeeFilter !== "todos" && selectedEmployeeFilter !== "prestador") {
+      const parsed = Number(selectedEmployeeFilter);
+      if (Number.isFinite(parsed)) empId = parsed;
+    }
     Promise.all([
       appointmentsApi.getByRange(from, to),
       appointmentsApi.getBlockedDays(from, to, empId),
       appointmentsApi.getBlockedDayDetails(from, to),
-      // Para pintar la agenda traemos TODOS los rangos sin filtrar — la banda siempre se ve.
       appointmentsApi.getBlockedTimeRanges(from, to, null),
     ])
       .then(([appts, blocked, details, ranges]) => {
@@ -588,13 +603,21 @@ export default function AgendaPage() {
       .catch(() => setError("Error al cargar los turnos."))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStart, selectedEmployeeId]);
+  }, [weekStart, selectedEmployeeFilter]);
 
   useEffect(() => {
     loadWeekData();
   }, [loadWeekData]);
 
-  // Cerrar el popover de "empleados bloqueados" al clickear fuera o presionar Escape
+  useEffect(() => {
+    if (!blockingDay || blockTab !== "existing") return;
+    const day = blockedDetailsByDate[blockingDay] ?? [];
+    const ranges = blockedRangesByDate[blockingDay] ?? [];
+    if (day.length === 0 && ranges.length === 0) {
+      setBlockTab("create");
+    }
+  }, [blockingDay, blockTab, blockedDetailsByDate, blockedRangesByDate]);
+
   useEffect(() => {
     if (!openBlockedInfo) return;
     const close = () => setOpenBlockedInfo(null);
@@ -751,28 +774,21 @@ export default function AgendaPage() {
     setBlockError(null);
     setSelectedEmployeeId("all");
     setBlockMode("day");
+    setBlockTab("create");
     setRangeStart("09:00");
     setRangeEnd("10:00");
-    setRangesForDay([]);
   };
 
-  const reloadRangesForDay = useCallback(async () => {
+  const refetchBlockPreview = useCallback(async () => {
     if (!blockingDay) return;
     const empId = selectedEmployeeId === "all" || selectedEmployeeId == null ? null : Number(selectedEmployeeId);
     try {
-      const ranges = await appointmentsApi.getBlockedTimeRanges(blockingDay, blockingDay, empId);
-      setRangesForDay(ranges);
+      const preview = await appointmentsApi.previewBlockDay(blockingDay, empId);
+      setBlockPreview(preview);
     } catch {
-      setRangesForDay([]);
+      setBlockPreview((cur) => cur);
     }
   }, [blockingDay, selectedEmployeeId]);
-
-  // Cuando se cambia a modo rango (o al cambiar empleado en modo rango), recargar los rangos del día
-  useEffect(() => {
-    if (blockingDay && blockMode === "range") {
-      void reloadRangesForDay();
-    }
-  }, [blockingDay, blockMode, selectedEmployeeId, reloadRangesForDay]);
 
   const handleConfirmBlockTimeRange = async () => {
     if (!blockingDay) return;
@@ -793,7 +809,6 @@ export default function AgendaPage() {
         reason: blockReason || undefined,
         employeeId: empId,
       });
-      await reloadRangesForDay();
       loadWeekData();
     } catch (err) {
       setBlockError(err instanceof Error ? err.message : "Error al crear el bloqueo.");
@@ -806,10 +821,22 @@ export default function AgendaPage() {
     setBlockError(null);
     try {
       await appointmentsApi.deleteBlockedTimeRange(id);
-      await reloadRangesForDay();
       loadWeekData();
+      await refetchBlockPreview();
     } catch (err) {
       setBlockError(err instanceof Error ? err.message : "Error al eliminar el bloqueo.");
+    }
+  };
+
+  const handleDeleteDayBlock = async (employeeId: number | null) => {
+    if (!blockingDay) return;
+    setBlockError(null);
+    try {
+      await appointmentsApi.unblockDay(blockingDay, employeeId);
+      loadWeekData();
+      await refetchBlockPreview();
+    } catch (err) {
+      setBlockError(err instanceof Error ? err.message : "Error al eliminar el bloqueo de día.");
     }
   };
 
@@ -848,12 +875,8 @@ export default function AgendaPage() {
     try {
       const empId = selectedEmployeeId === "all" || selectedEmployeeId == null ? null : Number(selectedEmployeeId);
       await appointmentsApi.unblockDay(blockingDay, empId);
-      setBlockedDays((prev) => {
-        const next = new Set(prev);
-        next.delete(blockingDay);
-        return next;
-      });
-      handleCloseBlockDay();
+      loadWeekData();
+      await refetchBlockPreview();
     } catch (err) {
       setBlockError(err instanceof Error ? err.message : "Error al desbloquear el día.");
     }
@@ -1045,8 +1068,6 @@ export default function AgendaPage() {
               const dayStr = toDateString(d);
               const isBlocked = blockedDays.has(dayStr);
               const isFutureOrToday = d >= TODAY;
-              // Bloqueos parciales: hay empleados bloqueados pero el día NO está globalmente marcado
-              // como bloqueado para el filtro actual (típicamente filtro "Todos").
               const partialBlocks = (blockedDetailsByDate[dayStr] ?? []).filter((b) => b.employeeId != null);
               const hasPartialBlocks = !isBlocked && partialBlocks.length > 0;
               return (
@@ -1056,7 +1077,6 @@ export default function AgendaPage() {
                     textAlign: "center",
                     padding: "8px 0",
                     position: "relative",
-                    // fondo rayado sutil para días bloqueados
                     background: isBlocked
                       ? "repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(220,53,69,.07) 4px, rgba(220,53,69,.07) 8px)"
                       : undefined,
@@ -1075,7 +1095,6 @@ export default function AgendaPage() {
                     }}
                   >
                     {dow}
-                    {isBlocked && <span style={{ fontSize: 10 }}>🔒</span>}
                   </div>
                   <div
                     style={{
@@ -1161,26 +1180,65 @@ export default function AgendaPage() {
                       </div>
                     )}
                   </div>
-                  {/* Botón bloquear/desbloquear — solo días de hoy en adelante */}
-                  {isFutureOrToday && (
+                  {isFutureOrToday && !isBlocked && (
                     <button
-                      title={isBlocked ? "Desbloquear este día" : "Bloquear este día"}
+                      title="Bloquear este día"
                       onClick={() => handleOpenBlockDay(dayStr)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = "#f1f3f5";
+                        e.currentTarget.style.borderColor = "#adb5bd";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = "#fff";
+                        e.currentTarget.style.borderColor = "#dee2e6";
+                      }}
                       style={{
                         position: "absolute",
                         top: 4,
                         right: 4,
-                        background: "none",
-                        border: "none",
+                        background: "#fff",
+                        border: "1px solid #dee2e6",
+                        borderRadius: 4,
                         cursor: "pointer",
-                        fontSize: 13,
-                        padding: 0,
-                        lineHeight: 1,
-                        color: isBlocked ? "#198754" : "#adb5bd",
-                        opacity: 0.8,
+                        fontSize: 11,
+                        padding: "1px 5px",
+                        lineHeight: 1.2,
+                        transition: "background-color .15s, border-color .15s",
                       }}
                     >
-                      {isBlocked ? "🔓" : "🚫"}
+                      🚫
+                    </button>
+                  )}
+                  {isFutureOrToday && isBlocked && (
+                    <button
+                      title="Desbloquear día"
+                      onClick={() => handleOpenBlockDay(dayStr)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = "#dc3545";
+                        e.currentTarget.style.color = "#fff";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = "#fff";
+                        e.currentTarget.style.color = "#dc3545";
+                      }}
+                      style={{
+                        position: "absolute",
+                        top: 4,
+                        right: 4,
+                        background: "#fff",
+                        border: "1px solid #dc3545",
+                        color: "#dc3545",
+                        borderRadius: 4,
+                        cursor: "pointer",
+                        fontSize: 10,
+                        padding: "2px 6px",
+                        lineHeight: 1.2,
+                        fontWeight: 600,
+                        whiteSpace: "nowrap",
+                        transition: "background-color .15s, color .15s",
+                      }}
+                    >
+                      Desbloquear
                     </button>
                   )}
                 </div>
@@ -1248,33 +1306,92 @@ export default function AgendaPage() {
                       />
                     )}
 
-                    {/* Rangos horarios bloqueados (bandas grises) */}
-                    {(blockedRangesByDate[dayStr] ?? []).map((r) => {
-                      const topMin = timeToMinutes("07:00");
-                      const startMin = timeToMinutes(r.startTime);
-                      const endMin = timeToMinutes(r.endTime);
-                      const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
-                      const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 16);
-                      return (
-                        <div
-                          key={r.id}
-                          title={`Bloqueado ${r.startTime}–${r.endTime}${r.employeeName ? ` · ${r.employeeName}` : " · Todo el local"}${r.reason ? ` · ${r.reason}` : ""}`}
-                          style={{
-                            position: "absolute",
-                            top,
-                            height,
-                            left: 0,
-                            right: 0,
-                            zIndex: 1,
-                            background:
-                              "repeating-linear-gradient(135deg, rgba(107,114,128,.18), rgba(107,114,128,.18) 6px, rgba(107,114,128,.08) 6px, rgba(107,114,128,.08) 12px)",
-                            borderTop: "1px solid rgba(107,114,128,.35)",
-                            borderBottom: "1px solid rgba(107,114,128,.35)",
-                            pointerEvents: "none",
-                          }}
-                        />
+                    {(() => {
+                      const allRanges = blockedRangesByDate[dayStr] ?? [];
+                      const dayBlocks = blockedDetailsByDate[dayStr] ?? [];
+                      const hasGlobalDayBlock = dayBlocks.some((b) => b.employeeId == null);
+                      const employeesWithDayBlock = new Set(
+                        dayBlocks.filter((b) => b.employeeId != null).map((b) => b.employeeId),
                       );
-                    })}
+                      const globals = allRanges.filter((r) => r.employeeId == null);
+                      const ranges = hasGlobalDayBlock
+                        ? []
+                        : allRanges.filter((r) => {
+                            if (r.employeeId != null && employeesWithDayBlock.has(r.employeeId)) return false;
+                            if (r.employeeId == null) return true;
+                            const covered = globals.some(
+                              (g) =>
+                                timeToMinutes(g.startTime) <= timeToMinutes(r.startTime) &&
+                                timeToMinutes(g.endTime) >= timeToMinutes(r.endTime),
+                            );
+                            return !covered;
+                          });
+                      const rangeLayout = computeLayout(ranges);
+                      return ranges.map((r) => {
+                        const topMin = timeToMinutes("07:00");
+                        const startMin = timeToMinutes(r.startTime);
+                        const endMin = timeToMinutes(r.endTime);
+                        const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
+                        const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 16);
+                        const label = r.employeeName ?? "Todo el local";
+                        const { col, totalCols } = rangeLayout.get(r.id) ?? { col: 0, totalCols: 1 };
+                        const colWidth = 100 / totalCols;
+                        return (
+                          <div
+                            key={r.id}
+                            title={`Bloqueado ${r.startTime}–${r.endTime}${r.employeeName ? ` · ${r.employeeName}` : " · Todo el local"}${r.reason ? ` · ${r.reason}` : ""}`}
+                            style={{
+                              position: "absolute",
+                              top,
+                              height,
+                              left: `${col * colWidth}%`,
+                              width: `${colWidth}%`,
+                              zIndex: 1,
+                              background:
+                                "repeating-linear-gradient(135deg, rgba(107,114,128,.18), rgba(107,114,128,.18) 6px, rgba(107,114,128,.08) 6px, rgba(107,114,128,.08) 12px)",
+                              borderTop: "1px solid rgba(107,114,128,.35)",
+                              borderBottom: "1px solid rgba(107,114,128,.35)",
+                              borderLeft: col > 0 ? "1px solid rgba(107,114,128,.35)" : undefined,
+                              pointerEvents: "none",
+                              overflow: "hidden",
+                              padding: "2px 6px",
+                              display: "flex",
+                              alignItems: "flex-start",
+                            }}
+                          >
+                            {height >= 22 && (
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  lineHeight: 1.2,
+                                  fontWeight: 600,
+                                  color: "rgba(55,65,81,.85)",
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  display: "block",
+                                  maxWidth: "100%",
+                                }}
+                              >
+                                {label}
+                              </span>
+                            )}
+                            <span
+                              style={{
+                                position: "absolute",
+                                top: 2,
+                                right: 4,
+                                fontSize: 10,
+                                opacity: 0.6,
+                                lineHeight: 1,
+                              }}
+                            >
+                              🔒
+                            </span>
+                          </div>
+                        );
+                      });
+                    })()}
 
                     <div
                       style={{
@@ -1799,158 +1916,243 @@ export default function AgendaPage() {
               </div>
             )}
 
-            {/* --- Selector de Empleado --- */}
-            <div className="mb-3">
-              <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
-                ¿A quién afecta el bloqueo?
-              </label>
-              <select
-                className="form-select form-select-sm"
-                value={selectedEmployeeId === null ? "all" : selectedEmployeeId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedEmployeeId(val === "all" ? null : val);
-                }}
-                style={{ fontSize: 13 }}
-                disabled={blockLoading || blockPreview?.alreadyBlocked}
-              >
-                <option value="all">Todo el local (Universal)</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* --- Toggle: día completo vs rango horario --- */}
-            <div className="mb-3 d-flex gap-2" role="group" aria-label="Tipo de bloqueo">
-              <button
-                type="button"
-                className={`btn btn-sm flex-fill ${blockMode === "day" ? "btn-dark" : "btn-outline-secondary"}`}
-                onClick={() => setBlockMode("day")}
-                disabled={blockLoading}
-              >
-                Día completo
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm flex-fill ${blockMode === "range" ? "btn-dark" : "btn-outline-secondary"}`}
-                onClick={() => setBlockMode("range")}
-                disabled={blockLoading}
-              >
-                Rango horario
-              </button>
-            </div>
-
-            {/* ── Modo rango horario ── */}
-            {blockMode === "range" ? (
-              <>
-                <div className="row g-2 mb-2">
-                  <div className="col-6">
-                    <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
-                      Inicio
-                    </label>
-                    <input
-                      type="time"
-                      className="form-control form-control-sm"
-                      value={rangeStart}
-                      onChange={(e) => setRangeStart(e.target.value)}
-                      disabled={blockLoading}
-                    />
-                  </div>
-                  <div className="col-6">
-                    <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
-                      Fin
-                    </label>
-                    <input
-                      type="time"
-                      className="form-control form-control-sm"
-                      value={rangeEnd}
-                      onChange={(e) => setRangeEnd(e.target.value)}
-                      disabled={blockLoading}
-                    />
-                  </div>
+            {(() => {
+              const dayBlocks = blockingDay ? (blockedDetailsByDate[blockingDay] ?? []) : [];
+              const ranges = blockingDay ? (blockedRangesByDate[blockingDay] ?? []) : [];
+              const totalExisting = dayBlocks.length + ranges.length;
+              return (
+                <div className="d-flex gap-2 mb-3" role="tablist" aria-label="Vista del modal">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={blockTab === "create"}
+                    className={`btn btn-sm flex-fill ${blockTab === "create" ? "btn-teal" : "btn-outline-secondary"}`}
+                    onClick={() => setBlockTab("create")}
+                    disabled={blockLoading}
+                  >
+                    Crear bloqueo
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={blockTab === "existing"}
+                    className={`btn btn-sm flex-fill ${blockTab === "existing" ? "btn-teal" : "btn-outline-secondary"}`}
+                    onClick={() => totalExisting > 0 && setBlockTab("existing")}
+                    disabled={blockLoading || totalExisting === 0}
+                    title={totalExisting === 0 ? "No hay bloqueos en este día" : undefined}
+                    style={totalExisting === 0 ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+                  >
+                    Bloqueos existentes{totalExisting > 0 ? ` (${totalExisting})` : ""}
+                  </button>
                 </div>
+              );
+            })()}
+
+            {blockTab === "existing" ? (
+              (() => {
+                const dayBlocks = blockingDay ? (blockedDetailsByDate[blockingDay] ?? []) : [];
+                const ranges = blockingDay ? (blockedRangesByDate[blockingDay] ?? []) : [];
+                if (dayBlocks.length === 0 && ranges.length === 0) {
+                  return null;
+                }
+                return (
+                  <>
+                    {dayBlocks.length > 0 && (
+                      <div className="mb-3">
+                        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--gray-700)", marginBottom: 6 }}>
+                          Bloqueos de día completo
+                        </div>
+                        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                          {dayBlocks.map((b) => (
+                            <li
+                              key={`day-${b.employeeId ?? "global"}`}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                padding: "6px 0",
+                                borderTop: "1px solid #f1f3f5",
+                                fontSize: 13,
+                              }}
+                            >
+                              <div>
+                                <b>🔒 Día completo</b>{" "}
+                                <span style={{ color: "var(--gray-500)" }}>
+                                  · {b.employeeName ?? "Todo el local"}
+                                </span>
+                                {b.reason && (
+                                  <div style={{ fontSize: 12, color: "var(--gray-500)" }}>{b.reason}</div>
+                                )}
+                              </div>
+                              <button
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => handleDeleteDayBlock(b.employeeId)}
+                                disabled={blockLoading}
+                                title="Eliminar bloqueo de día"
+                              >
+                                Eliminar
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {ranges.length > 0 && (
+                      <div className="mb-3">
+                        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--gray-700)", marginBottom: 6 }}>
+                          Rangos horarios bloqueados
+                        </div>
+                        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                          {ranges.map((r) => (
+                            <li
+                              key={`range-${r.id}`}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                padding: "6px 0",
+                                borderTop: "1px solid #f1f3f5",
+                                fontSize: 13,
+                              }}
+                            >
+                              <div>
+                                <b>
+                                  {r.startTime}–{r.endTime}
+                                </b>{" "}
+                                <span style={{ color: "var(--gray-500)" }}>
+                                  · {r.employeeName ?? "Todo el local"}
+                                </span>
+                                {r.reason && (
+                                  <div style={{ fontSize: 12, color: "var(--gray-500)" }}>{r.reason}</div>
+                                )}
+                              </div>
+                              <button
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => handleDeleteBlockedTimeRange(r.id)}
+                                disabled={blockLoading}
+                                title="Eliminar rango"
+                              >
+                                Eliminar
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="d-flex justify-content-end">
+                      <button className="btn btn-outline-secondary btn-sm" onClick={handleCloseBlockDay}>
+                        Cerrar
+                      </button>
+                    </div>
+                  </>
+                );
+              })()
+            ) : (
+              <>
+                {/* --- Selector de Empleado --- */}
                 <div className="mb-3">
                   <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
-                    Motivo (opcional)
+                    ¿A quién afecta el bloqueo?
                   </label>
-                  <input
-                    className="form-control form-control-sm"
-                    value={blockReason}
-                    onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="Ej: almuerzo, reunión..."
-                    disabled={blockLoading}
-                  />
-                </div>
-
-                <div className="d-flex justify-content-end gap-2 mb-3">
-                  <button
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={handleCloseBlockDay}
+                  <select
+                    className="form-select form-select-sm"
+                    value={selectedEmployeeId === null ? "all" : selectedEmployeeId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedEmployeeId(val === "all" ? null : val);
+                    }}
+                    style={{ fontSize: 13 }}
                     disabled={blockLoading}
                   >
-                    Cerrar
-                  </button>
+                    <option value="all">Todo el local (Universal)</option>
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="mb-3 d-flex gap-2" role="group" aria-label="Tipo de bloqueo">
                   <button
-                    className="btn btn-dark btn-sm"
-                    onClick={handleConfirmBlockTimeRange}
+                    type="button"
+                    className={`btn btn-sm flex-fill ${blockMode === "day" ? "btn-dark" : "btn-outline-secondary"}`}
+                    onClick={() => setBlockMode("day")}
                     disabled={blockLoading}
                   >
-                    {blockLoading ? "Procesando..." : "Bloquear rango"}
+                    Día completo
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm flex-fill ${blockMode === "range" ? "btn-dark" : "btn-outline-secondary"}`}
+                    onClick={() => setBlockMode("range")}
+                    disabled={blockLoading}
+                  >
+                    Rango horario
                   </button>
                 </div>
 
-                {/* Rangos ya bloqueados para este día + filtro de empleado */}
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--gray-700)", marginBottom: 6 }}>
-                    Rangos bloqueados este día
-                  </div>
-                  {rangesForDay.length === 0 ? (
-                    <p style={{ fontSize: 13, color: "var(--gray-500)", margin: 0 }}>
-                      No hay rangos bloqueados.
-                    </p>
-                  ) : (
-                    <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                      {rangesForDay.map((r) => (
-                        <li
-                          key={r.id}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            padding: "6px 0",
-                            borderTop: "1px solid #f1f3f5",
-                            fontSize: 13,
-                          }}
-                        >
-                          <div>
-                            <b>
-                              {r.startTime}–{r.endTime}
-                            </b>{" "}
-                            <span style={{ color: "var(--gray-500)" }}>
-                              {r.employeeName ? `· ${r.employeeName}` : "· Todo el local"}
-                            </span>
-                            {r.reason && (
-                              <div style={{ fontSize: 12, color: "var(--gray-500)" }}>{r.reason}</div>
-                            )}
-                          </div>
-                          <button
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={() => handleDeleteBlockedTimeRange(r.id)}
-                            disabled={blockLoading}
-                            title="Eliminar rango"
-                          >
-                            Eliminar
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </>
-            ) : blockLoading && !blockPreview ? (
+                {blockMode === "range" ? (
+                  <>
+                    <div className="row g-2 mb-2">
+                      <div className="col-6">
+                        <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
+                          Inicio
+                        </label>
+                        <input
+                          type="time"
+                          className="form-control form-control-sm"
+                          value={rangeStart}
+                          onChange={(e) => setRangeStart(e.target.value)}
+                          disabled={blockLoading}
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
+                          Fin
+                        </label>
+                        <input
+                          type="time"
+                          className="form-control form-control-sm"
+                          value={rangeEnd}
+                          onChange={(e) => setRangeEnd(e.target.value)}
+                          disabled={blockLoading}
+                        />
+                      </div>
+                    </div>
+                    <div className="mb-3">
+                      <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
+                        Motivo (opcional)
+                      </label>
+                      <input
+                        className="form-control form-control-sm"
+                        value={blockReason}
+                        onChange={(e) => setBlockReason(e.target.value)}
+                        placeholder="Ej: almuerzo, reunión..."
+                        disabled={blockLoading}
+                      />
+                    </div>
+
+                    <div className="d-flex justify-content-end gap-2">
+                      <button
+                        className="btn btn-outline-secondary btn-sm"
+                        onClick={handleCloseBlockDay}
+                        disabled={blockLoading}
+                      >
+                        Cerrar
+                      </button>
+                      <button
+                        className="btn btn-dark btn-sm"
+                        onClick={handleConfirmBlockTimeRange}
+                        disabled={blockLoading}
+                      >
+                        {blockLoading ? "Procesando..." : "Bloquear rango"}
+                      </button>
+                    </div>
+                  </>
+                ) : blockLoading && !blockPreview ? (
               <p style={{ color: "var(--gray-600)", fontSize: 14 }}>Consultando información...</p>
             ) : (
               blockPreview && (
@@ -1959,7 +2161,8 @@ export default function AgendaPage() {
                   {blockPreview.alreadyBlocked ? (
                     <>
                       <p style={{ fontSize: 14, color: "var(--gray-700)" }}>
-                        Este día está <b>bloqueado</b> para {selectedEmployeeId ? "este empleado" : "todo el local"}.
+                        Este día está <b>bloqueado</b> para{" "}
+                        {selectedEmployeeId && selectedEmployeeId !== "all" ? "este empleado" : "el local"}.
                       </p>
                       {blockPreview.affectedAppointments > 0 && (
                         <div className="alert alert-info py-2" style={{ fontSize: 13 }}>
@@ -1981,17 +2184,18 @@ export default function AgendaPage() {
                     <>
                       {blockPreview.affectedAppointments === 0 ? (
                         <p style={{ fontSize: 14, color: "var(--gray-600)" }}>
-                          No hay turnos activos para {selectedEmployeeId ? "este empleado" : "esta jornada"}.
+                          No hay turnos activos para{" "}
+                          {selectedEmployeeId && selectedEmployeeId !== "all" ? "este empleado" : "esta jornada"}.
                         </p>
                       ) : (
                         <div className="mb-3">
                           <p style={{ fontSize: 14 }}>
                             Hay <b>{blockPreview.affectedAppointments} turno(s)</b> de{" "}
-                            {selectedEmployeeId ? "este empleado" : "varios clientes"}:{" "}
+                            {selectedEmployeeId && selectedEmployeeId !== "all" ? "este empleado" : "varios clientes"}:{" "}
                             <span style={{ color: "var(--gray-600)" }}>{blockPreview.clientNames.join(", ")}</span>.
                           </p>
                           <div className="alert alert-warning py-2" style={{ fontSize: 13 }}>
-                            {selectedEmployeeId
+                            {selectedEmployeeId && selectedEmployeeId !== "all"
                               ? "Para bloquear a este empleado, debés cancelar sus turnos."
                               : "Para cerrar el local, debés cancelar todos los turnos del día."}
                           </div>
@@ -2043,6 +2247,8 @@ export default function AgendaPage() {
                   )}
                 </>
               )
+            )}
+              </>
             )}
           </div>
         </div>

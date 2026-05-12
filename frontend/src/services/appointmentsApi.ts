@@ -49,8 +49,8 @@ export interface BlockedDayDetail {
 export interface BlockedTimeRange {
   id: number;
   date: string;
-  startTime: string; // HH:mm
-  endTime: string;   // HH:mm
+  startTime: string;
+  endTime: string;
   employeeId: number | null;
   employeeName: string | null;
   reason: string | null;
@@ -58,8 +58,8 @@ export interface BlockedTimeRange {
 
 export interface BlockTimeRangeCreatePayload {
   date: string;
-  startTime: string; // HH:mm
-  endTime: string;   // HH:mm
+  startTime: string;
+  endTime: string;
   reason?: string;
   employeeId?: number | null;
 }

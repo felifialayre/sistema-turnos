@@ -84,7 +84,6 @@ public class AppointmentService {
             }
         }
 
-        // Día bloqueado — global o específico del empleado
         boolean dayBlocked = blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, dto.date())
                 || (employee != null && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), employee));
         if (dayBlocked) {
@@ -95,7 +94,6 @@ public class AppointmentService {
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
 
-        // Rango horario bloqueado — global o del empleado asignado
         boolean overlapsBlockedRange = findApplicableTimeRanges(provider, dto.date(), employee).stream()
                 .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(dto.startTime()));
         if (overlapsBlockedRange) {
@@ -152,8 +150,6 @@ public class AppointmentService {
         User provider = getCurrentUser();
         return blockedDayRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
-                // Si se pide para un empleado puntual: incluir bloqueos globales (employee == null)
-                // y los específicos de ese empleado. Si no se pasa employeeId, traer solo los globales.
                 .filter(b -> {
                     if (employeeId == null) return b.getEmployee() == null;
                     return b.getEmployee() == null || b.getEmployee().getId().equals(employeeId);
@@ -220,12 +216,21 @@ public class AppointmentService {
             }
         }
 
+        final Employee scope = targetEmployee;
+        List<BlockedTimeRange> redundantRanges = blockedTimeRangeRepository
+                .findByProviderAndDate(provider, dto.date())
+                .stream()
+                .filter(b -> {
+                    if (scope == null) return b.getEmployee() == null;
+                    return b.getEmployee() != null && b.getEmployee().getId().equals(scope.getId());
+                })
+                .toList();
+        if (!redundantRanges.isEmpty()) {
+            blockedTimeRangeRepository.deleteAll(redundantRanges);
+        }
+
         blockedDayRepository.save(new BlockedDay(provider, dto.date(), dto.reason(), targetEmployee));
     }
-
-    // -------------------------------------------------------------------------
-    // Rangos horarios bloqueados
-    // -------------------------------------------------------------------------
 
     @Transactional
     public BlockedTimeRangeDTO createBlockedTimeRange(BlockTimeRangeCreateDTO dto) {
@@ -252,6 +257,26 @@ public class AppointmentService {
             }
         }
 
+        boolean dayBlockGlobal = blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, dto.date());
+        boolean dayBlockEmployee = targetEmployee != null
+                && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), targetEmployee);
+        if (dayBlockGlobal || dayBlockEmployee) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ya existe un bloqueo de día completo para este destinatario. Quitalo antes de agregar un rango.");
+        }
+
+        final Employee scope = targetEmployee;
+        boolean overlapsExisting = blockedTimeRangeRepository.findByProviderAndDate(provider, dto.date()).stream()
+                .filter(b -> {
+                    if (scope == null) return b.getEmployee() == null;
+                    return b.getEmployee() != null && b.getEmployee().getId().equals(scope.getId());
+                })
+                .anyMatch(b -> b.getStartTime().isBefore(dto.endTime()) && b.getEndTime().isAfter(dto.startTime()));
+        if (overlapsExisting) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ya existe un bloqueo que se solapa con este horario para el mismo destinatario.");
+        }
+
         BlockedTimeRange saved = blockedTimeRangeRepository.save(
                 new BlockedTimeRange(provider, targetEmployee, dto.date(), dto.startTime(), dto.endTime(), dto.reason()));
         return BlockedTimeRangeDTO.from(saved);
@@ -272,8 +297,6 @@ public class AppointmentService {
         User provider = getCurrentUser();
         return blockedTimeRangeRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
-                // Sin filtro: devolver todo (sirve para pintar la agenda).
-                // Con employeeId: devolver bloqueos globales + los del empleado puntual.
                 .filter(b -> {
                     if (employeeId == null) return true;
                     return b.getEmployee() == null || b.getEmployee().getId().equals(employeeId);
@@ -282,9 +305,6 @@ public class AppointmentService {
                 .toList();
     }
 
-    /**
-     * Devuelve los rangos bloqueados aplicables a un (provider, date, employee) — globales + del empleado.
-     */
     private List<BlockedTimeRange> findApplicableTimeRanges(User provider, LocalDate date, Employee employee) {
         return blockedTimeRangeRepository.findByProviderAndDate(provider, date)
                 .stream()
@@ -359,7 +379,6 @@ public class AppointmentService {
 
             if (empConfig == null) return List.of();
 
-            // Día bloqueado globalmente o para este empleado
             if (blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)
                     || blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, employee)) {
                 return List.of();
@@ -375,7 +394,6 @@ public class AppointmentService {
                     .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
                     .toList();
 
-            // Rangos bloqueados aplicables al empleado (globales + suyos)
             List<BlockedTimeRange> blockedRanges = findApplicableTimeRanges(provider, date, employee);
 
             return filterPastSlots(slots.stream().filter(slot -> {
@@ -396,7 +414,6 @@ public class AppointmentService {
             }).toList(), date);
 
         } else {
-            // Sin empleado específico: solo el bloqueo global afecta
             if (blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)) {
                 return List.of();
             }
@@ -407,13 +424,11 @@ public class AppointmentService {
                     .filter(e -> !blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, e))
                     .toList();
 
-            // Rangos del día (sólo se cachean una vez)
             List<BlockedTimeRange> allRanges = blockedTimeRangeRepository.findByProviderAndDate(provider, date);
 
             if (candidates.isEmpty()) {
                 if (!activeEmployees.isEmpty()) return List.of();
 
-                // Sin empleados: el prestador atiende directamente. Solo aplican rangos globales.
                 List<BlockedTimeRange> globalRanges = allRanges.stream()
                         .filter(b -> b.getEmployee() == null)
                         .toList();
@@ -448,7 +463,6 @@ public class AppointmentService {
             return filterPastSlots(allSlots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
                 int slotEnd = slotStart + duration;
-                // Un rango global bloquea a cualquier candidato en ese slot
                 boolean globallyBlocked = allRanges.stream()
                         .filter(b -> b.getEmployee() == null)
                         .anyMatch(b -> toMinutes(b.getStartTime()) < slotEnd && toMinutes(b.getEndTime()) > slotStart);
@@ -557,7 +571,6 @@ public class AppointmentService {
             EmployeeAvailabilityConfig config = configOpt.get();
             if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) continue;
 
-            // Descartar si hay un rango bloqueado (global o del candidato) que solapa el slot
             boolean blockedByRange = findApplicableTimeRanges(provider, date, candidate).stream()
                     .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(startTime));
             if (blockedByRange) continue;
