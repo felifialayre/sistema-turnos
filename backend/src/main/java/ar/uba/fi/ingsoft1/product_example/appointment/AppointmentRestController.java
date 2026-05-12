@@ -107,4 +107,26 @@ class AppointmentRestController {
         appointmentService.unblockDay(date, employeeId);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/block-time-range")
+    @Operation(summary = "Block a time range within a day")
+    ResponseEntity<BlockedTimeRangeDTO> blockTimeRange(@Valid @RequestBody BlockTimeRangeCreateDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createBlockedTimeRange(dto));
+    }
+
+    @DeleteMapping("/block-time-range/{id}")
+    @Operation(summary = "Delete a previously blocked time range")
+    ResponseEntity<Void> deleteTimeRange(@PathVariable Long id) {
+        appointmentService.deleteBlockedTimeRange(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/block-time-range")
+    @Operation(summary = "List blocked time ranges within a date range")
+    ResponseEntity<List<BlockedTimeRangeDTO>> getBlockedTimeRanges(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long employeeId) {
+        return ResponseEntity.ok(appointmentService.getBlockedTimeRangesInRange(from, to, employeeId));
+    }
 }

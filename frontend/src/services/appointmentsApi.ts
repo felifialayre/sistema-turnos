@@ -46,6 +46,24 @@ export interface BlockedDayDetail {
   reason: string | null;
 }
 
+export interface BlockedTimeRange {
+  id: number;
+  date: string;
+  startTime: string; // HH:mm
+  endTime: string;   // HH:mm
+  employeeId: number | null;
+  employeeName: string | null;
+  reason: string | null;
+}
+
+export interface BlockTimeRangeCreatePayload {
+  date: string;
+  startTime: string; // HH:mm
+  endTime: string;   // HH:mm
+  reason?: string;
+  employeeId?: number | null;
+}
+
 export const appointmentsApi = {
   create: (data: AppointmentCreatePayload) => api.post<Appointment>("/appointments", data),
 
@@ -75,4 +93,14 @@ export const appointmentsApi = {
 
   unblockDay: (date: string, employeeId?: number | null) =>
     api.del<void>(`/appointments/block-day?date=${date}${employeeId ? `&employeeId=${employeeId}` : ""}`),
+
+  getBlockedTimeRanges: (from: string, to: string, employeeId?: number | null) =>
+    api.get<BlockedTimeRange[]>(
+      `/appointments/block-time-range?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ""}`,
+    ),
+
+  createBlockedTimeRange: (payload: BlockTimeRangeCreatePayload) =>
+    api.post<BlockedTimeRange>(`/appointments/block-time-range`, payload),
+
+  deleteBlockedTimeRange: (id: number) => api.del<void>(`/appointments/block-time-range/${id}`),
 };
