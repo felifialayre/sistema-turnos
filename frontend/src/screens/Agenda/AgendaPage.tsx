@@ -705,6 +705,7 @@ export default function AgendaPage() {
     setBlockingDay(null);
     setBlockPreview(null);
     setBlockError(null);
+    setSelectedEmployeeId("all");
   };
 
   const handleConfirmBlockDay = async (cancelExisting: boolean = false) => {
@@ -828,12 +829,15 @@ export default function AgendaPage() {
 
     if (blockingDay) {
       const loadPreview = async () => {
+        setBlockLoading(true);
         try {
           const employeeId = selectedEmployeeId === "all" || !selectedEmployeeId ? null : Number(selectedEmployeeId);
           const data = await appointmentsApi.previewBlockDay(blockingDay, employeeId);
           setBlockPreview(data);
         } catch {
           setBlockError("Error al obtener la información actualizada.");
+        } finally {
+          setBlockLoading(false);
         }
       };
       loadPreview();
