@@ -186,12 +186,42 @@ public class AppointmentServiceCoverageTest {
     }
 
     @Test
+    void getAvailableSlots_WithEmployee_DoesNotExpandBeyondServiceSchedule() {
+        LocalDate futureDate = LocalDate.now().plusDays(7);
+
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+
+        ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(12,0), 30, 0);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
+
+        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
+
+        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(8,0), LocalTime.of(20,0), 0);
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
+
+        when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
+        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, futureDate)).thenReturn(false);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployee(provider, futureDate, mockEmployee)).thenReturn(false);
+        when(blockedTimeRangeRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
+
+        List<String> slots = appointmentService.getAvailableSlots(10L, futureDate, 100L);
+
+        assertTrue(slots.contains("09:00"));
+        assertTrue(slots.contains("11:30"));
+        assertFalse(slots.contains("08:00"));
+        assertFalse(slots.contains("12:00"));
+    }
+
+    @Test
     void createAppointment_NoEmployee_AutoAssignFails_Throws400() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Cli", "cli@mail.com", null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+
+        ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
         
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
@@ -210,8 +240,6 @@ public class AppointmentServiceCoverageTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Cli", "cli@mail.com", null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
         
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
@@ -229,6 +257,9 @@ public class AppointmentServiceCoverageTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Cli", "cli@mail.com", null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+
+        ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
         
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
         EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 0);

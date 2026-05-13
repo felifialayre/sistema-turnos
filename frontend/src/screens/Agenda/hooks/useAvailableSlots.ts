@@ -49,8 +49,14 @@ export function useAvailableSlots({
       return;
     }
 
+    const selectedJsDay = new Date(date + "T00:00:00").getDay();
+    if (activeDays.length > 0 && !activeDays.includes(selectedJsDay)) {
+      setAvailableSlots([]);
+      return;
+    }
+
     if (hasEmployees && !assignedTo) {
-      const selectedDay = new Date(date + "T00:00:00").getDay() || 7;
+      const selectedDay = selectedJsDay || 7;
       const hasAvailableEmployee = employees.some((employee) => {
         const id = String(employee.id);
         const isAssigned = employeeServiceIds[id]?.includes(String(catalogServiceId));
@@ -79,7 +85,7 @@ export function useAvailableSlots({
       .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignedTo, employeeAvailability, employeeServiceIds, employees, catalogServiceId, date, hasEmployees]);
+  }, [activeDays, assignedTo, employeeAvailability, employeeServiceIds, employees, catalogServiceId, date, hasEmployees]);
 
   return { activeDays, availableSlots, loadingSlots };
 }

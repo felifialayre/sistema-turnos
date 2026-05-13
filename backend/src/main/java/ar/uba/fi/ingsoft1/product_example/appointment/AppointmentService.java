@@ -70,6 +70,8 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Client must have at least an email or phone number.");
         }
 
+        validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
+
         Employee employee = null;
         if (dto.employeeId() != null) {
             employee = employeeRepository.findById(dto.employeeId())
@@ -96,10 +98,6 @@ public class AppointmentService {
                 || (employee != null && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), employee));
         if (dayBlocked) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This day is blocked and cannot receive new appointments.");
-        }
-
-        if (employee == null) {
-            validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
         }
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
@@ -394,11 +392,12 @@ public class AppointmentService {
                 return List.of();
             }
 
-            int startMin = toMinutes(empConfig.getStartTime());
-            int endMin = toMinutes(empConfig.getEndTime());
+            int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime()));
+            int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime()));
             if (startMin >= endMin) return List.of();
 
-            List<String> slots = generateSlots(startMin, endMin, duration, empConfig.getPauseMinutes());
+            int pauseMinutes = Math.max(scheduleConfig.getPauseMinutes(), empConfig.getPauseMinutes());
+            List<String> slots = generateSlots(startMin, endMin, duration, pauseMinutes);
             List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
                     .stream()
                     .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
@@ -469,20 +468,6 @@ public class AppointmentService {
             
             int schedStart = toMinutes(scheduleConfig.getStartTime());
             int schedEnd = toMinutes(scheduleConfig.getEndTime());
-
-            for (Employee candidate : candidates) {
-                EmployeeAvailabilityConfig empConfig = availabilityRepository
-                        .findByEmployeeOrderByDayOfWeekAsc(candidate)
-                        .stream()
-                        .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
-                        .findFirst().orElse(null);
-                
-                if (empConfig != null) {
-                    schedStart = Math.min(schedStart, toMinutes(empConfig.getStartTime()));
-                    schedEnd = Math.max(schedEnd, toMinutes(empConfig.getEndTime()));
-                }
-            }
-
             List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
 
             return filterPastSlots(allSlots.stream().filter(slot -> {

@@ -90,6 +90,8 @@ export default function AgendaPage() {
     ? employees.filter((e) => {
         if (!employeeServiceIds[String(e.id)]?.includes(selectedServiceId)) return false;
         if (!selectedDayOfWeek) return true;
+        const selectedJsDay = selectedDayOfWeek === 7 ? 0 : selectedDayOfWeek;
+        if (activeDays.length > 0 && !activeDays.includes(selectedJsDay)) return false;
         return employeeAvailability[String(e.id)]?.some((c) => c.dayOfWeek === selectedDayOfWeek && c.active);
       })
     : [];
@@ -145,16 +147,16 @@ export default function AgendaPage() {
     if (!appt.form.catalogServiceId) return false;
 
     const jsDay = d.getDay();
+    if (activeDays.length > 0 && !activeDays.includes(jsDay)) return true;
 
     if (appt.assignedTo) {
       const availability = employeeAvailability[appt.assignedTo];
-      if (!availability) return !activeDays.includes(jsDay);
+      if (!availability) return true;
       const backendDay = jsDay === 0 ? 7 : jsDay;
       const config = availability.find((c) => c.dayOfWeek === backendDay);
       return !config?.active;
     }
 
-    if (activeDays.length > 0) return !activeDays.includes(jsDay);
     return false;
   };
 

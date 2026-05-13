@@ -7,6 +7,8 @@ import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -43,6 +45,8 @@ public class AppointmentManualCreationTest {
     private EmployeeRepository employeeRepository;
     @Mock
     private EmployeeAvailabilityConfigRepository availabilityRepository;
+    @Mock
+    private ScheduleConfigRepository scheduleConfigRepository;
     @Mock
     private UserRepository userRepository;
 
@@ -102,6 +106,13 @@ public class AppointmentManualCreationTest {
         );
         lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
                 .thenReturn(List.of(config));
+
+        ScheduleConfig scheduleConfig = new ScheduleConfig(
+                1L, mockService, futureDate.getDayOfWeek().getValue(), true,
+                LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0
+        );
+        lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService))
+                .thenReturn(List.of(scheduleConfig));
     }
 
     @Test
@@ -201,6 +212,27 @@ public class AppointmentManualCreationTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         assertTrue(exception.getReason().contains("outside the employee availability"));
+    }
+
+    @Test
+    void testShouldFailWhenAppointmentWithEmployeeIsOutsideWorkingHours() {
+        LocalTime outsideWorkingHours = LocalTime.of(19, 0);
+
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, futureDate, outsideWorkingHours,
+                "Juan Pérez", "juan@mail.com", null, null
+        );
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            appointmentService.createAppointment(dto);
+        });
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("outside the working hours"));
+        verify(employeeRepository, never()).findById(any());
+        verify(appointmentRepository, never()).save(any());
     }
 
     @Test
