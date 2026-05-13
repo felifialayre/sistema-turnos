@@ -23,7 +23,7 @@ export default function EmployeesPage() {
           </h1>
           <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
             {employees.items.length} {employees.items.length === 1 ? "persona" : "personas"} ·{" "}
-            {employees.items.filter((e) => e.active).length} activos
+            {employees.items.filter((employee) => employee.active).length} activos
           </p>
         </div>
         <button className="btn-teal" onClick={employees.openCreate}>

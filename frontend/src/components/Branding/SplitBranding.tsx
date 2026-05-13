@@ -24,10 +24,10 @@ export default function SplitBranding() {
           Una plataforma completa para coordinar agenda, clientes y profesionales en un solo lugar.
         </p>
         <ul className="list-unstyled d-flex flex-column gap-3 mt-4">
-          {features.map((f) => (
-            <li key={f} className="d-flex align-items-center gap-3">
+          {features.map((feature) => (
+            <li key={feature} className="d-flex align-items-center gap-3">
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--teal-400)" }} />
-              <span style={{ color: "rgba(255,255,255,.65)", fontSize: 14 }}>{f}</span>
+              <span style={{ color: "rgba(255,255,255,.65)", fontSize: 14 }}>{feature}</span>
             </li>
           ))}
         </ul>

@@ -7,11 +7,11 @@ import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
 import type { Employee, Service } from "@/services/types";
 
-function copyToClipboard(text: string, cb: () => void) {
+function copyToClipboard(text: string, onCopied: () => void) {
   navigator.clipboard
     .writeText(text)
-    .then(cb)
-    .catch(() => cb());
+    .then(onCopied)
+    .catch(() => onCopied());
 }
 
 function StatCard({ icon, label, value, hint }: { icon: string; label: string; value: number | string; hint: string }) {
@@ -110,7 +110,7 @@ export default function DashboardPage() {
     };
   }, [updateHasEmployees]);
 
-  const activeServices = services.filter((s) => s.active).length;
+  const activeServices = services.filter((service) => service.active).length;
 
   const toggleProviderProfile = async () => {
     setProviderProfileError(null);
@@ -134,7 +134,7 @@ export default function DashboardPage() {
   return (
     <div className="container-fluid p-0">
 
-      {/* Toast verificado */}
+      {/* Verified account toast */}
       {showVerified && (
         <div style={{
           position: "fixed",
@@ -202,7 +202,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Links rápidos */}
+      {/* Quick links */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-lg-6">
           <div className="card-soft p-4 h-100">
@@ -302,7 +302,7 @@ export default function DashboardPage() {
                 role="switch"
                 id="employeeSwitch"
                 checked={providerProfile?.active || user?.hasEmployees || false}
-                onChange={(e) => updateHasEmployees?.(e.target.checked)}
+                onChange={(event) => updateHasEmployees?.(event.target.checked)}
                 disabled={providerProfile?.active}
                 style={{ width: "40px", height: "20px", cursor: providerProfile?.active ? "not-allowed" : "pointer" }}
               />

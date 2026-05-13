@@ -4,16 +4,16 @@ import type { Client } from "@/services/types";
 
 export default function ClientsPage() {
   const [items, setItems] = useState<Client[]>([]);
-  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
   useEffect(() => {
     clientsApi.list().then(setItems);
   }, []);
   const filtered = useMemo(
     () =>
-      items.filter((c) =>
-        `${c.name} ${c.email}`.toLowerCase().includes(q.toLowerCase()),
+      items.filter((client) =>
+        `${client.name} ${client.email}`.toLowerCase().includes(query.toLowerCase()),
       ),
-    [items, q],
+    [items, query],
   );
 
   return (
@@ -37,8 +37,8 @@ export default function ClientsPage() {
           className="form-control"
           style={{ maxWidth: 280 }}
           placeholder="Buscar por nombre o email…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
         />
       </div>
 
@@ -61,15 +61,15 @@ export default function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((c) => (
-                <tr key={c.id}>
-                  <td className="ps-4 fw-medium">{c.name}</td>
-                  <td>{c.email}</td>
-                  <td>{c.phone}</td>
+              {filtered.map((client) => (
+                <tr key={client.id}>
+                  <td className="ps-4 fw-medium">{client.name}</td>
+                  <td>{client.email}</td>
+                  <td>{client.phone}</td>
                   <td>
-                    <span className="chip">{c.visits}</span>
+                    <span className="chip">{client.visits}</span>
                   </td>
-                  <td className="pe-4">{c.lastVisit ?? "—"}</td>
+                  <td className="pe-4">{client.lastVisit ?? "—"}</td>
                 </tr>
               ))}
               {filtered.length === 0 && (

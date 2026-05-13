@@ -35,20 +35,16 @@ class UserControllerTest {
     private static final String REFRESH_TOKEN  = "refresh-token-fake";
     private static final TokenDTO TOKEN_DTO    = new TokenDTO(ACCESS_TOKEN, REFRESH_TOKEN);
 
-    // ────────────────────────────────────────────────────────────────────────
-    // POST /users — Registro
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
-void registrationSuccessReturns200() throws Exception {
-    mockMvc.perform(post("/users")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("""
-                {"username":"new@mail.com","password":"pass1234",
-                 "nombre":"Test","rubro":"Rubro","role":"USER"}
-            """))
-            .andExpect(status().isOk());
-}
+    void registrationSuccessReturns200() throws Exception {
+        mockMvc.perform(post("/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"username":"new@mail.com","password":"pass1234",
+                             "nombre":"Test","rubro":"Rubro","role":"USER"}
+                        """))
+                .andExpect(status().isOk());
+    }
 
     @Test
     void registrationWithDuplicateEmailReturns400() throws Exception {
@@ -153,10 +149,6 @@ void registrationSuccessReturns200() throws Exception {
                 .andExpect(status().isBadRequest());
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // POST /sessions — Login
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void loginSuccessReturns201WithTokens() throws Exception {
         when(userService.loginUser(any())).thenReturn(Optional.of(TOKEN_DTO));
@@ -185,7 +177,7 @@ void registrationSuccessReturns200() throws Exception {
                         .content("""
                             {
                               "username": "prestador@mail.com",
-                              "password": "mala_password"
+                              "password": "wrong_password"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -245,10 +237,6 @@ void registrationSuccessReturns200() throws Exception {
                 .andExpect(status().isBadRequest());
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // PUT /sessions — Refresh token
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void refreshSuccessReturnsNewTokens() throws Exception {
         when(userService.refresh(any())).thenReturn(Optional.of(TOKEN_DTO));
@@ -256,7 +244,7 @@ void registrationSuccessReturns200() throws Exception {
         mockMvc.perform(put("/sessions")
                         .content("""
                             {
-                              "refreshToken": "refresh-token-valido"
+                              "refreshToken": "valid-refresh-token"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -273,7 +261,7 @@ void registrationSuccessReturns200() throws Exception {
         mockMvc.perform(put("/sessions")
                         .content("""
                             {
-                              "refreshToken": "token-invalido"
+                              "refreshToken": "invalid-token"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))

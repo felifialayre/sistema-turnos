@@ -36,15 +36,15 @@ public class ScheduleService {
         List<ScheduleConfig> configs = scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
 
         if (configs.isEmpty()) {
-            List<ScheduleConfig> nuevosHorarios = new java.util.ArrayList<>();
+            List<ScheduleConfig> defaultSchedules = new java.util.ArrayList<>();
             for (int i = 1; i <= 7; i++) {
                 boolean isWeekend = (i == 6 || i == 7);
                 ScheduleConfig sc = new ScheduleConfig(null, service, i, !isWeekend,
                         LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0,
                         false, LocalTime.of(13, 0), LocalTime.of(14, 0));
-                nuevosHorarios.add(scheduleRepository.save(sc));
+                defaultSchedules.add(scheduleRepository.save(sc));
             }
-            return nuevosHorarios.stream().map(ScheduleConfigDTO::new).toList();
+            return defaultSchedules.stream().map(ScheduleConfigDTO::new).toList();
         }
         return configs.stream().map(ScheduleConfigDTO::new).toList();
     }

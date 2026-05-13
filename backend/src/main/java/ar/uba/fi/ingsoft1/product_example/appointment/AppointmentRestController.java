@@ -86,7 +86,7 @@ class AppointmentRestController {
     @GetMapping("/block-day/preview")
     public ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Long employeeId) { // <--- AGREGAR ESTO
+            @RequestParam(required = false) Long employeeId) {
         return ResponseEntity.ok(appointmentService.previewBlockDay(date, employeeId));
     }
 
@@ -94,7 +94,7 @@ class AppointmentRestController {
     @Operation(summary = "Block a day and optionally cancel existing appointments")
     ResponseEntity<Void> blockDay(
             @Valid @RequestBody BlockDayDTO dto,
-            @RequestParam(defaultValue = "false") boolean cancelExisting) { // <--- AGREGADO
+            @RequestParam(defaultValue = "false") boolean cancelExisting) {
         appointmentService.blockDay(dto, cancelExisting);
         return ResponseEntity.noContent().build();
     }

@@ -66,7 +66,7 @@ public class AppointmentServiceCoverageTest {
         provider = new User("prestador@test.com", "pass", UserRole.ADMIN);
         provider.setId(1L);
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Cat", "Name");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -175,7 +175,7 @@ public class AppointmentServiceCoverageTest {
         EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, today.getDayOfWeek().getValue(), true, LocalTime.of(8,0), LocalTime.of(20,0), 0);
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
         
-        Appointment existing = new Appointment(mockService, provider, mockEmployee, today, LocalTime.of(9, 0), LocalTime.of(9, 30), "Cli", null, null, null, true);
+        Appointment existing = new Appointment(mockService, provider, mockEmployee, today, LocalTime.of(9, 0), LocalTime.of(9, 30), "Cliente", null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, today)).thenReturn(List.of(existing));
         when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 
@@ -246,7 +246,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_NoEmployee_AutoAssignFails_Throws400() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Cli", "cli@mail.com", null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", "cli@mail.com", null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 
@@ -267,7 +267,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_NoEmployee_ValidateSlotWithinSchedule_FailsOutsideHours() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(22, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Cli", "cli@mail.com", null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", "cli@mail.com", null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         
@@ -284,7 +284,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_AutoAssignSucceeds() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Cli", "cli@mail.com", null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", "cli@mail.com", null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 
@@ -299,7 +299,7 @@ public class AppointmentServiceCoverageTest {
         when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
         when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
         
-        Appointment saved = new Appointment(mockService, provider, mockEmployee, futureDate, time, time.plusMinutes(30), "Cli", null, null, null, true);
+        Appointment saved = new Appointment(mockService, provider, mockEmployee, futureDate, time, time.plusMinutes(30), "Client", null, null, null, true);
         saved.setId(999L);
         when(appointmentRepository.save(any())).thenReturn(saved);
 

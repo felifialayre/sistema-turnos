@@ -11,7 +11,7 @@ interface Props {
   loading: boolean;
   onChange: (form: FormState) => void;
   onClose: () => void;
-  onSubmit: (e: FormEvent) => void;
+  onSubmit: (event: FormEvent) => void;
 }
 
 export function EmployeeFormModal({ show, editing, form, error, loading, onChange, onClose, onSubmit }: Props) {
@@ -35,7 +35,7 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
               className="form-control"
               value={form.name}
               maxLength={100}
-              onChange={(e) => onChange({ ...form, name: e.target.value })}
+              onChange={(event) => onChange({ ...form, name: event.target.value })}
             />
           </div>
           <div className="mb-3">
@@ -46,7 +46,7 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
               className="form-control"
               value={form.role}
               maxLength={100}
-              onChange={(e) => onChange({ ...form, role: e.target.value })}
+              onChange={(event) => onChange({ ...form, role: event.target.value })}
             />
           </div>
           <div>
@@ -58,7 +58,7 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
               value={form.contact}
               maxLength={120}
               placeholder="mail@ejemplo.com o +54 11 1234-5678"
-              onChange={(e) => onChange({ ...form, contact: e.target.value })}
+              onChange={(event) => onChange({ ...form, contact: event.target.value })}
             />
           </div>
         </Modal.Body>

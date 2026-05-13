@@ -52,7 +52,7 @@ public class EmployeeProfileTest {
         mockUser.setId(1L);
         mockUser.setUsername("gestor@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("gestor@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("gestor@test.com", UserRole.ADMIN, "Peluquería", "Gestor de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -71,7 +71,7 @@ public class EmployeeProfileTest {
     }
 
     @Test
-    void testShouldCreateEmployeeSuccessfully() {
+    void createsEmployeeSuccessfully() {
         EmployeeCreateDTO dto = new EmployeeCreateDTO("Ana", "Masajista", "ana@mail.com");
 
         when(employeeRepository.save(any(Employee.class))).thenAnswer(invocation -> {
@@ -92,22 +92,22 @@ public class EmployeeProfileTest {
     }
 
     @Test
-    void testNameValidationAndContactValidation() {
+    void validatesNameAndContact() {
         EmployeeCreateDTO invalidDto = new EmployeeCreateDTO("", "Rol", "contacto-invalido");
         Set<ConstraintViolation<EmployeeCreateDTO>> violations1 = validator.validate(invalidDto);
-        assertFalse(violations1.isEmpty(), "Debería fallar la validación por nombre vacío y contacto inválido");
+        assertFalse(violations1.isEmpty(), "Validation should fail for blank name and invalid contact");
 
         EmployeeCreateDTO validPhoneDto = new EmployeeCreateDTO("Juan", "Rol", "+541112345678");
         Set<ConstraintViolation<EmployeeCreateDTO>> violations2 = validator.validate(validPhoneDto);
-        assertTrue(violations2.isEmpty(), "Debería pasar la validación con un teléfono válido");
+        assertTrue(violations2.isEmpty(), "Validation should pass with a valid phone number");
 
         EmployeeCreateDTO validEmailDto = new EmployeeCreateDTO("Juan", "Rol", "juan@test.com");
         Set<ConstraintViolation<EmployeeCreateDTO>> violations3 = validator.validate(validEmailDto);
-        assertTrue(violations3.isEmpty(), "Debería pasar la validación con un email válido");
+        assertTrue(violations3.isEmpty(), "Validation should pass with a valid email");
     }
 
     @Test
-    void testDesactivateAndReactivateEmployee() {
+    void deactivatesAndReactivatesEmployee() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
                 .thenReturn(Optional.of(mockEmployee));
         
@@ -117,32 +117,32 @@ public class EmployeeProfileTest {
         Optional<EmployeeDTO> deactivatedResult = employeeService.updateEmployee(10L, deactivateDto);
         
         assertTrue(deactivatedResult.isPresent());
-        assertFalse(deactivatedResult.get().active(), "El empleado debería estar desactivado");
+        assertFalse(deactivatedResult.get().active(), "Employee should be inactive");
         assertFalse(mockEmployee.getActive());
 
         EmployeeUpdateDTO reactivateDto = new EmployeeUpdateDTO(null, null, null, true);
         Optional<EmployeeDTO> reactivatedResult = employeeService.updateEmployee(10L, reactivateDto);
         
         assertTrue(reactivatedResult.isPresent());
-        assertTrue(reactivatedResult.get().active(), "El empleado debería estar reactivado");
+        assertTrue(reactivatedResult.get().active(), "Employee should be active again");
         assertTrue(mockEmployee.getActive());
     }
 
     @Test
-    void testLogicalDeletionOfEmployee() {
+    void logicallyDeletesEmployee() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
                 .thenReturn(Optional.of(mockEmployee));
 
         employeeService.deleteEmployee(10L);
 
-        assertTrue(mockEmployee.getDeleted(), "El empleado debe estar marcado como eliminado (soft-delete)");
-        assertFalse(mockEmployee.getActive(), "Un empleado borrado debe pasar a estar inactivo");
+        assertTrue(mockEmployee.getDeleted(), "Employee should be marked as deleted");
+        assertFalse(mockEmployee.getActive(), "Deleted employee should be inactive");
 
         verify(employeeRepository, times(1)).save(mockEmployee);        
     }
 
     @Test
-    void testEmployeeDesactivateAndDeletedAreNotListedAsActive() {
+    void deactivatedAndDeletedEmployeesAreNotListedAsActive() {
         Employee activeEmp = new Employee();
         activeEmp.setId(1L);
         activeEmp.setActive(true);

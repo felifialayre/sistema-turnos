@@ -20,8 +20,8 @@ export function AppointmentDetailModal({
   onCancel,
 }: Props) {
   if (!appointment) return null;
-  const apptDate = new Date(appointment.date + "T" + appointment.startTime);
-  const isPast = apptDate < new Date();
+  const appointmentDate = new Date(appointment.date + "T" + appointment.startTime);
+  const isPast = appointmentDate < new Date();
 
   return (
     <div

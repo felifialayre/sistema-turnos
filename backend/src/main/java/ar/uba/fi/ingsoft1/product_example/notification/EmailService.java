@@ -38,10 +38,10 @@ public class EmailService {
             );
 
             mailSender.send(message);
-            System.out.println("Email enviado exitosamente a: " + to);
+            System.out.println("Confirmation email sent to: " + to);
 
         } catch (MailException e) {
-            System.err.println("Error al enviar el email: " + e.getMessage());
+            System.err.println("Failed to send confirmation email: " + e.getMessage());
             e.printStackTrace();
         }
     }

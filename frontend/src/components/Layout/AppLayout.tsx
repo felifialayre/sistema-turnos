@@ -8,7 +8,7 @@ export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [unread] = useState(0);
-  const [showSide, setShowSide] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const navItems = [
     { to: "/", label: "Dashboard", icon: "🏠", ready: true },
@@ -31,27 +31,27 @@ export default function AppLayout() {
         </div>
       </div>
       <nav className="d-flex flex-column gap-1">
-        {navItems.map((it) =>
-          it.ready ? (
+        {navItems.map((item) =>
+          item.ready ? (
             <NavLink
-              key={it.to}
-              to={it.to}
-              end={it.to === "/"}
+              key={item.to}
+              to={item.to}
+              end={item.to === "/"}
               className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-              onClick={() => setShowSide(false)}
+              onClick={() => setIsSidebarOpen(false)}
             >
-              <span>{it.icon}</span>
-              <span>{it.label}</span>
-              {it.to === "/notificaciones" && unread > 0 && (
+              <span>{item.icon}</span>
+              <span>{item.label}</span>
+              {item.to === "/notificaciones" && unread > 0 && (
                 <span className="ms-auto chip" style={{ background: "var(--teal-200)", color: "#fff" }}>
                   {unread}
                 </span>
               )}
             </NavLink>
           ) : (
-            <span key={it.to} className="nav-link disabled" style={{ opacity: 0.4, cursor: "not-allowed" }}>
-              <span>{it.icon}</span>
-              <span>{it.label}</span>
+            <span key={item.to} className="nav-link disabled" style={{ opacity: 0.4, cursor: "not-allowed" }}>
+              <span>{item.icon}</span>
+              <span>{item.label}</span>
               <span className="ms-auto" style={{ fontSize: 10 }}>
                 Próximamente
               </span>
@@ -72,8 +72,8 @@ export default function AppLayout() {
       <div className="d-none d-lg-block">{sidebar}</div>
 
       <Offcanvas
-        show={showSide}
-        onHide={() => setShowSide(false)}
+        show={isSidebarOpen}
+        onHide={() => setIsSidebarOpen(false)}
         className="d-lg-none"
         style={{ background: "var(--navy-900)" }}
       >
@@ -82,7 +82,7 @@ export default function AppLayout() {
 
       <div className="flex-grow-1 d-flex flex-column" style={{ minWidth: 0 }}>
         <header className="app-topbar">
-          <button className="btn btn-link d-lg-none p-0 me-2" onClick={() => setShowSide(true)} aria-label="Abrir menú">
+          <button className="btn btn-link d-lg-none p-0 me-2" onClick={() => setIsSidebarOpen(true)} aria-label="Abrir menú">
             <span style={{ fontSize: 22 }}>☰</span>
           </button>
           <div className="fw-semibold">Hola, {user?.nombre} 👋</div>

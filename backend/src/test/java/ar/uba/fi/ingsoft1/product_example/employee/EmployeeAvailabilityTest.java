@@ -56,7 +56,7 @@ public class EmployeeAvailabilityTest {
         mockUser.setId(1L);
         mockUser.setUsername("prestador@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -78,7 +78,7 @@ public class EmployeeAvailabilityTest {
     }
 
     @Test
-    void testShouldDefineEmployeeAvailabilityDaysRangesAndBreaks() {
+    void definesEmployeeAvailabilityDaysRangesAndBreaks() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
 
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
@@ -99,7 +99,7 @@ public class EmployeeAvailabilityTest {
     }
 
     @Test
-    void testEndTimeShouldBeAfterStartTime() {
+    void rejectsEndTimeBeforeStartTime() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
 
@@ -116,7 +116,7 @@ public class EmployeeAvailabilityTest {
     }
 
     @Test
-    void testUpdatingScheduleShouldWarnAboutAppointmentsOutOfRange() {
+    void updatingScheduleWarnsAboutAppointmentsOutOfRange() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
 
         EmployeeAvailabilityConfig oldConfig = new EmployeeAvailabilityConfig(
@@ -146,7 +146,7 @@ public class EmployeeAvailabilityTest {
     }
 
     @Test
-    void testAppointmentOutOfRangeWarning() {
+    void warnsWhenAppointmentIsOutOfRange() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
 
         EmployeeAvailabilityConfig oldConfig = new EmployeeAvailabilityConfig(

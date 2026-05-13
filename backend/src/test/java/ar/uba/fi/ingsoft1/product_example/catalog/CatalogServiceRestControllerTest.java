@@ -30,10 +30,6 @@ class CatalogServiceRestControllerTest {
     @MockitoBean
     private CatalogServiceService catalogServiceService;
 
-    // ────────────────────────────────────────────────────────────────────────
-    // GET /catalog-services/{id}
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     @WithMockUser
     void getExistingServiceById() throws Exception {
@@ -66,10 +62,6 @@ class CatalogServiceRestControllerTest {
         mockMvc.perform(get("/catalog-services/1").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().is4xxClientError());
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // GET /catalog-services
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     @WithMockUser
@@ -116,10 +108,6 @@ class CatalogServiceRestControllerTest {
                         jsonPath("$.length()").value(0)
                 );
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // POST /catalog-services
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
@@ -256,10 +244,6 @@ class CatalogServiceRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // PATCH /catalog-services/{id}
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})

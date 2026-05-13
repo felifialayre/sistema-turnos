@@ -58,7 +58,7 @@ public class AppointmentBlockDayTest {
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -137,7 +137,7 @@ public class AppointmentBlockDayTest {
         when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
                 .thenReturn(List.of(appt1));
 
-        BlockDayDTO blockDto = new BlockDayDTO(futureDate, "Problemas técnicos con la luz", null);
+        BlockDayDTO blockDto = new BlockDayDTO(futureDate, "Power outage", null);
 
         appointmentService.blockDay(blockDto, true);
 
@@ -145,7 +145,7 @@ public class AppointmentBlockDayTest {
         Appointment cancelled = appointmentCaptor.getValue();
 
         assertTrue(cancelled.getCancelled());
-        assertEquals("Problemas técnicos con la luz", cancelled.getCancellationReason());
+        assertEquals("Power outage", cancelled.getCancellationReason());
     }
 
     @Test

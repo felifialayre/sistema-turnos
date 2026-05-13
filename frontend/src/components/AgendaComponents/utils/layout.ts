@@ -24,9 +24,9 @@ export function computeLayout<T extends TimeRangeItem>(
   const sorted = [...items].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
 
   const clusters: T[][] = [];
-  for (const appt of sorted) {
-    const start = timeToMinutes(appt.startTime);
-    const end = timeToMinutes(appt.endTime);
+  for (const item of sorted) {
+    const start = timeToMinutes(item.startTime);
+    const end = timeToMinutes(item.endTime);
     let placed = false;
     for (const cluster of clusters) {
       const overlapsAny = cluster.some((c) => {
@@ -35,12 +35,12 @@ export function computeLayout<T extends TimeRangeItem>(
         return start < cEnd && end > cStart;
       });
       if (overlapsAny) {
-        cluster.push(appt);
+        cluster.push(item);
         placed = true;
         break;
       }
     }
-    if (!placed) clusters.push([appt]);
+    if (!placed) clusters.push([item]);
   }
 
   for (const cluster of clusters) {
@@ -49,9 +49,9 @@ export function computeLayout<T extends TimeRangeItem>(
     );
     const colEnds: number[] = [];
     const cols: number[] = [];
-    for (const appt of clusterSorted) {
-      const start = timeToMinutes(appt.startTime);
-      const end = timeToMinutes(appt.endTime);
+    for (const item of clusterSorted) {
+      const start = timeToMinutes(item.startTime);
+      const end = timeToMinutes(item.endTime);
       let assigned = -1;
       for (let c = 0; c < colEnds.length; c++) {
         if (colEnds[c] <= start) {
@@ -67,8 +67,8 @@ export function computeLayout<T extends TimeRangeItem>(
       cols.push(assigned);
     }
     const totalCols = colEnds.length;
-    clusterSorted.forEach((appt, i) => {
-      result.set(appt.id, { col: cols[i], totalCols });
+    clusterSorted.forEach((item, i) => {
+      result.set(item.id, { col: cols[i], totalCols });
     });
   }
 

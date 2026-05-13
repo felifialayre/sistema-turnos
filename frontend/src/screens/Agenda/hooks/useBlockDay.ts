@@ -76,7 +76,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
       return;
     }
 
-    const empId = getEmployeeId();
+    const employeeId = getEmployeeId();
     setBlockLoading(true);
     try {
       await appointmentsApi.createBlockedTimeRange({
@@ -84,7 +84,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
         startTime: rangeStart,
         endTime: rangeEnd,
         reason: blockReason || undefined,
-        employeeId: empId,
+        employeeId,
       });
       onChanged();
     } catch (err) {
@@ -123,21 +123,21 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     setBlockLoading(true);
     setBlockError(null);
 
-    const empId = getEmployeeId();
+    const employeeId = getEmployeeId();
 
     try {
       await appointmentsApi.blockDay(
         {
           date: blockingDay,
           reason: blockReason,
-          employeeId: empId,
+          employeeId,
         },
         cancelExisting,
       );
 
       await onChanged();
 
-      const freshPreview = await appointmentsApi.previewBlockDay(blockingDay, empId);
+      const freshPreview = await appointmentsApi.previewBlockDay(blockingDay, employeeId);
 
       setBlockPreview(freshPreview);
 
@@ -146,7 +146,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
       close();
     } catch (err) {
       try {
-        const fresh = await appointmentsApi.previewBlockDay(blockingDay, empId);
+        const fresh = await appointmentsApi.previewBlockDay(blockingDay, employeeId);
 
         setBlockPreview(fresh);
 
@@ -163,8 +163,8 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     if (!blockingDay) return;
     setBlockError(null);
     try {
-      const empId = getEmployeeId();
-      await appointmentsApi.unblockDay(blockingDay, empId);
+      const employeeId = getEmployeeId();
+      await appointmentsApi.unblockDay(blockingDay, employeeId);
       onChanged();
       await refetchPreview();
     } catch (err) {
@@ -172,7 +172,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     }
   };
 
-  // Si la pestaña "existing" queda vacía, volvemos a "create"
+  // Keep the active tab valid when there are no existing blocks left.
   useEffect(() => {
     if (!blockingDay || blockTab !== "existing") return;
     const day = blockedDetailsByDate[blockingDay] ?? [];
@@ -180,7 +180,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     if (day.length === 0 && ranges.length === 0) setBlockTab("create");
   }, [blockingDay, blockTab, blockedDetailsByDate, blockedRangesByDate]);
 
-  // Refetch del preview al cambiar de empleado seleccionado
+  // Refresh the preview when the selected employee changes.
   useEffect(() => {
     setBlockError(null);
 

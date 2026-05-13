@@ -29,7 +29,7 @@ public class TelegramBotService {
     public void pollTelegramUpdates() {
         if (botToken == null || botToken.isEmpty()) return;
 
-        //We ask Telegram if there are new messages
+        // Ask Telegram for new incoming messages.
         String url = "https://api.telegram.org/bot" + botToken + "/getUpdates?offset=" + (lastUpdateId + 1) + "&timeout=2";
 
         try {
@@ -53,7 +53,7 @@ public class TelegramBotService {
                 }
             }
         } catch (Exception e) {
-            System.err.println("Error consultando a Telegram: " + e.getMessage());
+            System.err.println("Failed to poll Telegram updates: " + e.getMessage());
         }
     }
 
@@ -61,17 +61,16 @@ public class TelegramBotService {
     private void handleIncomingMessage(Long chatId, String text) {
         String responseText = "¡Hola! Soy el bot de la plataforma. Para comunicarte con un prestador, necesitás usar su link personalizado.";
 
-        //We check if the message is a /start command with parameter
+        // Check if the message is a /start command with a token parameter.
         if (text.startsWith("/start ")) {
             String token = text.replace("/start ", "").trim();
             
             try {
-                //We look for the lender by its token
-                User prestador = userRepository.findByTelegramToken(token).orElse(null);                
-                if (prestador != null) {
-                    responseText = "¡Hola! Bienvenido/a a la agenda de *" + prestador.getNombre() + "*.\n\n" +
+                User provider = userRepository.findByTelegramToken(token).orElse(null);
+                if (provider != null) {
+                    responseText = "¡Hola! Bienvenido/a a la agenda de *" + provider.getNombre() + "*.\n\n" +
                                    "Podés ver los servicios disponibles y reservar tu turno ingresando a este link:\n" +
-                                   prestador.getPublicBookingUrl();
+                                   provider.getPublicBookingUrl();
                 } else {
                     responseText = "Ups, el link que usaste no corresponde a ningún prestador válido o fue dado de baja.";
                 }
@@ -94,7 +93,7 @@ public class TelegramBotService {
         try {
             restTemplate.postForObject(url, body, Map.class);
         } catch (Exception e) {
-            System.err.println("Error enviando mensaje de Telegram: " + e.getMessage());
+            System.err.println("Failed to send Telegram message: " + e.getMessage());
         }
     }
 }

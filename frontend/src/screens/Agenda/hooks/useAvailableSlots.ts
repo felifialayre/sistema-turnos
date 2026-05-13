@@ -37,7 +37,9 @@ export function useAvailableSlots({
     scheduleApi
       .getByService(String(catalogServiceId))
       .then((configs) => {
-        const days = configs.filter((c) => c.active).map((c) => (c.dayOfWeek === 7 ? 0 : c.dayOfWeek));
+        const days = configs
+          .filter((config) => config.active)
+          .map((config) => (config.dayOfWeek === 7 ? 0 : config.dayOfWeek));
         setActiveDays(days);
       })
       .catch(() => setActiveDays([]));
@@ -60,7 +62,9 @@ export function useAvailableSlots({
       const hasAvailableEmployee = employees.some((employee) => {
         const id = String(employee.id);
         const isAssigned = employeeServiceIds[id]?.includes(String(catalogServiceId));
-        const isAvailable = employeeAvailability[id]?.some((c) => c.dayOfWeek === selectedDay && c.active);
+        const isAvailable = employeeAvailability[id]?.some(
+          (config) => config.dayOfWeek === selectedDay && config.active,
+        );
         return isAssigned && isAvailable;
       });
       if (!hasAvailableEmployee) {

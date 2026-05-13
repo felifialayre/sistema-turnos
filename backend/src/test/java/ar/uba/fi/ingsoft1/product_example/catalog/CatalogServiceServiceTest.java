@@ -69,8 +69,8 @@ class CatalogServiceServiceTest {
         catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository);
     }
 
-    private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {
-        JwtUserDetails principal = new JwtUserDetails(email, role, rubro, nombre);
+    private void mockSecurityContext(String email, UserRole role, String category, String displayName) {
+        JwtUserDetails principal = new JwtUserDetails(email, role, category, displayName);
         Authentication auth = mock(Authentication.class);
         when(auth.getPrincipal()).thenReturn(principal);
         SecurityContext ctx = mock(SecurityContext.class);

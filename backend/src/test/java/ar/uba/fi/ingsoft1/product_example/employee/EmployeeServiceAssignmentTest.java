@@ -57,7 +57,7 @@ public class EmployeeServiceAssignmentTest {
         mockUser.setId(1L);
         mockUser.setUsername("gestor@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("gestor@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("gestor@test.com", UserRole.ADMIN, "Peluquería", "Gestor de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -87,7 +87,7 @@ public class EmployeeServiceAssignmentTest {
     }
 
     @Test
-    void testShouldAssignActiveServicesToEmployee() {
+    void assignsActiveServicesToEmployee() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
                 .thenReturn(Optional.of(mockEmployee));
         when(catalogServiceRepository.findByIdAndUser(100L, mockUser))
@@ -104,7 +104,7 @@ public class EmployeeServiceAssignmentTest {
     }
 
     @Test
-    void testShouldFailToAssignInactiveServices() {
+    void failsWhenAssigningInactiveServices() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
                 .thenReturn(Optional.of(mockEmployee));
         when(catalogServiceRepository.findByIdAndUser(200L, mockUser))
@@ -121,7 +121,7 @@ public class EmployeeServiceAssignmentTest {
     }
 
     @Test
-    void testUpdatingAssignmentsShouldNotCancelAppointments() {
+    void updatingAssignmentsDoesNotCancelAppointments() {
         mockEmployee.getAssignedServices().add(mockActiveService);
         
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
@@ -148,7 +148,7 @@ public class EmployeeServiceAssignmentTest {
     }
 
     @Test
-    void testRemovingServiceWithFutureAppointmentsShouldReturnWarning() {
+    void removingServiceWithFutureAppointmentsReturnsWarning() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
                 .thenReturn(Optional.of(mockEmployee));
         when(catalogServiceRepository.findByIdAndUser(100L, mockUser))

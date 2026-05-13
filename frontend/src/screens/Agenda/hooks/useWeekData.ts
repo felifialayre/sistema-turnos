@@ -23,31 +23,31 @@ export function useWeekData(weekStart: Date, weekEnd: Date, employeeFilter: stri
     const from = toDateString(weekStart);
     const to = toDateString(weekEnd);
 
-    let empId: number | null = null;
+    let employeeId: number | null = null;
     if (employeeFilter !== "todos" && employeeFilter !== "prestador") {
       const parsed = Number(employeeFilter);
-      if (Number.isFinite(parsed)) empId = parsed;
+      if (Number.isFinite(parsed)) employeeId = parsed;
     }
 
     Promise.all([
       appointmentsApi.getByRange(from, to),
-      appointmentsApi.getBlockedDays(from, to, empId),
+      appointmentsApi.getBlockedDays(from, to, employeeId),
       appointmentsApi.getBlockedDayDetails(from, to),
       appointmentsApi.getBlockedTimeRanges(from, to, null),
     ])
-      .then(([appts, blocked, details, ranges]) => {
-        setAppointments(appts);
+      .then(([appointmentsResponse, blocked, details, ranges]) => {
+        setAppointments(appointmentsResponse);
         setBlockedDays(new Set(blocked));
 
         const byDate: Record<string, BlockedDayDetail[]> = {};
-        for (const d of details) {
-          (byDate[d.date] ??= []).push(d);
+        for (const detail of details) {
+          (byDate[detail.date] ??= []).push(detail);
         }
         setBlockedDetailsByDate(byDate);
 
         const rangesByDate: Record<string, BlockedTimeRange[]> = {};
-        for (const r of ranges) {
-          (rangesByDate[r.date] ??= []).push(r);
+        for (const range of ranges) {
+          (rangesByDate[range.date] ??= []).push(range);
         }
         setBlockedRangesByDate(rangesByDate);
       })
