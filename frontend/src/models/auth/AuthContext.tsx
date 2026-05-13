@@ -22,7 +22,7 @@ interface TokenResponse {
   refreshToken?: string;
 }
 
-interface AuthCtx {
+interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
@@ -41,7 +41,7 @@ export interface SignupPayload {
   role?: UserRole;
 }
 
-const Ctx = createContext<AuthCtx | null>(null);
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 function clearStoredSession() {
   localStorage.removeItem(LS_ACCESS);
@@ -58,7 +58,7 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
     const json = decodeURIComponent(
       atob(paddedBase64)
         .split("")
-        .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+        .map((character) => "%" + character.charCodeAt(0).toString(16).padStart(2, "0"))
         .join(""),
     );
     return JSON.parse(json) as Record<string, unknown>;
@@ -130,19 +130,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-  const persist = (u: SessionUser, tk: TokenResponse) => {
-    localStorage.setItem(LS_ACCESS, tk.accessToken);
-    if (tk.refreshToken) localStorage.setItem(LS_REFRESH, tk.refreshToken);
-    localStorage.setItem(LS_USER, JSON.stringify(u));
-    setUser(u);
+  const persist = (sessionUser: SessionUser, tokenResponse: TokenResponse) => {
+    localStorage.setItem(LS_ACCESS, tokenResponse.accessToken);
+    if (tokenResponse.refreshToken) localStorage.setItem(LS_REFRESH, tokenResponse.refreshToken);
+    localStorage.setItem(LS_USER, JSON.stringify(sessionUser));
+    setUser(sessionUser);
   };
 
   const login = useCallback(async (username: string, password: string) => {
     setLoading(true);
     try {
-      const tk = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
-      const u = parseToken(tk.accessToken);
-      persist(u, tk);
+      const tokenResponse = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
+      const sessionUser = parseToken(tokenResponse.accessToken);
+      persist(sessionUser, tokenResponse);
     } finally {
       setLoading(false);
     }
@@ -181,20 +181,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const loginWithTokens = useCallback((accessToken: string, refreshToken: string) => {
-    const u = parseToken(accessToken);
-    persist(u, { accessToken, refreshToken });
+    const sessionUser = parseToken(accessToken);
+    persist(sessionUser, { accessToken, refreshToken });
   }, []);
 
-  const value = useMemo<AuthCtx>(
+  const value = useMemo<AuthContextValue>(
     () => ({ user, loading, login, signup, logout, updateUser, updateHasEmployees, loginWithTokens }),
     [user, loading, login, signup, logout, updateUser, updateHasEmployees, loginWithTokens],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  const v = useContext(Ctx);
-  if (!v) throw new Error("useAuth fuera de AuthProvider");
-  return v;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth fuera de AuthProvider");
+  return context;
 }

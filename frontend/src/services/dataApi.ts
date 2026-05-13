@@ -10,6 +10,6 @@ export const notificationsApi = {
   markAllRead: () => api.post("/notifications/read-all"),
   async unreadCount(): Promise<number> {
     const list = await notificationsApi.list();
-    return list.filter((n) => !n.read).length;
+    return list.filter((notification) => !notification.read).length;
   },
 };

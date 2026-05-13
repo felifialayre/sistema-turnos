@@ -18,15 +18,15 @@ export const employeesApi = {
   list: () => api.get<Employee[]>("/employees"),
 
   create: async (data: Omit<Employee, "id" | "active" | "providerProfile">) => {
-    const res = await api.post<Employee>("/employees", data);
+    const response = await api.post<Employee>("/employees", data);
     syncEmployees();
-    return res;
+    return response;
   },
 
   update: async (id: string, patch: Partial<Employee>) => {
-    const res = await api.patch<Employee>(`/employees/${id}`, patch);
+    const response = await api.patch<Employee>(`/employees/${id}`, patch);
     syncEmployees();
-    return res;
+    return response;
   },
 
   assignedServices: (id: string) => api.get<Service[]>(`/employees/${id}/services`),
@@ -34,23 +34,23 @@ export const employeesApi = {
   providerProfile: () => api.get<Employee>("/employees/provider-profile"),
 
   activateProviderProfile: async () => {
-    const res = await api.patch<Employee>("/employees/provider-profile/activate");
+    const response = await api.patch<Employee>("/employees/provider-profile/activate");
     syncEmployees();
-    return res;
+    return response;
   },
 
   deactivateProviderProfile: async () => {
-    const res = await api.patch<Employee>("/employees/provider-profile/deactivate");
+    const response = await api.patch<Employee>("/employees/provider-profile/deactivate");
     syncEmployees();
-    return res;
+    return response;
   },
 
   replaceAssignedServices: async (id: string, serviceIds: string[]) => {
-    const res = await api.patch<Service[]>(`/employees/${id}/services`, {
+    const response = await api.patch<Service[]>(`/employees/${id}/services`, {
       serviceIds: serviceIds.map(Number),
     });
     syncEmployees();
-    return res;
+    return response;
   },
 
   removalImpact: (employeeId: string, serviceId: string) =>
@@ -59,29 +59,29 @@ export const employeesApi = {
   availability: (id: string) => api.get<EmployeeAvailabilityConfig[]>(`/employees/${id}/availability`),
 
   updateAvailability: async (id: string, data: EmployeeAvailabilityConfig[]) => {
-    const res = await api.put<EmployeeAvailabilityConfig[]>(`/employees/${id}/availability`, data);
+    const response = await api.put<EmployeeAvailabilityConfig[]>(`/employees/${id}/availability`, data);
     syncEmployees();
-    return res;
+    return response;
   },
 
   availabilityImpact: (id: string, data: EmployeeAvailabilityConfig[]) =>
     api.post<EmployeeAvailabilityImpact>(`/employees/${id}/availability/impact`, data),
 
   activate: async (id: string) => {
-    const res = await api.patch<Employee>(`/employees/${id}/activate`);
+    const response = await api.patch<Employee>(`/employees/${id}/activate`);
     syncEmployees();
-    return res;
+    return response;
   },
 
   deactivate: async (id: string) => {
-    const res = await api.patch<Employee>(`/employees/${id}/deactivate`);
+    const response = await api.patch<Employee>(`/employees/${id}/deactivate`);
     syncEmployees();
-    return res;
+    return response;
   },
 
   del: async (id: string) => {
-    const res = await api.del(`/employees/${id}`);
+    const response = await api.del(`/employees/${id}`);
     syncEmployees();
-    return res;
+    return response;
   },
 };
