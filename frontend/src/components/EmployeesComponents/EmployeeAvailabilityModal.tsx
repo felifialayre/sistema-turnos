@@ -1,12 +1,8 @@
 import { Alert, Modal } from "react-bootstrap";
 
-import type {
-  Employee,
-  EmployeeAvailabilityConfig,
-  EmployeeAvailabilityImpact,
-} from "@/services/types";
+import type { Employee, EmployeeAvailabilityConfig, EmployeeAvailabilityImpact } from "@/services/types";
 
-import { dayLabels, formatDate } from "../utils";
+import { dayLabels, formatDate } from "./utils/utils";
 
 interface Props {
   employee: Employee | null;
@@ -50,8 +46,8 @@ export function EmployeeAvailabilityModal({
         {impact && impact.affectedFutureAppointments > 0 && (
           <Alert variant="warning" className="py-2" style={{ fontSize: 13 }}>
             <div className="fw-medium mb-2">
-              Este cambio dejaría {impact.affectedFutureAppointments} turno(s) futuro(s) fuera de
-              disponibilidad. Los turnos no se cancelan.
+              Este cambio dejaría {impact.affectedFutureAppointments} turno(s) futuro(s) fuera de disponibilidad. Los
+              turnos no se cancelan.
             </div>
             <div className="d-grid gap-2">
               {impact.appointmentsOutsideAvailability.map((a) => (
@@ -86,48 +82,46 @@ export function EmployeeAvailabilityModal({
                         type="checkbox"
                         checked={config.active}
                         disabled={disabled}
-                        onChange={(e) =>
-                          onUpdate(config.dayOfWeek, { active: e.target.checked })
-                        }
+                        onChange={(e) => onUpdate(config.dayOfWeek, { active: e.target.checked })}
                       />
                       {dayLabels[config.dayOfWeek - 1]}
                     </label>
                   </div>
                   <div className="col-6 col-md-3">
-                    <label className="form-label mb-1" style={{ fontSize: 11 }}>Inicio</label>
+                    <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                      Inicio
+                    </label>
                     <input
                       type="time"
                       className="form-control"
                       value={config.startTime.slice(0, 5)}
                       disabled={!config.active || disabled}
-                      onChange={(e) =>
-                        onUpdate(config.dayOfWeek, { startTime: `${e.target.value}:00` })
-                      }
+                      onChange={(e) => onUpdate(config.dayOfWeek, { startTime: `${e.target.value}:00` })}
                     />
                   </div>
                   <div className="col-6 col-md-3">
-                    <label className="form-label mb-1" style={{ fontSize: 11 }}>Fin</label>
+                    <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                      Fin
+                    </label>
                     <input
                       type="time"
                       className="form-control"
                       value={config.endTime.slice(0, 5)}
                       disabled={!config.active || disabled}
-                      onChange={(e) =>
-                        onUpdate(config.dayOfWeek, { endTime: `${e.target.value}:00` })
-                      }
+                      onChange={(e) => onUpdate(config.dayOfWeek, { endTime: `${e.target.value}:00` })}
                     />
                   </div>
                   <div className="col-12 col-md-3">
-                    <label className="form-label mb-1" style={{ fontSize: 11 }}>Pausa</label>
+                    <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                      Pausa
+                    </label>
                     <input
                       type="number"
                       min={0}
                       className="form-control"
                       value={config.pauseMinutes}
                       disabled={disabled}
-                      onChange={(e) =>
-                        onUpdate(config.dayOfWeek, { pauseMinutes: Number(e.target.value) })
-                      }
+                      onChange={(e) => onUpdate(config.dayOfWeek, { pauseMinutes: Number(e.target.value) })}
                     />
                   </div>
                 </div>
@@ -146,19 +140,8 @@ export function EmployeeAvailabilityModal({
         >
           Cerrar
         </button>
-        <button
-          type="button"
-          className="btn-teal"
-          onClick={onSave}
-          disabled={loading || disabled}
-        >
-          {saving
-            ? "Guardando..."
-            : checkingImpact
-              ? "Consultando..."
-              : impact
-                ? "Guardar de todos modos"
-                : "Guardar"}
+        <button type="button" className="btn-teal" onClick={onSave} disabled={loading || disabled}>
+          {saving ? "Guardando..." : checkingImpact ? "Consultando..." : impact ? "Guardar de todos modos" : "Guardar"}
         </button>
       </Modal.Footer>
     </Modal>

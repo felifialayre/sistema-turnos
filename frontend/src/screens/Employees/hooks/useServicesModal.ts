@@ -4,7 +4,7 @@ import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
 import type { Employee, Service } from "@/services/types";
 
-import { getErrorMessage } from "../../../components/utils";
+import { getErrorMessage } from "../../../components/EmployeesComponents/utils/utils";
 
 export function useServicesModal() {
   const [employee, setEmployee] = useState<Employee | null>(null);

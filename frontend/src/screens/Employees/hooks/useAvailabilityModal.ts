@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { employeesApi } from "@/services/employeesApi";
 import type { Employee, EmployeeAvailabilityConfig, EmployeeAvailabilityImpact } from "@/services/types";
 
-import { dayLabels, getErrorMessage } from "../../../components/utils";
+import { dayLabels, getErrorMessage } from "../../../components/EmployeesComponents/utils/utils";
 
 export function useAvailabilityModal() {
   const [employee, setEmployee] = useState<Employee | null>(null);

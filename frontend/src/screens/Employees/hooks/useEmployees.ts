@@ -3,7 +3,12 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
 import type { Employee } from "@/services/types";
 
-import { emptyForm, getErrorMessage, isValidContact, type FormState } from "../../../components/utils";
+import {
+  type FormState,
+  emptyForm,
+  getErrorMessage,
+  isValidContact,
+} from "../../../components/EmployeesComponents/utils/utils";
 
 export function useEmployees() {
   const [items, setItems] = useState<Employee[]>([]);

@@ -1,7 +1,7 @@
 import { type FormEvent } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
-import type { FormState } from "../utils";
+import type { FormState } from "./utils/utils";
 
 interface Props {
   show: boolean;
@@ -14,22 +14,11 @@ interface Props {
   onSubmit: (e: FormEvent) => void;
 }
 
-export function EmployeeFormModal({
-  show,
-  editing,
-  form,
-  error,
-  loading,
-  onChange,
-  onClose,
-  onSubmit,
-}: Props) {
+export function EmployeeFormModal({ show, editing, form, error, loading, onChange, onClose, onSubmit }: Props) {
   return (
     <Modal show={show} onHide={onClose} centered>
       <Modal.Header closeButton>
-        <Modal.Title style={{ fontSize: 18 }}>
-          {editing ? "Editar persona" : "Nueva persona"}
-        </Modal.Title>
+        <Modal.Title style={{ fontSize: 18 }}>{editing ? "Editar persona" : "Nueva persona"}</Modal.Title>
       </Modal.Header>
       <form onSubmit={onSubmit}>
         <Modal.Body>
@@ -39,7 +28,9 @@ export function EmployeeFormModal({
             </Alert>
           )}
           <div className="mb-3">
-            <label className="form-label" style={{ fontSize: 12 }}>Nombre</label>
+            <label className="form-label" style={{ fontSize: 12 }}>
+              Nombre
+            </label>
             <input
               className="form-control"
               value={form.name}
@@ -48,7 +39,9 @@ export function EmployeeFormModal({
             />
           </div>
           <div className="mb-3">
-            <label className="form-label" style={{ fontSize: 12 }}>Rol</label>
+            <label className="form-label" style={{ fontSize: 12 }}>
+              Rol
+            </label>
             <input
               className="form-control"
               value={form.role}
@@ -57,7 +50,9 @@ export function EmployeeFormModal({
             />
           </div>
           <div>
-            <label className="form-label" style={{ fontSize: 12 }}>Contacto</label>
+            <label className="form-label" style={{ fontSize: 12 }}>
+              Contacto
+            </label>
             <input
               className="form-control"
               value={form.contact}
@@ -68,12 +63,7 @@ export function EmployeeFormModal({
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <button
-            type="button"
-            className="btn btn-link"
-            style={{ color: "var(--gray-600)" }}
-            onClick={onClose}
-          >
+          <button type="button" className="btn btn-link" style={{ color: "var(--gray-600)" }} onClick={onClose}>
             Cancelar
           </button>
           <button type="submit" className="btn-teal" disabled={loading}>
