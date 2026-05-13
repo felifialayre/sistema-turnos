@@ -3,11 +3,11 @@ import { Alert } from "react-bootstrap";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
-function copyToClipboard(text: string, cb: () => void) {
+function copyToClipboard(text: string, onCopied: () => void) {
   navigator.clipboard
     .writeText(text)
-    .then(cb)
-    .catch(() => cb());
+    .then(onCopied)
+    .catch(() => onCopied());
 }
 
 export default function TelegramPage() {
@@ -24,7 +24,7 @@ export default function TelegramPage() {
     setLoading(true);
     setError(null);
     try {
-      await new Promise((r) => setTimeout(r, 800)); // simulated
+      await new Promise((resolve) => setTimeout(resolve, 800)); // Simulated until the real integration exists.
       updateUser?.({ telegramBotLink: `t.me/turnosapp_bot?start=${token.trim().slice(0, 8)}` });
       setToken("");
     } catch {
@@ -58,7 +58,7 @@ export default function TelegramPage() {
         )}
 
         {isLinked ? (
-          /* ── Status: bot linked ── */
+          /* Bot linked status */
           <>
             <Alert variant="success" className="py-2 mb-3" style={{ fontSize: 13 }}>
               Bot vinculado correctamente. Tus clientes ya pueden escribirte.
@@ -125,7 +125,7 @@ export default function TelegramPage() {
             </div>
           </>
         ) : (
-          /* ── Status: bot not linked ── */
+          /* Bot not linked status */
           <>
             <p style={{ fontSize: 14, color: "var(--gray-600)" }} className="mb-3">
               Pegá el token de tu bot de Telegram (lo conseguís hablando con <strong>@BotFather</strong> en Telegram).
@@ -162,7 +162,7 @@ export default function TelegramPage() {
                 className="form-control"
                 placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
                 value={token}
-                onChange={(e) => setToken(e.target.value)}
+                onChange={(event) => setToken(event.target.value)}
                 disabled={loading}
               />
             </div>

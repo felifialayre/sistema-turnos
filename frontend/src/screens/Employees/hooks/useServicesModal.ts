@@ -24,8 +24,12 @@ export function useServicesModal() {
 
     Promise.all([servicesApi.list(), employeesApi.assignedServices(employee.id)])
       .then(([services, assignedServices]) => {
-        setCatalogServices(services.filter((s) => s.active).sort((a, b) => a.name.localeCompare(b.name)));
-        const ids = new Set(assignedServices.map((s) => s.id));
+        setCatalogServices(
+          services
+            .filter((service) => service.active)
+            .sort((firstService, secondService) => firstService.name.localeCompare(secondService.name)),
+        );
+        const ids = new Set(assignedServices.map((service) => service.id));
         setAssignedServiceIds(ids);
         setOriginalAssignedServiceIds(ids);
       })
@@ -33,7 +37,7 @@ export function useServicesModal() {
       .finally(() => setLoading(false));
   }, [employee]);
 
-  const open = (e: Employee) => setEmployee(e);
+  const open = (employee: Employee) => setEmployee(employee);
   const close = () => setEmployee(null);
 
   const toggleService = async (serviceId: string) => {

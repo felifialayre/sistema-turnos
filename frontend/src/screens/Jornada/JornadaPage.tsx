@@ -5,45 +5,45 @@ import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
 import { servicesApi, LS_SERVICES_SYNC } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
 
-const DAYS_ES = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const DAY_LABELS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
 function generatePreviewSlots(start: string, end: string, duration: number, pause: number, 
   hasBreak: boolean, breakStart: string, breakEnd: string) {
 
   const slots: string[] = [];
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
+  const [startHour, startMinute] = start.split(":").map(Number);
+  const [endHour, endMinute] = end.split(":").map(Number);
 
-  let currentMinutes = sh * 60 + sm;
-  const endMinutes = eh * 60 + em;
+  let currentMinutes = startHour * 60 + startMinute;
+  const endMinutes = endHour * 60 + endMinute;
 
-  let bStartMin = 0;
-  let bEndMin = 0;
+  let breakStartMinutes = 0;
+  let breakEndMinutes = 0;
   if (hasBreak && breakStart && breakEnd) {
-    const [bsh, bsm] = breakStart.split(":").map(Number);
-    const [beh, bem] = breakEnd.split(":").map(Number);
-    bStartMin = bsh * 60 + bsm;
-    bEndMin = beh * 60 + bem;
+    const [breakStartHour, breakStartMinute] = breakStart.split(":").map(Number);
+    const [breakEndHour, breakEndMinute] = breakEnd.split(":").map(Number);
+    breakStartMinutes = breakStartHour * 60 + breakStartMinute;
+    breakEndMinutes = breakEndHour * 60 + breakEndMinute;
   }
 
   while (currentMinutes + duration <= endMinutes) {
     const slotEndMinutes = currentMinutes + duration;
 
-    if (hasBreak && currentMinutes < bEndMin && slotEndMinutes > bStartMin) {
-      currentMinutes = bEndMin;
+    if (hasBreak && currentMinutes < breakEndMinutes && slotEndMinutes > breakStartMinutes) {
+      currentMinutes = breakEndMinutes;
       continue; 
     }
 
-    const hh = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
-    const mm = (currentMinutes % 60).toString().padStart(2, "0");
-    slots.push(`${hh}:${mm}`);
+    const hour = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
+    const minute = (currentMinutes % 60).toString().padStart(2, "0");
+    slots.push(`${hour}:${minute}`);
 
     currentMinutes += duration + pause;
   }
   return slots;
 }
 
-export default function JornadaPage() {
+export default function WorkdayPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [errorServices, setErrorServices] = useState<string | null>(null);
@@ -59,8 +59,8 @@ export default function JornadaPage() {
   const loadServices = useCallback(() => {
     servicesApi
       .list()
-      .then((res) => {
-        setServices(res);
+      .then((response) => {
+        setServices(response);
         setLoadingServices(false);
       })
       .catch(() => {
@@ -72,8 +72,8 @@ export default function JornadaPage() {
   useEffect(() => {
     loadServices();
 
-    const handleSync = (e: StorageEvent) => {
-      if (e.key === LS_SERVICES_SYNC) {
+    const handleSync = (event: StorageEvent) => {
+      if (event.key === LS_SERVICES_SYNC) {
         loadServices();
       }
     };
@@ -95,8 +95,8 @@ export default function JornadaPage() {
 
     scheduleApi
       .getByService(id)
-      .then((res) => {
-        setConfigs(res);
+      .then((response) => {
+        setConfigs(response);
         setLoadingSchedule(false);
       })
       .catch(() => {
@@ -110,7 +110,9 @@ export default function JornadaPage() {
     field: keyof ScheduleConfig,
     value: ScheduleConfig[keyof ScheduleConfig],
   ) => {
-    setConfigs((prev) => prev.map((c) => (c.dayOfWeek === dayOfWeek ? { ...c, [field]: value } : c)));
+    setConfigs((previousConfigs) =>
+      previousConfigs.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, [field]: value } : config)),
+    );
   };
 
   const handleSave = async () => {
@@ -120,12 +122,12 @@ export default function JornadaPage() {
     setSuccess(false);
 
     try {
-      const valid = configs.every((c) => {
-        if (!c.active) return true;
-        if (c.endTime <= c.startTime) return false;
-        if (c.hasBreak) {
-          if (c.breakEndTime <= c.breakStartTime) return false;
-          if (c.breakStartTime < c.startTime || c.breakEndTime > c.endTime) return false;
+      const valid = configs.every((config) => {
+        if (!config.active) return true;
+        if (config.endTime <= config.startTime) return false;
+        if (config.hasBreak) {
+          if (config.breakEndTime <= config.breakStartTime) return false;
+          if (config.breakStartTime < config.startTime || config.breakEndTime > config.endTime) return false;
         }
         return true;
       });
@@ -147,9 +149,9 @@ export default function JornadaPage() {
 
   if (loadingServices) return <div className="p-4">Cargando datos...</div>;
   
-  const sortedServices = [...services].sort((a, b) => {
-    if (a.active !== b.active) return a.active ? -1 : 1;
-    return a.name.localeCompare(b.name);
+  const sortedServices = [...services].sort((firstService, secondService) => {
+    if (firstService.active !== secondService.active) return firstService.active ? -1 : 1;
+    return firstService.name.localeCompare(secondService.name);
   });
 
   return (
@@ -178,31 +180,31 @@ export default function JornadaPage() {
         </div>
       ) : (
         <div className="d-flex flex-column gap-3">
-          {sortedServices.map((s) => (
-            <div key={s.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
+          {sortedServices.map((service) => (
+            <div key={service.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
               <div
                 className="p-3 d-flex justify-content-between align-items-center"
                 style={{
                   cursor: "pointer",
-                  background: selectedServiceId === s.id ? "var(--teal-50)" : "transparent",
+                  background: selectedServiceId === service.id ? "var(--teal-50)" : "transparent",
                   transition: "background 0.2s",
                 }}
-                onClick={() => handleSelectService(s.id)}
+                onClick={() => handleSelectService(service.id)}
               >
-                <div style={{ opacity: s.active ? 1 : 0.6 }}>
+                <div style={{ opacity: service.active ? 1 : 0.6 }}>
                   <div className="fw-bold" style={{ color: "var(--navy-900)", fontSize: 16 }}>
-                    {s.name}
+                    {service.name}
                   </div>
                   <div style={{ fontSize: 13, color: "var(--gray-600)" }}>
-                    {s.durationMinutes} min · ${s.price.toLocaleString("es-AR")}
+                    {service.durationMinutes} min · ${service.price.toLocaleString("es-AR")}
                   </div>
                 </div>
                 <div className="d-flex align-items-center gap-3">
-                  <span className={`chip ${s.active ? "" : "chip-muted"}`}>{s.active ? "Activo" : "Inactivo"}</span>
+                  <span className={`chip ${service.active ? "" : "chip-muted"}`}>{service.active ? "Activo" : "Inactivo"}</span>
                   <span
                     style={{
                       color: "var(--gray-400)",
-                      transform: selectedServiceId === s.id ? "rotate(180deg)" : "rotate(0deg)",
+                      transform: selectedServiceId === service.id ? "rotate(180deg)" : "rotate(0deg)",
                       transition: "transform 0.2s",
                     }}
                   >
@@ -211,7 +213,7 @@ export default function JornadaPage() {
                 </div>
               </div>
 
-              {selectedServiceId === s.id && (
+              {selectedServiceId === service.id && (
                 <div className="p-4 border-top" style={{ background: "#fff" }}>
                   {loadingSchedule ? (
                     <div className="text-center p-3" style={{ color: "var(--gray-400)" }}>
@@ -221,7 +223,7 @@ export default function JornadaPage() {
                     <>
                       <div className="d-flex justify-content-between align-items-center mb-4">
                         <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
-                          Horarios para {s.name}
+                          Horarios para {service.name}
                         </h5>
                         <button className="btn-teal" onClick={handleSave} disabled={saving}>
                           {saving ? "Guardando..." : "Guardar cambios"}
@@ -253,13 +255,13 @@ export default function JornadaPage() {
                                     type="checkbox"
                                     role="switch"
                                     checked={config.active}
-                                    onChange={(e) => handleChange(config.dayOfWeek, "active", e.target.checked)}
+                                    onChange={(event) => handleChange(config.dayOfWeek, "active", event.target.checked)}
                                   />
                                   <label
                                     className="form-check-label fw-medium"
                                     style={{ opacity: config.active ? 1 : 0.5 }}
                                   >
-                                    {DAYS_ES[config.dayOfWeek]}
+                                    {DAY_LABELS[config.dayOfWeek]}
                                   </label>
                                 </div>
                               </div>
@@ -278,8 +280,8 @@ export default function JornadaPage() {
                                       type="time"
                                       className="form-control"
                                       value={config.startTime.slice(0, 5)}
-                                      onChange={(e) =>
-                                        handleChange(config.dayOfWeek, "startTime", e.target.value + ":00")
+                                      onChange={(event) =>
+                                        handleChange(config.dayOfWeek, "startTime", event.target.value + ":00")
                                       }
                                     />
                                   </div>
@@ -289,8 +291,8 @@ export default function JornadaPage() {
                                       type="time"
                                       className="form-control"
                                       value={config.endTime.slice(0, 5)}
-                                      onChange={(e) =>
-                                        handleChange(config.dayOfWeek, "endTime", e.target.value + ":00")
+                                      onChange={(event) =>
+                                        handleChange(config.dayOfWeek, "endTime", event.target.value + ":00")
                                       }
                                     />
                                   </div>
@@ -299,8 +301,8 @@ export default function JornadaPage() {
                                     <select
                                       className="form-select"
                                       value={config.slotDurationMinutes}
-                                      onChange={(e) =>
-                                        handleChange(config.dayOfWeek, "slotDurationMinutes", Number(e.target.value))
+                                      onChange={(event) =>
+                                        handleChange(config.dayOfWeek, "slotDurationMinutes", Number(event.target.value))
                                       }
                                     >
                                       <option value={30}>30 min</option>
@@ -313,8 +315,8 @@ export default function JornadaPage() {
                                     <select
                                       className="form-select"
                                       value={config.pauseMinutes}
-                                      onChange={(e) =>
-                                        handleChange(config.dayOfWeek, "pauseMinutes", Number(e.target.value))
+                                      onChange={(event) =>
+                                        handleChange(config.dayOfWeek, "pauseMinutes", Number(event.target.value))
                                       }
                                     >
                                       <option value={0}>Sin pausa</option>
@@ -332,7 +334,7 @@ export default function JornadaPage() {
                                         type="checkbox"
                                         role="switch"
                                         checked={config.hasBreak}
-                                        onChange={(e) => handleChange(config.dayOfWeek, "hasBreak", e.target.checked)}
+                                        onChange={(event) => handleChange(config.dayOfWeek, "hasBreak", event.target.checked)}
                                       />
                                       <label className="form-check-label" style={{ fontSize: 13, color: "var(--navy-900)" }}>
                                         Añadir almuerzo/descanso
@@ -348,8 +350,8 @@ export default function JornadaPage() {
                                           type="time"
                                           className="form-control"
                                           value={config.breakStartTime?.slice(0, 5) || "13:00"}
-                                          onChange={(e) =>
-                                            handleChange(config.dayOfWeek, "breakStartTime", e.target.value + ":00")
+                                          onChange={(event) =>
+                                            handleChange(config.dayOfWeek, "breakStartTime", event.target.value + ":00")
                                           }
                                         />
                                       </div>
@@ -359,8 +361,8 @@ export default function JornadaPage() {
                                           type="time"
                                           className="form-control"
                                           value={config.breakEndTime?.slice(0, 5) || "14:00"}
-                                          onChange={(e) =>
-                                            handleChange(config.dayOfWeek, "breakEndTime", e.target.value + ":00")
+                                          onChange={(event) =>
+                                            handleChange(config.dayOfWeek, "breakEndTime", event.target.value + ":00")
                                           }
                                         />
                                       </div>
@@ -374,9 +376,9 @@ export default function JornadaPage() {
                                     </div>
                                     <div className="d-flex flex-wrap gap-2">
                                       {slots.length > 0 ? (
-                                        slots.map((s) => (
-                                          <span key={s} className="chip">
-                                            {s}
+                                        slots.map((slot) => (
+                                          <span key={slot} className="chip">
+                                            {slot}
                                           </span>
                                         ))
                                       ) : (

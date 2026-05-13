@@ -10,7 +10,7 @@ import LoginPage from "@/screens/Login/LoginPage";
 import SignupPage from "@/screens/Signup/SignupPage";
 import ServicesPage from "@/screens/Services/ServicesPage";
 import EmployeesPage from "@/screens/Employees/EmployeesPage";
-import JornadaPage from "@/screens/Jornada/JornadaPage";
+import WorkdayPage from "@/screens/Jornada/JornadaPage";
 import AgendaPage from "@/screens/Agenda/AgendaPage";
 import ClientsPage from "@/screens/Clients/ClientsPage";
 import NotificationsPage from "@/screens/Notifications/NotificationsPage";
@@ -54,7 +54,7 @@ export default function Navigation() {
         <Route path="/agenda" element={<AgendaPage />} />
         <Route path="/servicios" element={<ServicesPage />} />
         <Route path="/empleados" element={<EmployeesPage />} />
-        <Route path="/jornada" element={<JornadaPage />} />
+        <Route path="/jornada" element={<WorkdayPage />} />
         <Route path="/clientes" element={<ClientsPage />} />
         <Route path="/notificaciones" element={<NotificationsPage />} />
         <Route path="/telegram" element={<TelegramPage />} />

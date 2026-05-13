@@ -20,19 +20,19 @@ export function useEmployeesAgenda(hasEmployees: boolean) {
       return;
     }
 
-    const res = await employeesApi.list();
-    const active = res.filter((e) => e.active);
-    setEmployees(active);
+    const response = await employeesApi.list();
+    const activeEmployees = response.filter((employee) => employee.active);
+    setEmployees(activeEmployees);
 
     const assignments = await Promise.all(
-      active.map(async (employee) => {
+      activeEmployees.map(async (employee) => {
         const assigned = await employeesApi.assignedServices(employee.id);
-        return [String(employee.id), assigned.map((s) => String(s.id))] as const;
+        return [String(employee.id), assigned.map((service) => String(service.id))] as const;
       }),
     );
 
     const availabilityEntries = await Promise.all(
-      active.map(async (employee) => {
+      activeEmployees.map(async (employee) => {
         const availability = await employeesApi.availability(employee.id);
         return [employee.id, availability] as const;
       }),
@@ -47,8 +47,8 @@ export function useEmployeesAgenda(hasEmployees: boolean) {
   }, [load]);
 
   useEffect(() => {
-    const handleSync = (e: StorageEvent) => {
-      if (e.key === LS_EMPLOYEES_SYNC) load().catch(reset);
+    const handleSync = (event: StorageEvent) => {
+      if (event.key === LS_EMPLOYEES_SYNC) load().catch(reset);
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") load().catch(() => {});

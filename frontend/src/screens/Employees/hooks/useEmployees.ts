@@ -25,8 +25,8 @@ export function useEmployees() {
   useEffect(() => {
     reload().catch((err) => setError(getErrorMessage(err, "Error al cargar empleados")));
 
-    const handleSync = (e: StorageEvent) => {
-      if (e.key === LS_EMPLOYEES_SYNC) {
+    const handleSync = (event: StorageEvent) => {
+      if (event.key === LS_EMPLOYEES_SYNC) {
         reload().catch((err) => setError(getErrorMessage(err, "Error al cargar empleados")));
       }
     };
@@ -55,8 +55,8 @@ export function useEmployees() {
 
   const closeModal = () => setShowModal(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
@@ -133,9 +133,9 @@ export function useEmployees() {
     }
   };
 
-  const sortedItems = [...items].sort((a, b) => {
-    if (a.active !== b.active) return a.active ? -1 : 1;
-    return a.name.localeCompare(b.name);
+  const sortedItems = [...items].sort((firstEmployee, secondEmployee) => {
+    if (firstEmployee.active !== secondEmployee.active) return firstEmployee.active ? -1 : 1;
+    return firstEmployee.name.localeCompare(secondEmployee.name);
   });
 
   return {

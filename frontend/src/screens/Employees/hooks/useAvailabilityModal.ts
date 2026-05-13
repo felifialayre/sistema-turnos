@@ -23,12 +23,14 @@ export function useAvailabilityModal() {
 
     employeesApi
       .availability(employee.id)
-      .then((data) => setConfigs([...data].sort((a, b) => a.dayOfWeek - b.dayOfWeek)))
+      .then((data) =>
+        setConfigs([...data].sort((firstConfig, secondConfig) => firstConfig.dayOfWeek - secondConfig.dayOfWeek)),
+      )
       .catch((err) => setError(getErrorMessage(err, "Error al cargar disponibilidad")))
       .finally(() => setLoading(false));
   }, [employee]);
 
-  const open = (e: Employee) => setEmployee(e);
+  const open = (employee: Employee) => setEmployee(employee);
 
   const close = () => {
     setEmployee(null);
@@ -38,34 +40,38 @@ export function useAvailabilityModal() {
 
   const updateConfig = (dayOfWeek: number, patch: Partial<EmployeeAvailabilityConfig>) => {
     setImpact(null);
-    setConfigs((current) => current.map((c) => (c.dayOfWeek === dayOfWeek ? { ...c, ...patch } : c)));
+    setConfigs((current) =>
+      current.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, ...patch } : config)),
+    );
   };
 
   const validate = (): string | null => {
     const invalid = configs.find(
-      (c) => c.pauseMinutes < 0 || (c.active && (!c.startTime || !c.endTime || c.endTime <= c.startTime)),
+      (config) =>
+        config.pauseMinutes < 0 ||
+        (config.active && (!config.startTime || !config.endTime || config.endTime <= config.startTime)),
     );
     if (invalid) {
       return "Revisá que los horarios activos tengan fin posterior al inicio y pausa válida.";
     }
 
-    for (const c of configs) {
-      if (!c.active) continue;
-      const label = dayLabels[c.dayOfWeek - 1];
+    for (const config of configs) {
+      if (!config.active) continue;
+      const label = dayLabels[config.dayOfWeek - 1];
 
-      if (!c.startTime || !c.endTime) {
+      if (!config.startTime || !config.endTime) {
         return `Completá los horarios de inicio y fin para el ${label}.`;
       }
 
-      const [sH, sM] = c.startTime.split(":").map(Number);
-      const [eH, eM] = c.endTime.split(":").map(Number);
-      let durationMins = eH * 60 + eM - (sH * 60 + sM);
-      if (durationMins < 0) durationMins += 24 * 60;
+      const [startHour, startMinute] = config.startTime.split(":").map(Number);
+      const [endHour, endMinute] = config.endTime.split(":").map(Number);
+      let durationMinutes = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+      if (durationMinutes < 0) durationMinutes += 24 * 60;
 
-      if (durationMins === 0) return `El inicio y fin no pueden ser iguales en el ${label}.`;
-      if (c.pauseMinutes < 0) return `La pausa no puede ser negativa en el ${label}.`;
-      if (c.pauseMinutes >= durationMins) {
-        return `La pausa (${c.pauseMinutes} min) no puede ser mayor o igual a la duración del turno (${durationMins} min) en el ${label}.`;
+      if (durationMinutes === 0) return `El inicio y fin no pueden ser iguales en el ${label}.`;
+      if (config.pauseMinutes < 0) return `La pausa no puede ser negativa en el ${label}.`;
+      if (config.pauseMinutes >= durationMinutes) {
+        return `La pausa (${config.pauseMinutes} min) no puede ser mayor o igual a la duración del turno (${durationMinutes} min) en el ${label}.`;
       }
     }
     return null;

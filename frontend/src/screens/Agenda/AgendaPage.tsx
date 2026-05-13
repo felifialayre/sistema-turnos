@@ -27,7 +27,7 @@ export default function AgendaPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
-  const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [openBlockedInfo, setOpenBlockedInfo] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export default function AgendaPage() {
   useEffect(() => {
     servicesApi
       .list()
-      .then((res) => setServices(res.filter((s) => s.active)))
+      .then((response) => setServices(response.filter((service) => service.active)))
       .catch(() => setServices([]));
   }, []);
 
@@ -47,7 +47,7 @@ export default function AgendaPage() {
   const employeeColorMap = useMemo(() => {
     const map = new Map<number | null, number>();
     map.set(null, 0);
-    employees.forEach((e, i) => map.set(Number(e.id), (i + 1) % BLOCK_COLORS.length));
+    employees.forEach((employee, index) => map.set(Number(employee.id), (index + 1) % BLOCK_COLORS.length));
     return map;
   }, [employees]);
 
@@ -62,20 +62,20 @@ export default function AgendaPage() {
     reload: reloadWeek,
   } = useWeekData(weekStart, weekEnd, selectedEmployeeFilter);
 
-  const appt = useAppointmentForm(hasEmployees, () => {
+  const appointmentForm = useAppointmentForm(hasEmployees, () => {
     appointmentsApi.getByRange(toDateString(weekStart), toDateString(weekEnd)).then(setAppointments);
   });
 
   const handleFirstSlot = useCallback(
-    (slot: string) => appt.handleFormChange("startTime", slot + ":00"),
+    (slot: string) => appointmentForm.handleFormChange("startTime", slot + ":00"),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
   const { activeDays, availableSlots, loadingSlots } = useAvailableSlots({
-    catalogServiceId: appt.form.catalogServiceId,
-    date: appt.form.date,
-    assignedTo: appt.assignedTo,
+    catalogServiceId: appointmentForm.form.catalogServiceId,
+    date: appointmentForm.form.date,
+    assignedTo: appointmentForm.assignedTo,
     hasEmployees,
     employees,
     employeeServiceIds,
@@ -83,25 +83,25 @@ export default function AgendaPage() {
     onFirstSlot: handleFirstSlot,
   });
 
-  const selectedServiceId = appt.form.catalogServiceId ? String(appt.form.catalogServiceId) : "";
-  const selectedDayOfWeek = appt.form.date ? new Date(appt.form.date + "T00:00:00").getDay() || 7 : null;
+  const selectedServiceId = appointmentForm.form.catalogServiceId ? String(appointmentForm.form.catalogServiceId) : "";
+  const selectedDayOfWeek = appointmentForm.form.date ? new Date(appointmentForm.form.date + "T00:00:00").getDay() || 7 : null;
 
   const employeesForSelectedService = selectedServiceId
-    ? employees.filter((e) => {
-        if (!employeeServiceIds[String(e.id)]?.includes(selectedServiceId)) return false;
+    ? employees.filter((employee) => {
+        if (!employeeServiceIds[String(employee.id)]?.includes(selectedServiceId)) return false;
         if (!selectedDayOfWeek) return true;
         const selectedJsDay = selectedDayOfWeek === 7 ? 0 : selectedDayOfWeek;
         if (activeDays.length > 0 && !activeDays.includes(selectedJsDay)) return false;
-        return employeeAvailability[String(e.id)]?.some((c) => c.dayOfWeek === selectedDayOfWeek && c.active);
+        return employeeAvailability[String(employee.id)]?.some((config) => config.dayOfWeek === selectedDayOfWeek && config.active);
       })
     : [];
 
   useEffect(() => {
-    if (!appt.assignedTo || !selectedServiceId) return;
-    if (employeesForSelectedService.some((e) => String(e.id) === appt.assignedTo)) return;
-    appt.setAssignedTo("");
-    appt.handleFormChange("employeeId", undefined);
-  }, [appt.assignedTo, employeesForSelectedService, selectedServiceId]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!appointmentForm.assignedTo || !selectedServiceId) return;
+    if (employeesForSelectedService.some((employee) => String(employee.id) === appointmentForm.assignedTo)) return;
+    appointmentForm.setAssignedTo("");
+    appointmentForm.handleFormChange("employeeId", undefined);
+  }, [appointmentForm.assignedTo, employeesForSelectedService, selectedServiceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const block = useBlockDay({
     blockedDetailsByDate,
@@ -112,8 +112,8 @@ export default function AgendaPage() {
   useEffect(() => {
     if (!openBlockedInfo) return;
     const close = () => setOpenBlockedInfo(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
     };
     document.addEventListener("click", close);
     document.addEventListener("keydown", onKey);
@@ -127,33 +127,33 @@ export default function AgendaPage() {
     selectedEmployeeFilter === "todos"
       ? appointments
       : selectedEmployeeFilter === "prestador"
-        ? appointments.filter((a) => !a.employeeId)
-        : appointments.filter((a) => String(a.employeeId) === selectedEmployeeFilter);
+        ? appointments.filter((appointment) => !appointment.employeeId)
+        : appointments.filter((appointment) => String(appointment.employeeId) === selectedEmployeeFilter);
 
   let minHour = 7;
   let maxHour = 19;
-  filteredAppointments.forEach((a) => {
-    const startH = parseInt(a.startTime.split(":")[0], 10);
-    const endH = parseInt(a.endTime.split(":")[0], 10);
-    const endM = parseInt(a.endTime.split(":")[1], 10);
-    if (startH < minHour) minHour = startH;
-    const roundedEndH = endM > 0 ? endH + 1 : endH;
-    if (roundedEndH > maxHour) maxHour = roundedEndH;
+  filteredAppointments.forEach((appointment) => {
+    const startHour = parseInt(appointment.startTime.split(":")[0], 10);
+    const endHour = parseInt(appointment.endTime.split(":")[0], 10);
+    const endMinute = parseInt(appointment.endTime.split(":")[1], 10);
+    if (startHour < minHour) minHour = startHour;
+    const roundedEndHour = endMinute > 0 ? endHour + 1 : endHour;
+    if (roundedEndHour > maxHour) maxHour = roundedEndHour;
   });
 
-  const isDateDisabled = (d: Date) => {
-    if (d < TODAY) return true;
-    if (blockedDays.has(toDateString(d))) return true;
-    if (!appt.form.catalogServiceId) return false;
+  const isDateDisabled = (date: Date) => {
+    if (date < TODAY) return true;
+    if (blockedDays.has(toDateString(date))) return true;
+    if (!appointmentForm.form.catalogServiceId) return false;
 
-    const jsDay = d.getDay();
+    const jsDay = date.getDay();
     if (activeDays.length > 0 && !activeDays.includes(jsDay)) return true;
 
-    if (appt.assignedTo) {
-      const availability = employeeAvailability[appt.assignedTo];
+    if (appointmentForm.assignedTo) {
+      const availability = employeeAvailability[appointmentForm.assignedTo];
       if (!availability) return true;
       const backendDay = jsDay === 0 ? 7 : jsDay;
-      const config = availability.find((c) => c.dayOfWeek === backendDay);
+      const config = availability.find((availabilityConfig) => availabilityConfig.dayOfWeek === backendDay);
       return !config?.active;
     }
 
@@ -161,13 +161,15 @@ export default function AgendaPage() {
   };
 
   const handleCancel = async () => {
-    if (!selectedAppt) return;
+    if (!selectedAppointment) return;
     setCancelling(true);
     try {
-      await appointmentsApi.cancel(selectedAppt.id);
-      setSelectedAppt(null);
+      await appointmentsApi.cancel(selectedAppointment.id);
+      setSelectedAppointment(null);
       setCancelConfirm(false);
-      setAppointments((prev) => prev.filter((a) => a.id !== selectedAppt.id));
+      setAppointments((previousAppointments) =>
+        previousAppointments.filter((appointment) => appointment.id !== selectedAppointment.id),
+      );
     } catch {
       alert("No se pudo cancelar el turno.");
     } finally {
@@ -181,7 +183,7 @@ export default function AgendaPage() {
         <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-0">
           Agenda
         </h1>
-        <button className="btn-teal" style={{ whiteSpace: "nowrap" }} onClick={() => appt.setShowForm(true)}>
+        <button className="btn-teal" style={{ whiteSpace: "nowrap" }} onClick={() => appointmentForm.setShowForm(true)}>
           + Nuevo turno
         </button>
       </div>
@@ -211,45 +213,45 @@ export default function AgendaPage() {
         openBlockedInfo={openBlockedInfo}
         setOpenBlockedInfo={setOpenBlockedInfo}
         onOpenBlockDay={block.open}
-        onSelectAppointment={setSelectedAppt}
+        onSelectAppointment={setSelectedAppointment}
         minHour={minHour}
         maxHour={maxHour}
       />
 
       <AppointmentDetailModal
-        appointment={selectedAppt}
+        appointment={selectedAppointment}
         providerName={user?.nombre ?? ""}
         cancelConfirm={cancelConfirm}
         cancelling={cancelling}
         setCancelConfirm={setCancelConfirm}
         onClose={() => {
-          setSelectedAppt(null);
+          setSelectedAppointment(null);
           setCancelConfirm(false);
         }}
         onCancel={handleCancel}
       />
 
       <NewAppointmentModal
-        show={appt.showForm}
+        show={appointmentForm.showForm}
         hasEmployees={hasEmployees}
         services={services}
         employeesForSelectedService={employeesForSelectedService}
-        form={appt.form}
-        assignedTo={appt.assignedTo}
-        touched={appt.touched}
-        formError={appt.formError}
-        saving={appt.saving}
+        form={appointmentForm.form}
+        assignedTo={appointmentForm.assignedTo}
+        touched={appointmentForm.touched}
+        formError={appointmentForm.formError}
+        saving={appointmentForm.saving}
         availableSlots={availableSlots}
         loadingSlots={loadingSlots}
         isDateDisabled={isDateDisabled}
-        onClose={appt.close}
-        onChange={appt.handleFormChange}
-        onServiceChange={appt.handleServiceChange}
+        onClose={appointmentForm.close}
+        onChange={appointmentForm.handleFormChange}
+        onServiceChange={appointmentForm.handleServiceChange}
         onAssignedToChange={(val) => {
-          appt.setAssignedTo(val);
-          appt.handleFormChange("employeeId", val !== "" ? Number(val) : undefined);
+          appointmentForm.setAssignedTo(val);
+          appointmentForm.handleFormChange("employeeId", val !== "" ? Number(val) : undefined);
         }}
-        onSubmit={() => appt.submit(availableSlots.length)}
+        onSubmit={() => appointmentForm.submit(availableSlots.length)}
       />
 
       <BlockDayModal
