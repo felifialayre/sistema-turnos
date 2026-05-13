@@ -111,10 +111,6 @@ class ScheduleServiceTest {
         return configs;
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // getSchedule
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void getScheduleCreatesSevenDaysWhenNoneExist() {
         when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
@@ -184,10 +180,6 @@ class ScheduleServiceTest {
                 () -> scheduleService.getSchedule(SERVICE_ID));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // updateSchedule
-    // ────────────────────────────────────────────────────────────────────────
 
     @Test
     void updateScheduleModifiesExistingConfigs() {
