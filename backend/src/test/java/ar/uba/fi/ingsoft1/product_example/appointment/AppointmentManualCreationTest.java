@@ -73,20 +73,20 @@ public class AppointmentManualCreationTest {
 
         mockProvider = new User();
         mockProvider.setId(1L);
-        mockProvider.setUsername("prestador@test.com");
+        mockProvider.setUsername("provider@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("provider@test.com", UserRole.ADMIN, "test_category", "Test User");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
         lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(userRepository.findByUsername("provider@test.com")).thenReturn(Optional.of(mockProvider));
 
         mockService = new CatalogService();
         mockService.setId(10L);
-        mockService.setName("Corte de Pelo");
+        mockService.setName("Haircut");
         mockService.setDurationMinutes(30);
         mockService.setActive(true);
         mockService.setUser(mockProvider);
@@ -134,16 +134,16 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Pérez", null, "1112345678", "Cliente sin email, pago en efectivo."
+                "John Doe", null, "1112345678", "Customer without email, cash payment."
         );
 
         AppointmentDTO result = appointmentService.createAppointment(dto);
 
         assertNotNull(result);
-        assertEquals("Juan Pérez", result.clientName());
+        assertEquals("John Doe", result.clientName());
         assertEquals("1112345678", result.clientPhone());
         assertNull(result.clientEmail());
-        assertEquals("Cliente sin email, pago en efectivo.", result.internalNote());
+        assertEquals("Customer without email, cash payment.", result.internalNote());
         
         verify(appointmentRepository, times(1)).save(any(Appointment.class));
     }
@@ -154,7 +154,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Pérez", null, null, "Nota"
+                "John Doe", null, null, "Nota"
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -178,7 +178,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Pérez", "juan@mail.com", null, null
+                "John Doe", "john@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -203,7 +203,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Pérez", "juan@mail.com", null, null
+                "John Doe", "john@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -222,7 +222,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, outsideWorkingHours,
-                "Juan Pérez", "juan@mail.com", null, null
+                "John Doe", "john@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -251,7 +251,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, LocalTime.of(13, 0),
-                "Juan Pérez", "juan@mail.com", null, null
+                "John Doe", "john@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -270,7 +270,7 @@ public class AppointmentManualCreationTest {
         
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, pastDate, validTime, 
-                "Juan Pérez", "juan@mail.com", null, null
+                "John Doe", "john@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {

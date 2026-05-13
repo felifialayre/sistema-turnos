@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AppointmentDTOTest {
 
-    private static final User PROVIDER = new User("admin@test.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
+    private static final User PROVIDER = new User("admin@test.com", "pass", UserRole.ADMIN, "John", "Hair salon");
 
     private Appointment buildAppointment(CatalogService service) {
         return new Appointment(
@@ -21,13 +21,13 @@ class AppointmentDTOTest {
             LocalDate.of(2025, 6, 1),
             LocalTime.of(10, 0),
             LocalTime.of(10, 30),
-            "Cliente Test", "test@mail.com", null, null, true
+            "Test Client", "test@mail.com", null, null, true
         );
     }
 
     @Test
     void fromAppointmentWithDeposit_includesDepositAmount() {
-        var service = new CatalogService("Corte", 30, new BigDecimal("1000.00"), PROVIDER);
+        var service = new CatalogService("Haircut", 30, new BigDecimal("1000.00"), PROVIDER);
         service.setDepositRequired(true);
         service.setDepositPercentage(new BigDecimal("30.00"));
         service.setDepositRefundable(false);
@@ -41,7 +41,7 @@ class AppointmentDTOTest {
 
     @Test
     void fromAppointmentWithoutDeposit_depositAmountIsNull() {
-        var service = new CatalogService("Corte", 30, new BigDecimal("1000.00"), PROVIDER);
+        var service = new CatalogService("Haircut", 30, new BigDecimal("1000.00"), PROVIDER);
 
         var dto = AppointmentDTO.from(buildAppointment(service));
 

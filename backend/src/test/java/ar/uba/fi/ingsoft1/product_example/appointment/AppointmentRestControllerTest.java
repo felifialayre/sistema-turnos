@@ -37,9 +37,9 @@ class AppointmentRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createAppointmentReturns201() throws Exception {
         AppointmentDTO resultDto = new AppointmentDTO(
-                1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10),
-                LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente Prueba",
-                "cliente@mail.com", null, null, true, false, null, null, false, null, null
+                1L, 10L, "Haircut", null, null, LocalDate.of(2025, 10, 10),
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "Test Client",
+                "client@mail.com", null, null, true, false, null, null, false, null, null
         );
 
         when(appointmentService.createAppointment(any(AppointmentCreateDTO.class))).thenReturn(resultDto);
@@ -50,14 +50,14 @@ class AppointmentRestControllerTest {
                               "catalogServiceId": 10,
                               "date": "2025-10-10",
                               "startTime": "10:00:00",
-                              "clientName": "Cliente Prueba",
-                              "clientEmail": "cliente@mail.com"
+                              "clientName": "Test Client",
+                              "clientEmail": "client@mail.com"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.clientName").value("Cliente Prueba"));
+                .andExpect(jsonPath("$.clientName").value("Test Client"));
     }
 
     @Test
@@ -67,7 +67,7 @@ class AppointmentRestControllerTest {
                         .content("""
                             {
                               "startTime": "10:00:00",
-                              "clientEmail": "cliente@mail.com"
+                              "clientEmail": "client@mail.com"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -78,7 +78,7 @@ class AppointmentRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.USER})
     void createAppointmentWithRegularUserIsForbidden() throws Exception {
         mockMvc.perform(post("/appointments")
-                        .content("{\"catalogServiceId\": 10, \"date\": \"2025-10-10\", \"startTime\": \"10:00:00\", \"clientName\": \"Cli\"}")
+                        .content("{\"catalogServiceId\": 10, \"date\": \"2025-10-10\", \"startTime\": \"10:00:00\", \"clientName\": \"Client\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
     }
@@ -86,7 +86,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void getByDateReturns200WithList() throws Exception {
-        AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Cli", null, null, null, true, false, null, null, false, null, null);
+        AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Haircut", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Client", null, null, null, true, false, null, null, false, null, null);
         when(appointmentService.getAppointmentsByDate(LocalDate.of(2025, 10, 10))).thenReturn(List.of(resultDto));
 
         mockMvc.perform(get("/appointments")
@@ -94,7 +94,7 @@ class AppointmentRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].serviceName").value("Corte"));
+                .andExpect(jsonPath("$[0].serviceName").value("Haircut"));
     }
 
     @Test
@@ -147,7 +147,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void previewBlockDayReturns200() throws Exception {
-        BlockDayPreviewDTO preview = new BlockDayPreviewDTO(2, List.of("Cli 1", "Cli 2"), false);
+        BlockDayPreviewDTO preview = new BlockDayPreviewDTO(2, List.of("Client 1", "Client 2"), false);
         when(appointmentService.previewBlockDay(LocalDate.of(2025, 10, 10), null)).thenReturn(preview);
 
         mockMvc.perform(get("/appointments/block-day/preview")
@@ -155,7 +155,7 @@ class AppointmentRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.affectedAppointments").value(2))
-                .andExpect(jsonPath("$.clientNames[0]").value("Cli 1"));
+                .andExpect(jsonPath("$.clientNames[0]").value("Client 1"));
     }
 
     @Test
@@ -167,7 +167,7 @@ class AppointmentRestControllerTest {
                         .content("""
                             {
                               "date": "2025-10-10",
-                              "reason": "Vacaciones"
+                              "reason": "Vacation"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
@@ -178,7 +178,7 @@ class AppointmentRestControllerTest {
     @WithMockUser
     void blockDayWithoutDateReturns400() throws Exception {
         mockMvc.perform(post("/appointments/block-day")
-                        .content("{\"reason\": \"Sin fecha\"}")
+                        .content("{\"reason\": \"Missing date\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
@@ -186,7 +186,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void blockTimeRangeReturns201() throws Exception {
-        BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Almuerzo");
+        BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Lunch");
 
         when(appointmentService.createBlockedTimeRange(any(BlockTimeRangeCreateDTO.class))).thenReturn(resultDto);
 
@@ -196,13 +196,13 @@ class AppointmentRestControllerTest {
                               "date": "2025-10-10",
                               "startTime": "13:00",
                               "endTime": "14:00",
-                              "reason": "Almuerzo"
+                              "reason": "Lunch"
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.reason").value("Almuerzo"));
+                .andExpect(jsonPath("$.reason").value("Lunch"));
     }
 
     @Test
@@ -218,7 +218,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void getBlockedTimeRangesReturns200() throws Exception {
-        BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Almuerzo");
+        BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Lunch");
         
         when(appointmentService.getBlockedTimeRangesInRange(LocalDate.of(2025, 10, 10), LocalDate.of(2025, 10, 15), null))
                 .thenReturn(List.of(resultDto));
@@ -229,6 +229,6 @@ class AppointmentRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].reason").value("Almuerzo"));
+                .andExpect(jsonPath("$[0].reason").value("Lunch"));
     }
 }

@@ -43,7 +43,7 @@ public class AppointmentService {
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
 
     // -------------------------------------------------------------------------
-    // Crear turno
+    // Appointment creation
     // -------------------------------------------------------------------------
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
@@ -127,7 +127,7 @@ public class AppointmentService {
     }
 
     // -------------------------------------------------------------------------
-    // Consultas de turnos
+    // Appointment queries
     // -------------------------------------------------------------------------
 
     public List<AppointmentDTO> getAppointmentsByDate(LocalDate date) {
@@ -143,7 +143,7 @@ public class AppointmentService {
     }
 
     // -------------------------------------------------------------------------
-    // Días bloqueados
+    // Blocked days
     // -------------------------------------------------------------------------
 
     public List<BlockedDayDetailDTO> getBlockedDayDetailsInRange(LocalDate from, LocalDate to) {
@@ -339,7 +339,7 @@ public class AppointmentService {
     }
 
     // -------------------------------------------------------------------------
-    // Slots disponibles
+    // Available slots
     // -------------------------------------------------------------------------
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
@@ -511,7 +511,7 @@ public class AppointmentService {
     }
 
     // -------------------------------------------------------------------------
-    // Cancelar turno individual
+    // Single appointment cancellation
     // -------------------------------------------------------------------------
 
     public void cancelAppointment(Long appointmentId) {
@@ -543,7 +543,7 @@ public class AppointmentService {
     }
 
     // -------------------------------------------------------------------------
-    // Helpers privados
+    // Private helpers
     // -------------------------------------------------------------------------
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {

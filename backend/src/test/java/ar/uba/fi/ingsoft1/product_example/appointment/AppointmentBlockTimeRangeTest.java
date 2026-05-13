@@ -47,42 +47,42 @@ public class AppointmentBlockTimeRangeTest {
     void setUp() {
         mockProvider = new User();
         mockProvider.setId(1L);
-        mockProvider.setUsername("prestador@test.com");
+        mockProvider.setUsername("provider@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("provider@test.com", UserRole.ADMIN, "test_category", "Test User");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
         lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(userRepository.findByUsername("provider@test.com")).thenReturn(Optional.of(mockProvider));
 
         futureDate = LocalDate.now().plusDays(5);
     }
 
     @Test
     void createBlockedTimeRangeShouldSaveSuccessfully() {
-        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(futureDate, LocalTime.of(13, 0), LocalTime.of(14, 0), "Almuerzo", null);
+        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(futureDate, LocalTime.of(13, 0), LocalTime.of(14, 0), "Lunch", null);
 
         when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(mockProvider, futureDate)).thenReturn(false);
         when(blockedTimeRangeRepository.findByProviderAndDate(mockProvider, futureDate)).thenReturn(List.of());
         
-        BlockedTimeRange mockSavedRange = new BlockedTimeRange(mockProvider, null, futureDate, LocalTime.of(13, 0), LocalTime.of(14, 0), "Almuerzo");
+        BlockedTimeRange mockSavedRange = new BlockedTimeRange(mockProvider, null, futureDate, LocalTime.of(13, 0), LocalTime.of(14, 0), "Lunch");
         mockSavedRange.setId(1L);
         when(blockedTimeRangeRepository.save(any(BlockedTimeRange.class))).thenReturn(mockSavedRange);
 
         BlockedTimeRangeDTO result = appointmentService.createBlockedTimeRange(dto);
 
         assertNotNull(result);
-        assertEquals("Almuerzo", result.reason());
+        assertEquals("Lunch", result.reason());
         assertEquals(LocalTime.of(13, 0), result.startTime());
         verify(blockedTimeRangeRepository).save(any(BlockedTimeRange.class));
     }
 
     @Test
     void createBlockedTimeRangeShouldFailIfEndTimeIsBeforeStartTime() {
-        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(futureDate, LocalTime.of(15, 0), LocalTime.of(14, 0), "Invalido", null);
+        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(futureDate, LocalTime.of(15, 0), LocalTime.of(14, 0), "Invalid", null);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
             appointmentService.createBlockedTimeRange(dto);
@@ -95,7 +95,7 @@ public class AppointmentBlockTimeRangeTest {
     @Test
     void createBlockedTimeRangeShouldFailIfDateIsInThePast() {
         LocalDate pastDate = LocalDate.now().minusDays(1);
-        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(pastDate, LocalTime.of(10, 0), LocalTime.of(11, 0), "Pasado", null);
+        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(pastDate, LocalTime.of(10, 0), LocalTime.of(11, 0), "Past", null);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
             appointmentService.createBlockedTimeRange(dto);
@@ -107,9 +107,9 @@ public class AppointmentBlockTimeRangeTest {
 
     @Test
     void createBlockedTimeRangeShouldFailIfOverlapsExistingRange() {
-        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(futureDate, LocalTime.of(13, 30), LocalTime.of(14, 30), "Reunion", null);
+        BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(futureDate, LocalTime.of(13, 30), LocalTime.of(14, 30), "Meeting", null);
 
-        BlockedTimeRange existingRange = new BlockedTimeRange(mockProvider, null, futureDate, LocalTime.of(13, 0), LocalTime.of(14, 0), "Almuerzo");
+        BlockedTimeRange existingRange = new BlockedTimeRange(mockProvider, null, futureDate, LocalTime.of(13, 0), LocalTime.of(14, 0), "Lunch");
 
         when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(mockProvider, futureDate)).thenReturn(false);
         when(blockedTimeRangeRepository.findByProviderAndDate(mockProvider, futureDate)).thenReturn(List.of(existingRange));

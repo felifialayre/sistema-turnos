@@ -48,20 +48,20 @@ public class AppointmentCancellationTest {
     void setUp() {
         mockProvider = new User();
         mockProvider.setId(1L);
-        mockProvider.setUsername("prestador@test.com");
+        mockProvider.setUsername("provider@test.com");
 
         mockOtherProvider = new User();
         mockOtherProvider.setId(2L);
-        mockOtherProvider.setUsername("otro@test.com");
+        mockOtherProvider.setUsername("other@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("provider@test.com", UserRole.ADMIN, "test_category", "Test User");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
         lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(userRepository.findByUsername("provider@test.com")).thenReturn(Optional.of(mockProvider));
     }
 
     @Test
@@ -90,7 +90,7 @@ public class AppointmentCancellationTest {
         Appointment pastAppointment = new Appointment();
         pastAppointment.setId(20L);
         pastAppointment.setProvider(mockProvider);
-        pastAppointment.setDate(LocalDate.now().minusDays(1)); // Fecha de ayer
+        pastAppointment.setDate(LocalDate.now().minusDays(1)); // Yesterday date
         pastAppointment.setStartTime(LocalTime.of(10, 0));
         pastAppointment.setCancelled(false);
 
