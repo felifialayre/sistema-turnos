@@ -124,9 +124,6 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     setBlockError(null);
 
     const empId = getEmployeeId();
-    console.log("preview", blockPreview);
-    console.log("employee", empId);
-    console.log("day", blockingDay);
 
     try {
       await appointmentsApi.blockDay(
