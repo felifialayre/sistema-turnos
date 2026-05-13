@@ -4,7 +4,7 @@ import { timeToMinutes } from "./utils/date";
 import { HOUR_HEIGHT, getColor } from "./utils/layout";
 
 interface Props {
-  appt: Appointment;
+  appointment: Appointment;
   colorMap: Map<number | null, number>;
   col: number;
   totalCols: number;
@@ -13,12 +13,12 @@ interface Props {
   gridStartMin: number;
 }
 
-export function AppointmentBlock({ appt, colorMap, col, totalCols, providerName, onClick, gridStartMin }: Props) {
-  const startMin = timeToMinutes(appt.startTime);
-  const endMin = timeToMinutes(appt.endTime);
+export function AppointmentBlock({ appointment, colorMap, col, totalCols, providerName, onClick, gridStartMin }: Props) {
+  const startMin = timeToMinutes(appointment.startTime);
+  const endMin = timeToMinutes(appointment.endTime);
   const top = ((startMin - gridStartMin) / 60) * HOUR_HEIGHT;
   const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 20);
-  const color = getColor(appt.employeeId, colorMap);
+  const color = getColor(appointment.employeeId, colorMap);
   const colWidth = 100 / totalCols;
   const leftPct = col * colWidth;
   const isShort = height < 34;
@@ -26,7 +26,7 @@ export function AppointmentBlock({ appt, colorMap, col, totalCols, providerName,
 
   return (
     <div
-      title={`${appt.clientName} · ${appt.serviceName} · ${appt.startTime.slice(0, 5)} · ${appt.employeeName ?? providerName}`}
+      title={`${appointment.clientName} · ${appointment.serviceName} · ${appointment.startTime.slice(0, 5)} · ${appointment.employeeName ?? providerName}`}
       style={{
         position: "absolute",
         top,
@@ -50,11 +50,11 @@ export function AppointmentBlock({ appt, colorMap, col, totalCols, providerName,
       onClick={onClick}
     >
       <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {isShort ? `${appt.clientName} · ${appt.startTime.slice(0, 5)}` : appt.clientName}
+        {isShort ? `${appointment.clientName} · ${appointment.startTime.slice(0, 5)}` : appointment.clientName}
       </div>
       {!isShort && (
         <div style={{ opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {appt.serviceName} · {appt.startTime.slice(0, 5)} · {appt.employeeName ?? providerName}
+          {appointment.serviceName} · {appointment.startTime.slice(0, 5)} · {appointment.employeeName ?? providerName}
         </div>
       )}
     </div>

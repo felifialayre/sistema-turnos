@@ -29,13 +29,13 @@ interface Props {
   onUnblockDay: () => void;
 }
 
-export function BlockDayModal(p: Props) {
-  if (!p.blockingDay) return null;
+export function BlockDayModal(props: Props) {
+  if (!props.blockingDay) return null;
 
-  const dayBlocks = p.blockedDetailsByDate[p.blockingDay] ?? [];
-  const ranges = p.blockedRangesByDate[p.blockingDay] ?? [];
+  const dayBlocks = props.blockedDetailsByDate[props.blockingDay] ?? [];
+  const ranges = props.blockedRangesByDate[props.blockingDay] ?? [];
   const totalExisting = dayBlocks.length + ranges.length;
-  const hasEmployeeFilter = p.selectedEmployeeId && p.selectedEmployeeId !== "all";
+  const hasEmployeeFilter = props.selectedEmployeeId && props.selectedEmployeeId !== "all";
 
   return (
     <div
@@ -48,7 +48,7 @@ export function BlockDayModal(p: Props) {
         alignItems: "center",
         justifyContent: "center",
       }}
-      onClick={p.onClose}
+      onClick={props.onClose}
     >
       <div
         className="card-soft p-4"
@@ -57,15 +57,15 @@ export function BlockDayModal(p: Props) {
       >
         <div className="d-flex justify-content-between align-items-center mb-3">
           <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
-            {p.blockPreview?.alreadyBlocked ? "🔓 " : "🔒 "}
-            {new Date(p.blockingDay + "T12:00:00").toLocaleDateString("es-AR", {
+            {props.blockPreview?.alreadyBlocked ? "🔓 " : "🔒 "}
+            {new Date(props.blockingDay + "T12:00:00").toLocaleDateString("es-AR", {
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
           </h5>
           <button
-            onClick={p.onClose}
+            onClick={props.onClose}
             style={{
               background: "none",
               border: "none",
@@ -78,31 +78,31 @@ export function BlockDayModal(p: Props) {
           </button>
         </div>
 
-        {p.blockError && (
+        {props.blockError && (
           <div className="alert alert-danger py-2" style={{ fontSize: 13 }}>
-            {p.blockError}
+            {props.blockError}
           </div>
         )}
 
-        {/* Tabs crear / existentes */}
+        {/* Create/existing tabs */}
         <div className="d-flex gap-2 mb-3" role="tablist" aria-label="Vista del modal">
           <button
             type="button"
             role="tab"
-            aria-selected={p.blockTab === "create"}
-            className={`btn btn-sm flex-fill ${p.blockTab === "create" ? "btn-teal" : "btn-outline-secondary"}`}
-            onClick={() => p.setBlockTab("create")}
-            disabled={p.blockLoading}
+            aria-selected={props.blockTab === "create"}
+            className={`btn btn-sm flex-fill ${props.blockTab === "create" ? "btn-teal" : "btn-outline-secondary"}`}
+            onClick={() => props.setBlockTab("create")}
+            disabled={props.blockLoading}
           >
             Crear bloqueo
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={p.blockTab === "existing"}
-            className={`btn btn-sm flex-fill ${p.blockTab === "existing" ? "btn-teal" : "btn-outline-secondary"}`}
-            onClick={() => totalExisting > 0 && p.setBlockTab("existing")}
-            disabled={p.blockLoading || totalExisting === 0}
+            aria-selected={props.blockTab === "existing"}
+            className={`btn btn-sm flex-fill ${props.blockTab === "existing" ? "btn-teal" : "btn-outline-secondary"}`}
+            onClick={() => totalExisting > 0 && props.setBlockTab("existing")}
+            disabled={props.blockLoading || totalExisting === 0}
             title={totalExisting === 0 ? "No hay bloqueos en este día" : undefined}
             style={totalExisting === 0 ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
           >
@@ -110,7 +110,7 @@ export function BlockDayModal(p: Props) {
           </button>
         </div>
 
-        {p.blockTab === "existing" ? (
+        {props.blockTab === "existing" ? (
           <>
             {dayBlocks.length > 0 && (
               <div className="mb-3">
@@ -137,8 +137,8 @@ export function BlockDayModal(p: Props) {
                       </div>
                       <button
                         className="btn btn-sm btn-outline-danger"
-                        onClick={() => p.onDeleteDayBlock(b.employeeId)}
-                        disabled={p.blockLoading}
+                        onClick={() => props.onDeleteDayBlock(b.employeeId)}
+                        disabled={props.blockLoading}
                         title="Eliminar bloqueo de día"
                       >
                         Eliminar
@@ -176,8 +176,8 @@ export function BlockDayModal(p: Props) {
                       </div>
                       <button
                         className="btn btn-sm btn-outline-danger"
-                        onClick={() => p.onDeleteBlockedTimeRange(r.id)}
-                        disabled={p.blockLoading}
+                        onClick={() => props.onDeleteBlockedTimeRange(r.id)}
+                        disabled={props.blockLoading}
                         title="Eliminar rango"
                       >
                         Eliminar
@@ -189,30 +189,30 @@ export function BlockDayModal(p: Props) {
             )}
 
             <div className="d-flex justify-content-end">
-              <button className="btn btn-outline-secondary btn-sm" onClick={p.onClose}>
+              <button className="btn btn-outline-secondary btn-sm" onClick={props.onClose}>
                 Cerrar
               </button>
             </div>
           </>
         ) : (
           <>
-            {/* Selector de empleado */}
+            {/* Employee selector */}
             <div className="mb-3">
               <label className="form-label" style={{ fontSize: 12, fontWeight: 500 }}>
                 ¿A quién afecta el bloqueo?
               </label>
               <select
                 className="form-select form-select-sm"
-                value={p.selectedEmployeeId}
+                value={props.selectedEmployeeId}
                 onChange={(e) => {
                   const val = e.target.value;
-                  p.setSelectedEmployeeId(val);
+                  props.setSelectedEmployeeId(val);
                 }}
                 style={{ fontSize: 13 }}
-                disabled={p.blockLoading}
+                disabled={props.blockLoading}
               >
                 <option value="all">Todo el local (Universal)</option>
-                {p.employees.map((emp) => (
+                {props.employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.name}
                   </option>
@@ -223,23 +223,23 @@ export function BlockDayModal(p: Props) {
             <div className="mb-3 d-flex gap-2" role="group" aria-label="Tipo de bloqueo">
               <button
                 type="button"
-                className={`btn btn-sm flex-fill ${p.blockMode === "day" ? "btn-dark" : "btn-outline-secondary"}`}
-                onClick={() => p.setBlockMode("day")}
-                disabled={p.blockLoading}
+                className={`btn btn-sm flex-fill ${props.blockMode === "day" ? "btn-dark" : "btn-outline-secondary"}`}
+                onClick={() => props.setBlockMode("day")}
+                disabled={props.blockLoading}
               >
                 Día completo
               </button>
               <button
                 type="button"
-                className={`btn btn-sm flex-fill ${p.blockMode === "range" ? "btn-dark" : "btn-outline-secondary"}`}
-                onClick={() => p.setBlockMode("range")}
-                disabled={p.blockLoading}
+                className={`btn btn-sm flex-fill ${props.blockMode === "range" ? "btn-dark" : "btn-outline-secondary"}`}
+                onClick={() => props.setBlockMode("range")}
+                disabled={props.blockLoading}
               >
                 Rango horario
               </button>
             </div>
 
-            {p.blockMode === "range" ? (
+            {props.blockMode === "range" ? (
               <>
                 <div className="row g-2 mb-2">
                   <div className="col-6">
@@ -249,9 +249,9 @@ export function BlockDayModal(p: Props) {
                     <input
                       type="time"
                       className="form-control form-control-sm"
-                      value={p.rangeStart}
-                      onChange={(e) => p.setRangeStart(e.target.value)}
-                      disabled={p.blockLoading}
+                      value={props.rangeStart}
+                      onChange={(e) => props.setRangeStart(e.target.value)}
+                      disabled={props.blockLoading}
                     />
                   </div>
                   <div className="col-6">
@@ -261,9 +261,9 @@ export function BlockDayModal(p: Props) {
                     <input
                       type="time"
                       className="form-control form-control-sm"
-                      value={p.rangeEnd}
-                      onChange={(e) => p.setRangeEnd(e.target.value)}
-                      disabled={p.blockLoading}
+                      value={props.rangeEnd}
+                      onChange={(e) => props.setRangeEnd(e.target.value)}
+                      disabled={props.blockLoading}
                     />
                   </div>
                 </div>
@@ -273,58 +273,58 @@ export function BlockDayModal(p: Props) {
                   </label>
                   <input
                     className="form-control form-control-sm"
-                    value={p.blockReason}
-                    onChange={(e) => p.setBlockReason(e.target.value)}
+                    value={props.blockReason}
+                    onChange={(e) => props.setBlockReason(e.target.value)}
                     placeholder="Ej: almuerzo, reunión..."
-                    disabled={p.blockLoading}
+                    disabled={props.blockLoading}
                   />
                 </div>
 
                 <div className="d-flex justify-content-end gap-2">
-                  <button className="btn btn-outline-secondary btn-sm" onClick={p.onClose} disabled={p.blockLoading}>
+                  <button className="btn btn-outline-secondary btn-sm" onClick={props.onClose} disabled={props.blockLoading}>
                     Cerrar
                   </button>
-                  <button className="btn btn-dark btn-sm" onClick={p.onConfirmBlockTimeRange} disabled={p.blockLoading}>
-                    {p.blockLoading ? "Procesando..." : "Bloquear rango"}
+                  <button className="btn btn-dark btn-sm" onClick={props.onConfirmBlockTimeRange} disabled={props.blockLoading}>
+                    {props.blockLoading ? "Procesando..." : "Bloquear rango"}
                   </button>
                 </div>
               </>
-            ) : p.blockLoading && !p.blockPreview ? (
+            ) : props.blockLoading && !props.blockPreview ? (
               <p style={{ color: "var(--gray-600)", fontSize: 14 }}>Consultando información...</p>
             ) : (
-              p.blockPreview &&
-              (p.blockPreview.alreadyBlocked ? (
+              props.blockPreview &&
+              (props.blockPreview.alreadyBlocked ? (
                 <>
                   <p style={{ fontSize: 14, color: "var(--gray-700)" }}>
                     Este día está <b>bloqueado</b> para {hasEmployeeFilter ? "este empleado" : "el local"}.
                   </p>
-                  {p.blockPreview.affectedAppointments > 0 && (
+                  {props.blockPreview.affectedAppointments > 0 && (
                     <div className="alert alert-info py-2" style={{ fontSize: 13 }}>
-                      ℹ️ Hay <b>{p.blockPreview.affectedAppointments} turno(s)</b> activos:{" "}
-                      {p.blockPreview.clientNames.join(", ")}.
+                      ℹ️ Hay <b>{props.blockPreview.affectedAppointments} turno(s)</b> activos:{" "}
+                      {props.blockPreview.clientNames.join(", ")}.
                     </div>
                   )}
                   <div className="d-flex justify-content-end gap-2 mt-3">
-                    <button className="btn btn-outline-secondary btn-sm" onClick={p.onClose}>
+                    <button className="btn btn-outline-secondary btn-sm" onClick={props.onClose}>
                       Cerrar
                     </button>
-                    <button className="btn btn-success btn-sm" onClick={p.onUnblockDay}>
+                    <button className="btn btn-success btn-sm" onClick={props.onUnblockDay}>
                       Desbloquear día
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  {p.blockPreview.affectedAppointments === 0 ? (
+                  {props.blockPreview.affectedAppointments === 0 ? (
                     <p style={{ fontSize: 14, color: "var(--gray-600)" }}>
                       No hay turnos activos para {hasEmployeeFilter ? "este empleado" : "esta jornada"}.
                     </p>
                   ) : (
                     <div className="mb-3">
                       <p style={{ fontSize: 14 }}>
-                        Hay <b>{p.blockPreview.affectedAppointments} turno(s)</b> de{" "}
+                        Hay <b>{props.blockPreview.affectedAppointments} turno(s)</b> de{" "}
                         {hasEmployeeFilter ? "este empleado" : "varios clientes"}:{" "}
-                        <span style={{ color: "var(--gray-600)" }}>{p.blockPreview.clientNames.join(", ")}</span>.
+                        <span style={{ color: "var(--gray-600)" }}>{props.blockPreview.clientNames.join(", ")}</span>.
                       </p>
                       <div className="alert alert-warning py-2" style={{ fontSize: 13 }}>
                         {hasEmployeeFilter
@@ -340,37 +340,37 @@ export function BlockDayModal(p: Props) {
                     </label>
                     <input
                       className="form-control"
-                      value={p.blockReason}
-                      onChange={(e) => p.setBlockReason(e.target.value)}
+                      value={props.blockReason}
+                      onChange={(e) => props.setBlockReason(e.target.value)}
                       placeholder="Ej: feriado, enfermedad..."
                     />
                   </div>
 
                   <div className="d-flex flex-column gap-2">
-                    {p.blockPreview.affectedAppointments > 0 && (
+                    {props.blockPreview.affectedAppointments > 0 && (
                       <button
                         className="btn btn-danger btn-sm fw-bold"
-                        disabled={p.blockLoading || !p.blockReason.trim()}
-                        onClick={() => p.onConfirmBlockDay(true)}
+                        disabled={props.blockLoading || !props.blockReason.trim()}
+                        onClick={() => props.onConfirmBlockDay(true)}
                       >
-                        {p.blockLoading ? "Procesando..." : "Cancelar turnos y Bloquear"}
+                        {props.blockLoading ? "Procesando..." : "Cancelar turnos y Bloquear"}
                       </button>
                     )}
 
                     <button
                       className="btn btn-outline-danger btn-sm"
-                      disabled={p.blockLoading}
-                      onClick={() => p.onConfirmBlockDay(false)}
+                      disabled={props.blockLoading}
+                      onClick={() => props.onConfirmBlockDay(false)}
                     >
-                      {p.blockPreview.affectedAppointments > 0
+                      {props.blockPreview.affectedAppointments > 0
                         ? "Bloquear sin cancelar (solo preventivo)"
                         : "Confirmar bloqueo"}
                     </button>
 
                     <button
                       className="btn btn-link btn-sm text-decoration-none text-secondary"
-                      onClick={p.onClose}
-                      disabled={p.blockLoading}
+                      onClick={props.onClose}
+                      disabled={props.blockLoading}
                     >
                       Cerrar
                     </button>

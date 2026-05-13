@@ -41,7 +41,7 @@ export function CalendarGrid({
   const dynamicHours = Array.from({ length: maxHour - minHour + 1 }, (_, i) => i + minHour);
   const gridStartMin = minHour * 60;
 
-  const appointmentsByDay = (dayStr: string) => filteredAppointments.filter((a) => a.date === dayStr);
+  const appointmentsByDay = (dayString: string) => filteredAppointments.filter((appointment) => appointment.date === dayString);
 
   return (
     <div style={{ overflowX: "auto" }}>
@@ -86,31 +86,31 @@ export function CalendarGrid({
             </div>
 
             {weekDays.map((d, di) => {
-              const dayStr = toDateString(d);
-              const dayAppts = appointmentsByDay(dayStr);
-              const isBlocked = blockedDays.has(dayStr);
+              const dayString = toDateString(d);
+              const dayAppointments = appointmentsByDay(dayString);
+              const isBlocked = blockedDays.has(dayString);
 
-              const allRanges = blockedRangesByDate[dayStr] ?? [];
-              const dayBlocks = blockedDetailsByDate[dayStr] ?? [];
-              const hasGlobalDayBlock = dayBlocks.some((b) => b.employeeId == null);
+              const allBlockedRanges = blockedRangesByDate[dayString] ?? [];
+              const dayBlocks = blockedDetailsByDate[dayString] ?? [];
+              const hasGlobalDayBlock = dayBlocks.some((block) => block.employeeId == null);
               const employeesWithDayBlock = new Set(
-                dayBlocks.filter((b) => b.employeeId != null).map((b) => b.employeeId),
+                dayBlocks.filter((block) => block.employeeId != null).map((block) => block.employeeId),
               );
-              const globals = allRanges.filter((r) => r.employeeId == null);
-              const ranges = hasGlobalDayBlock
+              const globalRanges = allBlockedRanges.filter((range) => range.employeeId == null);
+              const visibleRanges = hasGlobalDayBlock
                 ? []
-                : allRanges.filter((r) => {
-                    if (r.employeeId != null && employeesWithDayBlock.has(r.employeeId)) return false;
-                    if (r.employeeId == null) return true;
-                    const covered = globals.some(
-                      (g) =>
-                        timeToMinutes(g.startTime) <= timeToMinutes(r.startTime) &&
-                        timeToMinutes(g.endTime) >= timeToMinutes(r.endTime),
+                : allBlockedRanges.filter((range) => {
+                    if (range.employeeId != null && employeesWithDayBlock.has(range.employeeId)) return false;
+                    if (range.employeeId == null) return true;
+                    const isCoveredByGlobalRange = globalRanges.some(
+                      (globalRange) =>
+                        timeToMinutes(globalRange.startTime) <= timeToMinutes(range.startTime) &&
+                        timeToMinutes(globalRange.endTime) >= timeToMinutes(range.endTime),
                     );
-                    return !covered;
+                    return !isCoveredByGlobalRange;
                   });
-              const rangeLayout = computeLayout(ranges);
-              const layout = computeLayout(dayAppts);
+              const rangeLayout = computeLayout(visibleRanges);
+              const appointmentLayout = computeLayout(dayAppointments);
 
               return (
                 <div
@@ -138,19 +138,19 @@ export function CalendarGrid({
                     />
                   )}
 
-                  {ranges.map((r) => {
+                  {visibleRanges.map((range) => {
                     const topMin = timeToMinutes("07:00");
-                    const startMin = timeToMinutes(r.startTime);
-                    const endMin = timeToMinutes(r.endTime);
+                    const startMin = timeToMinutes(range.startTime);
+                    const endMin = timeToMinutes(range.endTime);
                     const top = ((startMin - topMin) / 60) * HOUR_HEIGHT;
                     const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 16);
-                    const label = r.employeeName ?? "Todo el local";
-                    const { col, totalCols } = rangeLayout.get(r.id) ?? { col: 0, totalCols: 1 };
+                    const label = range.employeeName ?? "Todo el local";
+                    const { col, totalCols } = rangeLayout.get(range.id) ?? { col: 0, totalCols: 1 };
                     const colWidth = 100 / totalCols;
                     return (
                       <div
-                        key={r.id}
-                        title={`Bloqueado ${r.startTime}–${r.endTime}${r.employeeName ? ` · ${r.employeeName}` : " · Todo el local"}${r.reason ? ` · ${r.reason}` : ""}`}
+                        key={range.id}
+                        title={`Bloqueado ${range.startTime}–${range.endTime}${range.employeeName ? ` · ${range.employeeName}` : " · Todo el local"}${range.reason ? ` · ${range.reason}` : ""}`}
                         style={{
                           position: "absolute",
                           top,
@@ -213,17 +213,17 @@ export function CalendarGrid({
                       zIndex: 2,
                     }}
                   >
-                    {dayAppts.map((a) => {
-                      const { col, totalCols } = layout.get(a.id) ?? { col: 0, totalCols: 1 };
+                    {dayAppointments.map((appointment) => {
+                      const { col, totalCols } = appointmentLayout.get(appointment.id) ?? { col: 0, totalCols: 1 };
                       return (
                         <AppointmentBlock
-                          key={a.id}
-                          appt={a}
+                          key={appointment.id}
+                          appointment={appointment}
                           colorMap={employeeColorMap}
                           col={col}
                           totalCols={totalCols}
                           providerName={providerName}
-                          onClick={() => onSelectAppointment(a)}
+                          onClick={() => onSelectAppointment(appointment)}
                           gridStartMin={gridStartMin}
                         />
                       );
