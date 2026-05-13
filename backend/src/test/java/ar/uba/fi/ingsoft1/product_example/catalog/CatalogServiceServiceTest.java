@@ -22,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -34,6 +35,7 @@ class CatalogServiceServiceTest {
     private UserRepository userRepository;
     private EmployeeRepository employeeRepository;
     private ScheduleConfigRepository scheduleConfigRepository;
+    private AppointmentRepository appointmentRepository;
     private CatalogServiceService catalogServiceService;
 
     private static final long ID = 1;
@@ -52,6 +54,7 @@ class CatalogServiceServiceTest {
         userRepository = mock(UserRepository.class);
         employeeRepository = mock(EmployeeRepository.class);
         scheduleConfigRepository = mock(ScheduleConfigRepository.class);
+        appointmentRepository = mock(AppointmentRepository.class);
 
         adminUser   = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
         regularUser = new User(USER_EMAIL,  "password123", UserRole.USER,  "Ana",  "Cliente");
@@ -66,7 +69,7 @@ class CatalogServiceServiceTest {
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository);
+        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository, appointmentRepository);
     }
 
     private void mockSecurityContext(String email, UserRole role, String category, String displayName) {
@@ -380,6 +383,7 @@ class CatalogServiceServiceTest {
     void deleteServiceSuccessfully() {
         var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
         when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
+        when(appointmentRepository.findByCatalogServiceAndCancelledTrue(service)).thenReturn(java.util.List.of());
 
         catalogServiceService.deleteService(ID);
 

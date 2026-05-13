@@ -29,6 +29,7 @@ export default function ServicesPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const reload = () => servicesApi.list().then(setItems);
 
@@ -113,19 +114,19 @@ export default function ServicesPage() {
 
   const handleDelete = (service: Service) => {
     setDeleteTarget(service);
-    setError(null);
+    setDeleteError(null);
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
+    setDeleteError(null);
     setLoading(true);
     try {
       await servicesApi.del(deleteTarget.id);
       setDeleteTarget(null);
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error al eliminar el servicio");
-      setDeleteTarget(null);
+      setDeleteError(err instanceof Error ? err.message : "Error al eliminar el servicio");
     } finally {
       setLoading(false);
     }
@@ -225,14 +226,14 @@ export default function ServicesPage() {
         </div>
       )}
 
-      <Modal show={!!deleteTarget} onHide={() => setDeleteTarget(null)} centered>
+      <Modal show={!!deleteTarget} onHide={() => { setDeleteTarget(null); setDeleteError(null); }} centered>
         <Modal.Header closeButton>
           <Modal.Title style={{ fontSize: 18 }}>Eliminar servicio</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          {error && (
+          {deleteError && (
             <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
-              {error}
+              {deleteError}
             </Alert>
           )}
           <p style={{ fontSize: 14 }}>

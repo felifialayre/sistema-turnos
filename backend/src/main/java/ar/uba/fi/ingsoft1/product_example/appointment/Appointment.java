@@ -24,7 +24,7 @@ public class Appointment {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "catalog_service_id", nullable = false)
+    @JoinColumn(name = "catalog_service_id", nullable = true)
     private CatalogService catalogService;
 
     @ManyToOne(fetch = FetchType.LAZY)

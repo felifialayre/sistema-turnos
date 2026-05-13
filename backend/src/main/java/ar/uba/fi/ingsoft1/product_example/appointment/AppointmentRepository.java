@@ -43,6 +43,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             @Param("now") LocalTime now
     );
 
+    List<Appointment> findByCatalogServiceAndCancelledTrue(CatalogService catalogService);
+
     @Query("""
         SELECT COUNT(a) > 0 FROM Appointment a
         WHERE a.provider = :provider
