@@ -3,6 +3,7 @@ import { api } from "@/services/apiClient";
 import type { Service } from "./types";
 
 export const LS_SERVICES_SYNC = "sync_services_list";
+export const LS_SCHEDULE_SYNC = "sync_schedule_update";
 
 export interface ServiceInput {
   name: string;

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Alert } from "react-bootstrap";
 
 import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
-import { servicesApi } from "@/services/servicesApi";
+import { servicesApi, LS_SERVICES_SYNC } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
 
 const DAYS_ES = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -56,7 +56,7 @@ export default function JornadaPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
+  const loadServices = useCallback(() => {
     servicesApi
       .list()
       .then((res) => {
@@ -68,6 +68,19 @@ export default function JornadaPage() {
         setLoadingServices(false);
       });
   }, []);
+
+  useEffect(() => {
+    loadServices();
+
+    const handleSync = (e: StorageEvent) => {
+      if (e.key === LS_SERVICES_SYNC) {
+        loadServices();
+      }
+    };
+
+    window.addEventListener("storage", handleSync);
+    return () => window.removeEventListener("storage", handleSync);
+  }, [loadServices]);
 
   const handleSelectService = (id: string) => {
     if (selectedServiceId === id) {
@@ -121,6 +134,9 @@ export default function JornadaPage() {
       const updated = await scheduleApi.updateAll(selectedServiceId, configs);
       setConfigs(updated);
       setSuccess(true);
+      
+      localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString()); 
+      
       setTimeout(() => setSuccess(false), 3000);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error al guardar");
@@ -130,6 +146,7 @@ export default function JornadaPage() {
   };
 
   if (loadingServices) return <div className="p-4">Cargando datos...</div>;
+  
   const sortedServices = [...services].sort((a, b) => {
     if (a.active !== b.active) return a.active ? -1 : 1;
     return a.name.localeCompare(b.name);
@@ -148,7 +165,6 @@ export default function JornadaPage() {
 
       {errorServices && <Alert variant="danger">{errorServices}</Alert>}
 
-      {/* Cartel si el usuario todavía no tiene servicios */}
       {services.length === 0 && !errorServices ? (
         <div className="card-soft p-5 text-center">
           <span style={{ fontSize: 40, display: "block", marginBottom: 12 }}>🛎️</span>
@@ -162,10 +178,8 @@ export default function JornadaPage() {
         </div>
       ) : (
         <div className="d-flex flex-column gap-3">
-          {/* Tarjetas de Servicios (Acordeón) */}
           {sortedServices.map((s) => (
             <div key={s.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
-              {/* Encabezado Clickable de la tarjeta */}
               <div
                 className="p-3 d-flex justify-content-between align-items-center"
                 style={{
@@ -175,7 +189,7 @@ export default function JornadaPage() {
                 }}
                 onClick={() => handleSelectService(s.id)}
               >
-                <div>
+                <div style={{ opacity: s.active ? 1 : 0.6 }}>
                   <div className="fw-bold" style={{ color: "var(--navy-900)", fontSize: 16 }}>
                     {s.name}
                   </div>
@@ -197,7 +211,6 @@ export default function JornadaPage() {
                 </div>
               </div>
 
-              {/* Panel Desplegable (Solo se muestra si este servicio está seleccionado) */}
               {selectedServiceId === s.id && (
                 <div className="p-4 border-top" style={{ background: "#fff" }}>
                   {loadingSchedule ? (
