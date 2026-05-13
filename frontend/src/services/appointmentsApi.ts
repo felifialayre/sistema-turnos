@@ -36,27 +36,71 @@ export interface AppointmentCreatePayload {
 export interface BlockDayPreview {
   affectedAppointments: number;
   clientNames: string[];
+  alreadyBlocked: boolean;
+}
+
+export interface BlockedDayDetail {
+  date: string;
+  employeeId: number | null;
+  employeeName: string | null;
+  reason: string | null;
+}
+
+export interface BlockedTimeRange {
+  id: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  employeeId: number | null;
+  employeeName: string | null;
+  reason: string | null;
+}
+
+export interface BlockTimeRangeCreatePayload {
+  date: string;
+  startTime: string;
+  endTime: string;
+  reason?: string;
+  employeeId?: number | null;
 }
 
 export const appointmentsApi = {
-  create: (data: AppointmentCreatePayload) =>
-    api.post<Appointment>("/appointments", data),
+  create: (data: AppointmentCreatePayload) => api.post<Appointment>("/appointments", data),
 
-  getByDate: (date: string) =>
-    api.get<Appointment[]>(`/appointments?date=${date}`),
+  getByDate: (date: string) => api.get<Appointment[]>(`/appointments?date=${date}`),
 
-  getByRange: (from: string, to: string) =>
-    api.get<Appointment[]>(`/appointments/range?from=${from}&to=${to}`),
+  getByRange: (from: string, to: string) => api.get<Appointment[]>(`/appointments/range?from=${from}&to=${to}`),
 
-  getAvailableSlots: (params: string) =>
-    api.get<string[]>(`/appointments/available-slots?${params}`),
+  getBlockedDays: (from: string, to: string, employeeId?: number | null) =>
+    api.get<string[]>(
+      `/appointments/blocked-days?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ""}`,
+    ),
 
-  cancel: (id: number) =>
-    api.del<void>(`/appointments/${id}`),
+  getBlockedDayDetails: (from: string, to: string) =>
+    api.get<BlockedDayDetail[]>(`/appointments/blocked-days/details?from=${from}&to=${to}`),
 
-  previewBlockDay: (date: string) =>
-    api.get<BlockDayPreview>(`/appointments/block-day/preview?date=${date}`),
+  getAvailableSlots: (params: string) => api.get<string[]>(`/appointments/available-slots?${params}`),
 
-  blockDay: (date: string, reason: string) =>
-    api.post<void>("/appointments/block-day", { date, reason }),
+  cancel: (id: number) => api.del<void>(`/appointments/${id}`),
+
+  previewBlockDay: (date: string, employeeId?: number | null) =>
+    api.get<BlockDayPreview>(
+      `/appointments/block-day/preview?date=${date}${employeeId ? `&employeeId=${employeeId}` : ""}`,
+    ),
+
+  blockDay: (dto: { date: string; reason: string; employeeId: number | null }, cancelExisting: boolean) =>
+    api.post<void>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
+
+  unblockDay: (date: string, employeeId?: number | null) =>
+    api.del<void>(`/appointments/block-day?date=${date}${employeeId ? `&employeeId=${employeeId}` : ""}`),
+
+  getBlockedTimeRanges: (from: string, to: string, employeeId?: number | null) =>
+    api.get<BlockedTimeRange[]>(
+      `/appointments/block-time-range?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ""}`,
+    ),
+
+  createBlockedTimeRange: (payload: BlockTimeRangeCreatePayload) =>
+    api.post<BlockedTimeRange>(`/appointments/block-time-range`, payload),
+
+  deleteBlockedTimeRange: (id: number) => api.del<void>(`/appointments/block-time-range/${id}`),
 };

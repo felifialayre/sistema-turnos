@@ -4,5 +4,6 @@ import java.util.List;
 
 public record BlockDayPreviewDTO(
     int affectedAppointments,
-    List<String> clientNames
+    List<String> clientNames,
+    boolean alreadyBlocked
 ) {}

@@ -53,10 +53,6 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       throw new ApiError(res.status, "Sesión expirada. Iniciá sesión nuevamente para continuar.", data);
     }
 
-    if (res.status === 409) {
-      throw new ApiError(409, "Ya existe un servicio con ese nombre. Elegí otro nombre para continuar.", data);
-    }
-
     const msg =
       typeof data === "string" && data.length > 0
         ? data
