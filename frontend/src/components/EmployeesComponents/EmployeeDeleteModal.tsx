@@ -5,11 +5,13 @@ import type { Employee } from "@/services/types";
 interface Props {
   employee: Employee | null;
   loading: boolean;
+  turnosFuturos: number | null;
+  cargandoPreview: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
 
-export function EmployeeDeleteModal({ employee, loading, onConfirm, onClose }: Props) {
+export function EmployeeDeleteModal({ employee, loading, turnosFuturos, cargandoPreview, onConfirm, onClose }: Props) {
   return (
     <Modal show={Boolean(employee)} onHide={onClose} centered>
       <Modal.Header closeButton>
@@ -23,6 +25,21 @@ export function EmployeeDeleteModal({ employee, loading, onConfirm, onClose }: P
           </span>
           ? Esta acción no se puede deshacer.
         </p>
+        {cargandoPreview && (
+          <p className="mt-2 mb-0" style={{ fontSize: 13, color: "var(--gray-400)" }}>
+            Verificando turnos afectados...
+          </p>
+        )}
+        {!cargandoPreview && turnosFuturos !== null && turnosFuturos > 0 && (
+          <div className="alert alert-warning py-2 mt-3 mb-0" style={{ fontSize: 13 }}>
+            ⚠️ Se cancelarán <b>{turnosFuturos} turno(s) futuro(s)</b> asignados a este empleado.
+          </div>
+        )}
+        {!cargandoPreview && turnosFuturos === 0 && (
+          <p className="mt-2 mb-0" style={{ fontSize: 13, color: "var(--gray-500)" }}>
+            Este empleado no tiene turnos futuros asignados.
+          </p>
+        )}
       </Modal.Body>
       <Modal.Footer>
         <button

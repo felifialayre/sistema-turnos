@@ -143,6 +143,11 @@ class EmployeeRestController {
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 
+    @GetMapping("/{id}/preview-eliminacion")
+    public ResponseEntity<EmployeeDeletePreviewDTO> previewEliminarEmpleado(@PathVariable Long id) {
+        return ResponseEntity.ok(employeeService.previewEliminarEmpleado(id));
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEmployee(@PathVariable Long id) {

@@ -79,6 +79,9 @@ export const employeesApi = {
     return response;
   },
 
+  previewEliminacion: (id: string) =>
+    api.get<{ turnosFuturos: number }>(`/employees/${id}/preview-eliminacion`),
+
   del: async (id: string) => {
     const response = await api.del(`/employees/${id}`);
     syncEmployees();

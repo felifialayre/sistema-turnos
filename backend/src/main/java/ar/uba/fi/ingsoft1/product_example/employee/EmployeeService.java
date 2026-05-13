@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
@@ -239,6 +240,17 @@ class EmployeeService {
         return setEmployeeActive(id, true);
     }
 
+
+    public EmployeeDeletePreviewDTO previewEliminarEmpleado(Long id) {
+        User currentUser = getCurrentUser();
+        Employee employee = employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        int cantidad = appointmentRepository.findFutureAppointmentsForEmployee(
+                currentUser, employee, LocalDate.now(), LocalTime.now()
+        ).size();
+        return new EmployeeDeletePreviewDTO(cantidad);
+    }
+
     public void deleteEmployee(Long id) {
         User currentUser = getCurrentUser();
         Employee employee = employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
@@ -246,6 +258,16 @@ class EmployeeService {
         if (Boolean.TRUE.equals(employee.getProviderProfile())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El perfil del prestador no se puede borrar.");
         }
+        List<Appointment> turnosFuturos = appointmentRepository.findFutureAppointmentsForEmployee(
+                currentUser, employee, LocalDate.now(), LocalTime.now()
+        );
+        for (Appointment turno : turnosFuturos) {
+            turno.setCancelled(true);
+            turno.setCancellationReason("empleado eliminado");
+            turno.setCancelledAt(LocalDateTime.now());
+            appointmentRepository.save(turno);
+        }
+
         employee.setActive(false);
         employee.setDeleted(true);
         employeeRepository.save(employee);

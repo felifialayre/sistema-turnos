@@ -18,6 +18,8 @@ export function useEmployees() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
+  const [turnosFuturos, setTurnosFuturos] = useState<number | null>(null);
+  const [cargandoPreview, setCargandoPreview] = useState(false);
   const isSubmittingRef = useRef(false);
 
   const reload = () => employeesApi.list().then(setItems);
@@ -111,12 +113,22 @@ export function useEmployees() {
     }
   };
 
-  const requestDelete = (employee: Employee) => {
+  const requestDelete = async (employee: Employee) => {
     if (employee.providerProfile) return;
+    setTurnosFuturos(null);
+    setCargandoPreview(true);
     setDeleteTarget(employee);
+    try {
+      const preview = await employeesApi.previewEliminacion(employee.id);
+      setTurnosFuturos(preview.turnosFuturos);
+    } catch {
+      setTurnosFuturos(null);
+    } finally {
+      setCargandoPreview(false);
+    }
   };
 
-  const cancelDelete = () => setDeleteTarget(null);
+  const cancelDelete = () => { setDeleteTarget(null); setTurnosFuturos(null); };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -125,6 +137,7 @@ export function useEmployees() {
     try {
       await employeesApi.del(deleteTarget.id);
       setDeleteTarget(null);
+      setTurnosFuturos(null);
       await reload();
     } catch (err) {
       setError(getErrorMessage(err, "Error al borrar el empleado"));
@@ -148,6 +161,8 @@ export function useEmployees() {
     error,
     loading,
     deleteTarget,
+    turnosFuturos,
+    cargandoPreview,
     openCreate,
     openEdit,
     closeModal,

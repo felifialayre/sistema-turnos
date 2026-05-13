@@ -58,6 +58,8 @@ export default function EmployeesPage() {
 
       <EmployeeDeleteModal
         employee={employees.deleteTarget}
+        turnosFuturos={employees.turnosFuturos ?? null}
+        cargandoPreview={employees.cargandoPreview ?? false}
         loading={employees.loading}
         onConfirm={employees.confirmDelete}
         onClose={employees.cancelDelete}
