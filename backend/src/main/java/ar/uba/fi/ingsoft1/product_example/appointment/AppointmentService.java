@@ -195,7 +195,8 @@ public class AppointmentService {
     @Transactional
     public void blockDay(BlockDayDTO dto, boolean cancelExisting) {
         User provider = getCurrentUser();
-        LocalDate today = LocalDate.now();
+        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
+        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
 
         if (dto.date().isBefore(today)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block past dates.");
@@ -248,11 +249,12 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time.");
         }
 
-        LocalDate today = LocalDate.now();
+        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
+        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
         if (dto.date().isBefore(today)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block past dates.");
         }
-        if (dto.date().isEqual(today) && !dto.startTime().isAfter(LocalTime.now())) {
+        if (dto.date().isEqual(today) && !dto.startTime().isAfter(ZonedDateTime.now(zone).toLocalTime())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block a past time range.");
         }
 
@@ -527,8 +529,9 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment is already cancelled.");
         }
 
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
+        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
+        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
+        LocalTime now = ZonedDateTime.now(zone).toLocalTime();
         boolean isPast = appointment.getDate().isBefore(today)
                 || (appointment.getDate().isEqual(today) && appointment.getStartTime().isBefore(now));
 
