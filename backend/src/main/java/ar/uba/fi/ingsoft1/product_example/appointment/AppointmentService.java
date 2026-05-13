@@ -281,7 +281,7 @@ public class AppointmentService {
                 && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), targetEmployee);
         if (dayBlockGlobal || dayBlockEmployee) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ya existe un bloqueo de dÃ­a completo para este destinatario. Quitalo antes de agregar un rango.");
+                    "Ya existe un bloqueo de día completo para este destinatario. Quitalo antes de agregar un rango.");
         }
 
         final Employee scope = targetEmployee;
@@ -564,7 +564,7 @@ public class AppointmentService {
         }
 
         appointment.setCancelled(true);
-        appointment.setCancellationReason("cancelaciÃ³n del prestador");
+        appointment.setCancellationReason("cancelación del prestador");
         appointment.setCancelledAt(LocalDateTime.now());
         appointmentRepository.save(appointment);
     }
