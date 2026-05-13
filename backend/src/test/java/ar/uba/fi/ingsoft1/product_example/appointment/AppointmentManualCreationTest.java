@@ -46,6 +46,13 @@ public class AppointmentManualCreationTest {
     @Mock
     private UserRepository userRepository;
 
+
+    @Mock
+    private BlockedDayRepository blockedDayRepository;
+
+    @Mock
+    private BlockedTimeRangeRepository blockedTimeRangeRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -105,6 +112,8 @@ public class AppointmentManualCreationTest {
         when(appointmentRepository.existsOverlappingEmployeeSlot(
                 eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
         )).thenReturn(false);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
             Appointment saved = invocation.getArgument(0);
@@ -153,6 +162,8 @@ public class AppointmentManualCreationTest {
         when(appointmentRepository.existsOverlappingEmployeeSlot(
                 eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
         )).thenReturn(true);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 

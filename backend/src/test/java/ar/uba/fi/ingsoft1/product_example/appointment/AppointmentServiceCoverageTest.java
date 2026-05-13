@@ -47,6 +47,13 @@ public class AppointmentServiceCoverageTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
 
+
+    @Mock
+    private BlockedDayRepository blockedDayRepository;
+
+    @Mock
+    private BlockedTimeRangeRepository blockedTimeRangeRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -170,6 +177,7 @@ public class AppointmentServiceCoverageTest {
         
         Appointment existing = new Appointment(mockService, provider, mockEmployee, today, LocalTime.of(9, 0), LocalTime.of(9, 30), "Cli", null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, today)).thenReturn(List.of(existing));
+        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         List<String> slots = appointmentService.getAvailableSlots(10L, today, 100L);
 
@@ -187,6 +195,7 @@ public class AppointmentServiceCoverageTest {
         
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
+        lenient().when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
             () -> appointmentService.createAppointment(dto));
@@ -202,6 +211,7 @@ public class AppointmentServiceCoverageTest {
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
+        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
         
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
@@ -225,6 +235,8 @@ public class AppointmentServiceCoverageTest {
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
         
         when(appointmentRepository.existsOverlappingEmployeeSlot(any(), any(), any(), any(), any())).thenReturn(false);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
         
         Appointment saved = new Appointment(mockService, provider, mockEmployee, futureDate, time, time.plusMinutes(30), "Cli", null, null, null, true);
         saved.setId(999L);

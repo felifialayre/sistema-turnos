@@ -147,8 +147,8 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void previewBlockDayReturns200() throws Exception {
-        BlockDayPreviewDTO preview = new BlockDayPreviewDTO(2, List.of("Cli 1", "Cli 2"));
-        when(appointmentService.previewBlockDay(LocalDate.of(2025, 10, 10))).thenReturn(preview);
+        BlockDayPreviewDTO preview = new BlockDayPreviewDTO(2, List.of("Cli 1", "Cli 2"), false);
+        when(appointmentService.previewBlockDay(LocalDate.of(2025, 10, 10), null)).thenReturn(preview);
 
         mockMvc.perform(get("/appointments/block-day/preview")
                         .param("date", "2025-10-10")
@@ -161,7 +161,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void blockDayReturns204() throws Exception {
-        doNothing().when(appointmentService).blockDay(any(BlockDayDTO.class));
+        doNothing().when(appointmentService).blockDay(any(BlockDayDTO.class), eq(true));
 
         mockMvc.perform(post("/appointments/block-day")
                         .content("""

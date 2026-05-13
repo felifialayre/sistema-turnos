@@ -36,11 +36,18 @@ public class AppointmentBlockDayTest {
     @Mock
     private UserRepository userRepository;
 
+
+    @Mock
+    private BlockedDayRepository blockedDayRepository;
+
+    @Mock
+    private BlockedTimeRangeRepository blockedTimeRangeRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
     @Captor
-    private ArgumentCaptor<List<Appointment>> appointmentListCaptor;
+    private ArgumentCaptor<Appointment> appointmentCaptor;
 
     private User mockProvider;
     private LocalDate futureDate;
@@ -86,10 +93,10 @@ public class AppointmentBlockDayTest {
         cancelledAppt.setStartTime(LocalTime.of(12, 0));
         cancelledAppt.setCancelled(true);
 
-        when(appointmentRepository.findAllIncludingCancelledByProviderAndDate(mockProvider, futureDate))
+        when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
                 .thenReturn(List.of(appt1, appt2, cancelledAppt));
 
-        BlockDayPreviewDTO preview = appointmentService.previewBlockDay(futureDate);
+        BlockDayPreviewDTO preview = appointmentService.previewBlockDay(futureDate, null);
 
         assertNotNull(preview);
         assertEquals(2, preview.affectedAppointments());
@@ -105,21 +112,18 @@ public class AppointmentBlockDayTest {
         appt1.setDate(futureDate);
         appt1.setCancelled(false);
 
-        when(appointmentRepository.findAllIncludingCancelledByProviderAndDate(mockProvider, futureDate))
+        when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
                 .thenReturn(List.of(appt1));
 
-        BlockDayDTO blockDto = new BlockDayDTO(futureDate, null); 
+        BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null); 
 
-        appointmentService.blockDay(blockDto);
+        appointmentService.blockDay(blockDto, true);
 
-        verify(appointmentRepository).saveAll(appointmentListCaptor.capture());
-        List<Appointment> savedAppointments = appointmentListCaptor.getValue();
+        verify(appointmentRepository).save(appointmentCaptor.capture());
+        Appointment cancelled = appointmentCaptor.getValue();
 
-        assertEquals(1, savedAppointments.size());
-        Appointment cancelled = savedAppointments.get(0);
-        
         assertTrue(cancelled.getCancelled());
-        assertEquals("cancelación del prestador", cancelled.getCancellationReason());
+        assertEquals("Day blocked.", cancelled.getCancellationReason());
         assertNotNull(cancelled.getCancelledAt());
     }
 
@@ -130,19 +134,16 @@ public class AppointmentBlockDayTest {
         appt1.setDate(futureDate);
         appt1.setCancelled(false);
 
-        when(appointmentRepository.findAllIncludingCancelledByProviderAndDate(mockProvider, futureDate))
+        when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
                 .thenReturn(List.of(appt1));
 
-        BlockDayDTO blockDto = new BlockDayDTO(futureDate, "Problemas técnicos con la luz");
+        BlockDayDTO blockDto = new BlockDayDTO(futureDate, "Problemas técnicos con la luz", null);
 
-        appointmentService.blockDay(blockDto);
+        appointmentService.blockDay(blockDto, true);
 
-        verify(appointmentRepository).saveAll(appointmentListCaptor.capture());
-        List<Appointment> savedAppointments = appointmentListCaptor.getValue();
+        verify(appointmentRepository).save(appointmentCaptor.capture());
+        Appointment cancelled = appointmentCaptor.getValue();
 
-        assertEquals(1, savedAppointments.size());
-        Appointment cancelled = savedAppointments.get(0);
-        
         assertTrue(cancelled.getCancelled());
         assertEquals("Problemas técnicos con la luz", cancelled.getCancellationReason());
     }
@@ -150,16 +151,16 @@ public class AppointmentBlockDayTest {
     @Test
     void blockDayShouldFailIfDateIsNotInTheFuture() {
         LocalDate pastDate = LocalDate.now().minusDays(1);
-        BlockDayDTO blockDto = new BlockDayDTO(pastDate, null);
+        BlockDayDTO blockDto = new BlockDayDTO(pastDate, null, null);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.blockDay(blockDto);
+            appointmentService.blockDay(blockDto, true);
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("future days"));
+        assertTrue(exception.getReason().contains("past dates"));
         
         verify(appointmentRepository, never()).findAllIncludingCancelledByProviderAndDate(any(), any());
-        verify(appointmentRepository, never()).saveAll(any());
+        verify(appointmentRepository, never()).save(any());
     }
 }
