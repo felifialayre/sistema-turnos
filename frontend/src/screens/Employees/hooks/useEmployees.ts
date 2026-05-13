@@ -1,0 +1,155 @@
+import { type FormEvent, useEffect, useRef, useState } from "react";
+
+import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
+import type { Employee } from "@/services/types";
+
+import { emptyForm, getErrorMessage, isValidContact, type FormState } from "../../../components/utils";
+
+export function useEmployees() {
+  const [items, setItems] = useState<Employee[]>([]);
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [form, setForm] = useState<FormState>(emptyForm);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
+  const isSubmittingRef = useRef(false);
+
+  const reload = () => employeesApi.list().then(setItems);
+
+  useEffect(() => {
+    reload().catch((err) => setError(getErrorMessage(err, "Error al cargar empleados")));
+
+    const handleSync = (e: StorageEvent) => {
+      if (e.key === LS_EMPLOYEES_SYNC) {
+        reload().catch((err) => setError(getErrorMessage(err, "Error al cargar empleados")));
+      }
+    };
+
+    window.addEventListener("storage", handleSync);
+    return () => window.removeEventListener("storage", handleSync);
+  }, []);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setError(null);
+    setLoading(false);
+    isSubmittingRef.current = false;
+    setShowModal(true);
+  };
+
+  const openEdit = (employee: Employee) => {
+    setEditing(employee);
+    setForm({ name: employee.name, role: employee.role, contact: employee.contact });
+    setError(null);
+    setLoading(false);
+    isSubmittingRef.current = false;
+    setShowModal(true);
+  };
+
+  const closeModal = () => setShowModal(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+
+    setError(null);
+
+    const name = form.name.trim();
+    const role = form.role.trim();
+    const contact = form.contact.trim();
+
+    if (!name) {
+      isSubmittingRef.current = false;
+      return setError("El nombre no puede estar vacío.");
+    }
+    if (!role) {
+      isSubmittingRef.current = false;
+      return setError("El rol no puede estar vacío.");
+    }
+    if (!contact) {
+      isSubmittingRef.current = false;
+      return setError("El contacto no puede estar vacío.");
+    }
+    if (!isValidContact(contact)) {
+      isSubmittingRef.current = false;
+      return setError("El contacto debe ser un email o teléfono válido.");
+    }
+
+    setLoading(true);
+    try {
+      if (editing) await employeesApi.update(editing.id, { name, role, contact });
+      else await employeesApi.create({ name, role, contact });
+      await reload();
+      setShowModal(false);
+    } catch (err) {
+      setError(getErrorMessage(err, "Error al guardar el empleado"));
+    } finally {
+      setLoading(false);
+      isSubmittingRef.current = false;
+    }
+  };
+
+  const toggle = async (employee: Employee) => {
+    setError(null);
+    setLoading(true);
+    try {
+      if (employee.active) await employeesApi.deactivate(employee.id);
+      else await employeesApi.activate(employee.id);
+      await reload();
+    } catch (err) {
+      setError(getErrorMessage(err, "Error al actualizar el empleado"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestDelete = (employee: Employee) => {
+    if (employee.providerProfile) return;
+    setDeleteTarget(employee);
+  };
+
+  const cancelDelete = () => setDeleteTarget(null);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setError(null);
+    setLoading(true);
+    try {
+      await employeesApi.del(deleteTarget.id);
+      setDeleteTarget(null);
+      await reload();
+    } catch (err) {
+      setError(getErrorMessage(err, "Error al borrar el empleado"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sortedItems = [...items].sort((a, b) => {
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  return {
+    items,
+    sortedItems,
+    showModal,
+    editing,
+    form,
+    setForm,
+    error,
+    loading,
+    deleteTarget,
+    openCreate,
+    openEdit,
+    closeModal,
+    submit,
+    toggle,
+    requestDelete,
+    cancelDelete,
+    confirmDelete,
+  };
+}
