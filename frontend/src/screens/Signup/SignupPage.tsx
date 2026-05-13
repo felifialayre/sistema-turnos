@@ -57,7 +57,6 @@ export default function SignupPage() {
         rubro: form.rubro,
         role: "ADMIN",
       });
-      // Registro exitoso: mostramos la pantalla de "revisá tu mail"
       setSuccess(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) setError("Ya existe una cuenta con ese email.");
@@ -66,7 +65,6 @@ export default function SignupPage() {
     }
   };
 
-  // Pantalla post-registro: el usuario debe confirmar el mail
   if (success) {
     return (
       <div className="container-fluid p-0">

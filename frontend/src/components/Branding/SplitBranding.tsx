@@ -1,4 +1,3 @@
-/** Panel izquierdo navy/teal compartido por Login y Signup. */
 export default function SplitBranding() {
   const features = [
     "Reservas online 24/7 vía Telegram",

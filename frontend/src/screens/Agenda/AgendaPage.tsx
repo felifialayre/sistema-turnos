@@ -432,14 +432,14 @@ export default function AgendaPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
 
-  // — Bloqueo de días —
+  // — Day blocking —
   const [blockedDays, setBlockedDays] = useState<Set<string>>(new Set());
   const [blockedRangesByDate, setBlockedRangesByDate] = useState<Record<string, BlockedTimeRange[]>>({});
   const [blockedDetailsByDate, setBlockedDetailsByDate] = useState<Record<string, BlockedDayDetail[]>>({});
   const [openBlockedInfo, setOpenBlockedInfo] = useState<string | null>(null);
   const [blockingDay, setBlockingDay] = useState<string | null>(null);
   const [blockPreview, setBlockPreview] = useState<BlockDayPreview | null>(null);
-  const [blockReason, setBlockReason] = useState("bloqueado por el prestador");
+  const [blockReason, setBlockReason] = useState("blocked by provider");
   const [blockLoading, setBlockLoading] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
   const [blockMode, setBlockMode] = useState<"day" | "range">("day");
@@ -473,10 +473,6 @@ export default function AgendaPage() {
   const hasEmployees = user?.hasEmployees ?? false;
   const weekEnd = addDays(weekStart, 6);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-
-  // -------------------------------------------------------------------------
-  // Carga de empleados
-  // -------------------------------------------------------------------------
 
   const loadEmployeesWithAssignments = useCallback(async () => {
     if (!hasEmployees) {
@@ -552,10 +548,6 @@ export default function AgendaPage() {
     employeeColorMap.set(Number(e.id), (i + 1) % BLOCK_COLORS.length);
   });
 
-  // -------------------------------------------------------------------------
-  // Carga de turnos + días bloqueados (juntos para la semana visible)
-  // -------------------------------------------------------------------------
-
   const loadWeekData = useCallback(() => {
     setLoading(true);
     setError(null);
@@ -590,7 +582,6 @@ export default function AgendaPage() {
       })
       .catch(() => setError("Error al cargar los turnos."))
       .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart, selectedEmployeeFilter]);
 
   useEffect(() => {
@@ -620,9 +611,6 @@ export default function AgendaPage() {
     };
   }, [openBlockedInfo]);
 
-  // -------------------------------------------------------------------------
-  // Slots disponibles
-  // -------------------------------------------------------------------------
 
   useEffect(() => {
     if (!form.catalogServiceId) {
@@ -680,10 +668,6 @@ export default function AgendaPage() {
       .finally(() => setLoadingSlots(false));
   }, [assignedTo, employeeAvailability, employeeServiceIds, employees, form.catalogServiceId, form.date, hasEmployees]);
 
-  // -------------------------------------------------------------------------
-  // Form handlers
-  // -------------------------------------------------------------------------
-
   const handleFormChange = (field: keyof AppointmentCreatePayload, value: string | number | undefined) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
@@ -701,7 +685,6 @@ export default function AgendaPage() {
 
   const isDateDisabled = (d: Date) => {
     if (d < TODAY) return true;
-    // Deshabilitar fechas bloqueadas en el datepicker del formulario
     if (blockedDays.has(toDateString(d))) return true;
     if (!form.catalogServiceId) return false;
 
@@ -735,10 +718,6 @@ export default function AgendaPage() {
       setCancelling(false);
     }
   };
-
-  // -------------------------------------------------------------------------
-  // Bloqueo / desbloqueo de días
-  // -------------------------------------------------------------------------
 
   const handleOpenBlockDay = async (dayStr: string) => {
     setBlockingDay(dayStr);
@@ -912,10 +891,6 @@ export default function AgendaPage() {
       setSaving(false);
     }
   };
-
-  // -------------------------------------------------------------------------
-  // Helpers de render
-  // -------------------------------------------------------------------------
 
   const filteredAppointments =
     selectedEmployeeFilter === "todos"

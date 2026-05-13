@@ -48,7 +48,6 @@ export default function JornadaPage() {
   const [loadingServices, setLoadingServices] = useState(true);
   const [errorServices, setErrorServices] = useState<string | null>(null);
 
-  // Estado para saber qué servicio está "abierto" en el acordeón
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
 
   const [configs, setConfigs] = useState<ScheduleConfig[]>([]);

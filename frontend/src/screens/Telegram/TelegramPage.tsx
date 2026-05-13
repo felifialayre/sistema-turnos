@@ -24,7 +24,7 @@ export default function TelegramPage() {
     setLoading(true);
     setError(null);
     try {
-      await new Promise((r) => setTimeout(r, 800)); // simulado
+      await new Promise((r) => setTimeout(r, 800)); // simulated
       updateUser?.({ telegramBotLink: `t.me/turnosapp_bot?start=${token.trim().slice(0, 8)}` });
       setToken("");
     } catch {
@@ -58,7 +58,7 @@ export default function TelegramPage() {
         )}
 
         {isLinked ? (
-          /* ── Estado: bot vinculado ── */
+          /* ── Status: bot linked ── */
           <>
             <Alert variant="success" className="py-2 mb-3" style={{ fontSize: 13 }}>
               Bot vinculado correctamente. Tus clientes ya pueden escribirte.
@@ -125,13 +125,13 @@ export default function TelegramPage() {
             </div>
           </>
         ) : (
-          /* ── Estado: sin bot vinculado ── */
+          /* ── Status: bot not linked ── */
           <>
             <p style={{ fontSize: 14, color: "var(--gray-600)" }} className="mb-3">
               Pegá el token de tu bot de Telegram (lo conseguís hablando con <strong>@BotFather</strong> en Telegram).
             </p>
 
-            {/* Pasos rápidos */}
+            {/* Quick steps */}
             <ol
               style={{
                 fontSize: 13,

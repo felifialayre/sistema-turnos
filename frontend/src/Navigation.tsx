@@ -4,7 +4,6 @@ import AppLayout from "@/components/Layout/AppLayout";
 import { useAuth } from "@/models/auth/AuthContext";
 import ProtectedRoute from "@/models/auth/ProtectedRoute";
 
-// Importación de Páginas
 import DashboardPage from "@/screens/Dashboard/DashboardPage";
 import EmailConfirmedPage from "@/screens/EmailConfirmed/EmailConfirmedPage";
 import LoginPage from "@/screens/Login/LoginPage";
@@ -17,7 +16,6 @@ import ClientsPage from "@/screens/Clients/ClientsPage";
 import NotificationsPage from "@/screens/Notifications/NotificationsPage";
 import TelegramPage from "@/screens/Telegram/TelegramPage";
 
-// Componente para proteger rutas que solo deben verse si NO estás logueado (Login/Signup)
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   if (user) return <Navigate to="/" replace />;

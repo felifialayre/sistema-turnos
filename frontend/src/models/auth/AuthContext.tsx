@@ -3,7 +3,6 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 import { LS_ACCESS, LS_REFRESH, LS_USER } from "@/config";
 import { api } from "@/services/apiClient";
 
-// Clave persistente que NO se borra al cerrar sesión
 const LS_HAS_EMPLOYEES_PREF = "turnosapp_has_employees_pref";
 
 export type UserRole = "ADMIN" | "USER";
@@ -44,7 +43,6 @@ export interface SignupPayload {
 
 const Ctx = createContext<AuthCtx | null>(null);
 
-// --- Helpers ---
 function clearStoredSession() {
   localStorage.removeItem(LS_ACCESS);
   localStorage.removeItem(LS_REFRESH);
