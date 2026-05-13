@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.catalog;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -23,6 +24,7 @@ class CatalogServiceService {
     private final CatalogServiceRepository catalogServiceRepository;
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
+    private final ScheduleConfigRepository scheduleConfigRepository;
 
     public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
         User currentUser = getCurrentUser();
@@ -123,7 +125,8 @@ class CatalogServiceService {
                     }
                 });
 
-        catalogServiceRepository.flush();
+        scheduleConfigRepository.deleteAll(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service));
+        scheduleConfigRepository.flush();
 
         try {
             catalogServiceRepository.delete(service);

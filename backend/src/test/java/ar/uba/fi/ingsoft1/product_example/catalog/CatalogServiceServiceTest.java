@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -32,6 +33,7 @@ class CatalogServiceServiceTest {
     private CatalogServiceRepository catalogServiceRepository;
     private UserRepository userRepository;
     private EmployeeRepository employeeRepository;
+    private ScheduleConfigRepository scheduleConfigRepository;
     private CatalogServiceService catalogServiceService;
 
     private static final long ID = 1;
@@ -49,6 +51,7 @@ class CatalogServiceServiceTest {
         catalogServiceRepository = mock(CatalogServiceRepository.class);
         userRepository = mock(UserRepository.class);
         employeeRepository = mock(EmployeeRepository.class);
+        scheduleConfigRepository = mock(ScheduleConfigRepository.class);
 
         adminUser   = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
         regularUser = new User(USER_EMAIL,  "password123", UserRole.USER,  "Ana",  "Cliente");
@@ -63,7 +66,7 @@ class CatalogServiceServiceTest {
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository);
+        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository);
     }
 
     private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {

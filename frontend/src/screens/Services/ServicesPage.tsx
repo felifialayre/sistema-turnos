@@ -28,6 +28,7 @@ export default function ServicesPage() {
   const [form, setForm] = useState<FormState>(empty);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
 
   const reload = () => servicesApi.list().then(setItems);
 
@@ -110,14 +111,21 @@ export default function ServicesPage() {
     reload();
   };
 
-  const handleDelete = async (s: Service) => {
-    if (!window.confirm(`¿Estás seguro que querés eliminar el servicio "${s.name}"?`)) return;
+  const handleDelete = (s: Service) => {
+    setDeleteTarget(s);
+    setError(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     setLoading(true);
     try {
-      await servicesApi.del(s.id);
+      await servicesApi.del(deleteTarget.id);
+      setDeleteTarget(null);
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al eliminar el servicio");
+      setDeleteTarget(null);
     } finally {
       setLoading(false);
     }
@@ -216,6 +224,41 @@ export default function ServicesPage() {
           </div>
         </div>
       )}
+
+      <Modal show={!!deleteTarget} onHide={() => setDeleteTarget(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: 18 }}>Eliminar servicio</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {error && (
+            <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+              {error}
+            </Alert>
+          )}
+          <p style={{ fontSize: 14 }}>
+            ¿Estás seguro que querés eliminar el servicio <b>"{deleteTarget?.name}"</b>? Esta acción no se puede deshacer.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <button
+            type="button"
+            className="btn btn-link"
+            style={{ color: "var(--gray-600)" }}
+            onClick={() => setDeleteTarget(null)}
+            disabled={loading}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={confirmDelete}
+            disabled={loading}
+          >
+            {loading ? "Eliminando…" : "Eliminar"}
+          </button>
+        </Modal.Footer>
+      </Modal>
 
       <Modal show={showModal} onHide={() => setShow(false)} centered>
         <Modal.Header closeButton>
@@ -319,7 +362,7 @@ export default function ServicesPage() {
             <button
               type="button"
               className="btn btn-link"
-              style={{ color: "var(--gray-600)" }}
+              style={{ color: "var(--gray-600)", textDecoration: "none" }}
               onClick={() => setShow(false)}
             >
               Cancelar
