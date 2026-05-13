@@ -63,22 +63,22 @@ public class AppointmentServiceCoverageTest {
 
     @BeforeEach
     void setUp() {
-        provider = new User("provider@test.com", "pass", UserRole.ADMIN);
+        provider = new User("prestador@test.com", "pass", UserRole.ADMIN);
         provider.setId(1L);
 
-        JwtUserDetails jwtUser = new JwtUserDetails("provider@test.com", UserRole.ADMIN, "Cat", "Name");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
         lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        lenient().when(userRepository.findByUsername("provider@test.com")).thenReturn(Optional.of(provider));
+        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
 
-        mockService = new CatalogService("Haircut", 30, BigDecimal.valueOf(1000), provider);
+        mockService = new CatalogService("Corte", 30, BigDecimal.valueOf(1000), provider);
         mockService.setId(10L);
 
-        mockEmployee = new Employee("John", "Hairdresser", "123", provider);
+        mockEmployee = new Employee("Juan", "Peluquero", "123", provider);
         mockEmployee.setId(100L);
         mockEmployee.setAssignedServices(new HashSet<>(List.of(mockService)));
     }
@@ -87,20 +87,20 @@ public class AppointmentServiceCoverageTest {
     @Test
     void getAppointmentsByDate_ReturnsMappedList() {
         LocalDate date = LocalDate.now();
-        Appointment appt = new Appointment(mockService, provider, null, date, LocalTime.of(10, 0), LocalTime.of(10, 30), "Customer", null, null, null, true);
+        Appointment appt = new Appointment(mockService, provider, null, date, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(appt));
 
         List<AppointmentDTO> result = appointmentService.getAppointmentsByDate(date);
 
         assertEquals(1, result.size());
-        assertEquals("Customer", result.get(0).clientName());
+        assertEquals("Cliente", result.get(0).clientName());
     }
 
     @Test
     void getAppointmentsByRange_ReturnsMappedList() {
         LocalDate from = LocalDate.now();
         LocalDate to = from.plusDays(2);
-        Appointment appt = new Appointment(mockService, provider, null, from, LocalTime.of(10, 0), LocalTime.of(10, 30), "Customer", null, null, null, true);
+        Appointment appt = new Appointment(mockService, provider, null, from, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, true);
         when(appointmentRepository.findByProviderAndDateBetween(provider, from, to)).thenReturn(List.of(appt));
 
         List<AppointmentDTO> result = appointmentService.getAppointmentsByRange(from, to);
@@ -119,9 +119,9 @@ public class AppointmentServiceCoverageTest {
 
     @Test
     void getAvailableSlots_ServiceBelongsToOtherProvider_Throws403() {
-        User otherProvider = new User("other@test.com", "pass", UserRole.ADMIN);
+        User otherProvider = new User("otro@test.com", "pass", UserRole.ADMIN);
         otherProvider.setId(2L);
-        CatalogService otherService = new CatalogService("Other", 30, BigDecimal.TEN, otherProvider);
+        CatalogService otherService = new CatalogService("Otro", 30, BigDecimal.TEN, otherProvider);
         otherService.setId(20L);
         when(catalogServiceRepository.findById(20L)).thenReturn(Optional.of(otherService));
 
@@ -144,9 +144,9 @@ public class AppointmentServiceCoverageTest {
     @Test
     void getAvailableSlots_WithEmployee_EmployeeForbidden_Throws403() {
         LocalDate date = LocalDate.now();
-        User otherProvider = new User("other@test.com", "pass", UserRole.ADMIN);
+        User otherProvider = new User("otro@test.com", "pass", UserRole.ADMIN);
         otherProvider.setId(2L);
-        Employee otherEmployee = new Employee("Peter", "Role", "123", otherProvider);
+        Employee otherEmployee = new Employee("Pedro", "Rol", "123", otherProvider);
         otherEmployee.setId(200L);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
@@ -175,7 +175,7 @@ public class AppointmentServiceCoverageTest {
         EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, today.getDayOfWeek().getValue(), true, LocalTime.of(8,0), LocalTime.of(20,0), 0);
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
         
-        Appointment existing = new Appointment(mockService, provider, mockEmployee, today, LocalTime.of(9, 0), LocalTime.of(9, 30), "Client", null, null, null, true);
+        Appointment existing = new Appointment(mockService, provider, mockEmployee, today, LocalTime.of(9, 0), LocalTime.of(9, 30), "Cliente", null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, today)).thenReturn(List.of(existing));
         when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 

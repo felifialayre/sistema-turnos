@@ -73,20 +73,20 @@ public class AppointmentManualCreationTest {
 
         mockProvider = new User();
         mockProvider.setId(1L);
-        mockProvider.setUsername("provider@test.com");
+        mockProvider.setUsername("prestador@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("provider@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
         lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        lenient().when(userRepository.findByUsername("provider@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
 
         mockService = new CatalogService();
         mockService.setId(10L);
-        mockService.setName("Haircut");
+        mockService.setName("Corte");
         mockService.setDurationMinutes(30);
         mockService.setActive(true);
         mockService.setUser(mockProvider);
@@ -116,7 +116,7 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void testShouldCreateManualAppointmentSuccessfully() {
+    void createsManualAppointmentSuccessfully() {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
         
@@ -134,27 +134,27 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "John Doe", null, "1112345678", "Customer without email, cash payment."
+                "Juan Perez", null, "1112345678", "Cliente sin email, pago en efectivo."
         );
 
         AppointmentDTO result = appointmentService.createAppointment(dto);
 
         assertNotNull(result);
-        assertEquals("John Doe", result.clientName());
+        assertEquals("Juan Perez", result.clientName());
         assertEquals("1112345678", result.clientPhone());
         assertNull(result.clientEmail());
-        assertEquals("Customer without email, cash payment.", result.internalNote());
+        assertEquals("Cliente sin email, pago en efectivo.", result.internalNote());
         
         verify(appointmentRepository, times(1)).save(any(Appointment.class));
     }
 
     @Test
-    void testShouldFailToCreateAppointmentWithoutContactInfo() {
+    void failsToCreateAppointmentWithoutContactInfo() {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "John Doe", null, null, "Nota"
+                "Juan Perez", null, null, "Nota"
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -166,7 +166,7 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void testShouldFailWhenTimeSlotIsAlreadyOccupied() {
+    void failsWhenTimeSlotIsAlreadyOccupied() {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
 
@@ -178,7 +178,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "John Doe", "john@mail.com", null, null
+                "Juan Perez", "juan@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -190,7 +190,7 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void testShouldFailWhenAppointmentIsOutsideEmployeeAvailability() {
+    void failsWhenAppointmentIsOutsideEmployeeAvailability() {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
 
@@ -203,7 +203,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "John Doe", "john@mail.com", null, null
+                "Juan Perez", "juan@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -215,14 +215,14 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void testShouldFailWhenAppointmentWithEmployeeIsOutsideWorkingHours() {
+    void failsWhenAppointmentWithEmployeeIsOutsideWorkingHours() {
         LocalTime outsideWorkingHours = LocalTime.of(19, 0);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, outsideWorkingHours,
-                "John Doe", "john@mail.com", null, null
+                "Juan Perez", "juan@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -236,7 +236,7 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void testShouldFailWhenAppointmentOverlapsScheduleBreak() {
+    void failsWhenAppointmentOverlapsScheduleBreak() {
         ScheduleConfig scheduleConfig = new ScheduleConfig(
                 1L, mockService, futureDate.getDayOfWeek().getValue(), true,
                 LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0
@@ -251,7 +251,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, LocalTime.of(13, 0),
-                "John Doe", "john@mail.com", null, null
+                "Juan Perez", "juan@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -265,12 +265,12 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void testShouldFailWhenAppointmentIsInThePast() {
+    void failsWhenAppointmentIsInThePast() {
         LocalDate pastDate = LocalDate.now().minusDays(1);
         
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, pastDate, validTime, 
-                "John Doe", "john@mail.com", null, null
+                "Juan Perez", "juan@mail.com", null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {

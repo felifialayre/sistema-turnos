@@ -24,11 +24,11 @@ class EmailServiceTest {
 
     private EmailService emailService;
 
-    private final String dummyApiUrl = "http://localhost:8080";
+    private final String testApiUrl = "http://localhost:8080";
 
     @BeforeEach
     void setUp() {
-        emailService = new EmailService(mailSender, dummyApiUrl);
+        emailService = new EmailService(mailSender, testApiUrl);
     }
 
     @Test
@@ -48,7 +48,7 @@ class EmailServiceTest {
         assertEquals(to, sentMessage.getTo()[0]);
         assertEquals("¡Bienvenido/a!", sentMessage.getSubject());
         
-        String expectedUrl = dummyApiUrl + "/users/confirm?token=" + token;
+        String expectedUrl = testApiUrl + "/users/confirm?token=" + token;
         assertTrue(Objects.requireNonNull(sentMessage.getText()).contains(expectedUrl));
     }
 

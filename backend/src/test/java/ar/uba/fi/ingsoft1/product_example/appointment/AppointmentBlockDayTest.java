@@ -56,16 +56,16 @@ public class AppointmentBlockDayTest {
     void setUp() {
         mockProvider = new User();
         mockProvider.setId(1L);
-        mockProvider.setUsername("provider@test.com");
+        mockProvider.setUsername("prestador@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("provider@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
         lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        lenient().when(userRepository.findByUsername("provider@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
 
         futureDate = LocalDate.now().plusDays(5);
     }
