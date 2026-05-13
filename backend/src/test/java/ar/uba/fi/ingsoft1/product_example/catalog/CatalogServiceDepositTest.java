@@ -48,7 +48,7 @@ public class CatalogServiceDepositTest {
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
 
-        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "test_category", "Test User");
+        JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
@@ -85,10 +85,10 @@ public class CatalogServiceDepositTest {
 
         assertNotNull(result);
         assertEquals("Balayage", result.name());
-        assertTrue(result.depositRequired(), "El servicio debería requerir seña");
+        assertTrue(result.depositRequired(), "Service should require a deposit");
         
-        assertEquals("50", result.depositPercentage(), "El porcentaje de seña debe ser 50%");
-        assertFalse(result.depositRefundable(), "La seña no debe ser reembolsable");
+        assertEquals("50", result.depositPercentage(), "Deposit percentage should be 50%");
+        assertFalse(result.depositRefundable(), "Deposit should not be refundable");
         
         verify(catalogServiceRepository, times(1)).save(any(CatalogService.class));
     }
@@ -133,7 +133,7 @@ public class CatalogServiceDepositTest {
         Optional<CatalogServiceDTO> result = catalogServiceService.updateService(10L, updateDTO);
 
         assertTrue(result.isPresent());
-        assertFalse(result.get().depositRequired(), "La seña debe haber sido desactivada");
+        assertFalse(result.get().depositRequired(), "Deposit should have been disabled");
     }
 
     @Test
