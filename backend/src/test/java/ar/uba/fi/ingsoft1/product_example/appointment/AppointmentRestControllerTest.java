@@ -75,7 +75,7 @@ class AppointmentRestControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = {UserRole.Fields.USER}) // Role no autorizado para POST según SecurityConfig
+    @WithMockUser(roles = {UserRole.Fields.USER})
     void createAppointmentWithRegularUserIsForbidden() throws Exception {
         mockMvc.perform(post("/appointments")
                         .content("{\"catalogServiceId\": 10, \"date\": \"2025-10-10\", \"startTime\": \"10:00:00\", \"clientName\": \"Cli\"}")
@@ -181,5 +181,54 @@ class AppointmentRestControllerTest {
                         .content("{\"reason\": \"Sin fecha\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void blockTimeRangeReturns201() throws Exception {
+        BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Almuerzo");
+
+        when(appointmentService.createBlockedTimeRange(any(BlockTimeRangeCreateDTO.class))).thenReturn(resultDto);
+
+        mockMvc.perform(post("/appointments/block-time-range")
+                        .content("""
+                            {
+                              "date": "2025-10-10",
+                              "startTime": "13:00",
+                              "endTime": "14:00",
+                              "reason": "Almuerzo"
+                            }
+                            """)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.reason").value("Almuerzo"));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void deleteTimeRangeReturns204() throws Exception {
+        doNothing().when(appointmentService).deleteBlockedTimeRange(1L);
+
+        mockMvc.perform(delete("/appointments/block-time-range/1")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser
+    void getBlockedTimeRangesReturns200() throws Exception {
+        BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Almuerzo");
+        
+        when(appointmentService.getBlockedTimeRangesInRange(LocalDate.of(2025, 10, 10), LocalDate.of(2025, 10, 15), null))
+                .thenReturn(List.of(resultDto));
+
+        mockMvc.perform(get("/appointments/block-time-range")
+                        .param("from", "2025-10-10")
+                        .param("to", "2025-10-15")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].reason").value("Almuerzo"));
     }
 }
