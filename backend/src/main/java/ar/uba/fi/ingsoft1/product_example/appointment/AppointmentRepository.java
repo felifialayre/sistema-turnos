@@ -1,0 +1,99 @@
+package ar.uba.fi.ingsoft1.product_example.appointment;
+
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+
+    @Query("SELECT a FROM Appointment a WHERE a.provider = :provider AND a.date = :date AND (a.cancelled = false OR a.cancelled IS NULL)")
+    List<Appointment> findByProviderAndDate(@Param("provider") User provider, @Param("date") LocalDate date);
+
+    @Query("SELECT a FROM Appointment a WHERE a.provider = :provider AND a.date BETWEEN :from AND :to AND (a.cancelled = false OR a.cancelled IS NULL)")
+    List<Appointment> findByProviderAndDateBetween(
+            @Param("provider") User provider,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
+    @Query("SELECT a FROM Appointment a WHERE a.provider = :provider AND a.date = :date")
+    List<Appointment> findAllIncludingCancelledByProviderAndDate(@Param("provider") User provider, @Param("date") LocalDate date);
+
+    @Query("""
+        SELECT a FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee = :employee
+        AND (a.cancelled = false OR a.cancelled IS NULL)
+        AND (
+            a.date > :today
+            OR (a.date = :today AND a.startTime >= :now)
+        )
+        ORDER BY a.date ASC, a.startTime ASC
+    """)
+    List<Appointment> findFutureAppointmentsForEmployee(
+            @Param("provider") User provider,
+            @Param("employee") Employee employee,
+            @Param("today") LocalDate today,
+            @Param("now") LocalTime now
+    );
+
+    List<Appointment> findByCatalogServiceAndCancelledTrue(CatalogService catalogService);
+
+    @Query("""
+        SELECT COUNT(a) > 0 FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee = :employee
+        AND (a.cancelled = false OR a.cancelled IS NULL)
+        AND a.date = :date
+        AND a.startTime < :endTime
+        AND a.endTime > :startTime
+    """)
+    boolean existsOverlappingEmployeeSlot(
+            @Param("provider") User provider,
+            @Param("employee") Employee employee,
+            @Param("date") LocalDate date,
+            @Param("startTime") LocalTime startTime,
+            @Param("endTime") LocalTime endTime
+    );
+
+    @Query("""
+        SELECT COUNT(a) > 0 FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee IS NULL
+        AND (a.cancelled = false OR a.cancelled IS NULL)
+        AND a.date = :date
+        AND a.startTime < :endTime
+        AND a.endTime > :startTime
+    """)
+    boolean existsOverlappingProviderSlot(
+            @Param("provider") User provider,
+            @Param("date") LocalDate date,
+            @Param("startTime") LocalTime startTime,
+            @Param("endTime") LocalTime endTime
+    );
+
+    @Query("""
+        SELECT COUNT(a) FROM Appointment a
+        WHERE a.provider = :provider
+        AND a.employee = :employee
+        AND a.catalogService = :service
+        AND (a.cancelled = false OR a.cancelled IS NULL)
+        AND (
+            a.date > :today
+            OR (a.date = :today AND a.startTime >= :now)
+        )
+    """)
+    long countFutureAppointmentsForAssignment(
+        @Param("provider") User provider,
+        @Param("employee") Employee employee,
+        @Param("service") CatalogService service,
+        @Param("today") LocalDate today,
+        @Param("now") LocalTime now
+    );
+}

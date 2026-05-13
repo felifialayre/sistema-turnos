@@ -6,10 +6,13 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +22,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -27,6 +33,9 @@ class CatalogServiceServiceTest {
 
     private CatalogServiceRepository catalogServiceRepository;
     private UserRepository userRepository;
+    private EmployeeRepository employeeRepository;
+    private ScheduleConfigRepository scheduleConfigRepository;
+    private AppointmentRepository appointmentRepository;
     private CatalogServiceService catalogServiceService;
 
     private static final long ID = 1;
@@ -43,6 +52,9 @@ class CatalogServiceServiceTest {
     void setup() {
         catalogServiceRepository = mock(CatalogServiceRepository.class);
         userRepository = mock(UserRepository.class);
+        employeeRepository = mock(EmployeeRepository.class);
+        scheduleConfigRepository = mock(ScheduleConfigRepository.class);
+        appointmentRepository = mock(AppointmentRepository.class);
 
         adminUser   = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
         regularUser = new User(USER_EMAIL,  "password123", UserRole.USER,  "Ana",  "Cliente");
@@ -53,14 +65,15 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(NAME, adminUser)).thenReturn(false);
         when(catalogServiceRepository.save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser)))
                 .thenReturn(new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true));
+        when(employeeRepository.findByUserAndProviderProfileTrue(adminUser)).thenReturn(Optional.empty());
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository);
+        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository, appointmentRepository);
     }
 
-    private void mockSecurityContext(String email, UserRole role, String rubro, String nombre) {
-        JwtUserDetails principal = new JwtUserDetails(email, role, rubro, nombre);
+    private void mockSecurityContext(String email, UserRole role, String category, String displayName) {
+        JwtUserDetails principal = new JwtUserDetails(email, role, category, displayName);
         Authentication auth = mock(Authentication.class);
         when(auth.getPrincipal()).thenReturn(principal);
         SecurityContext ctx = mock(SecurityContext.class);
@@ -70,16 +83,16 @@ class CatalogServiceServiceTest {
 
     @Test
     void createWritesToDatabase() {
-        var dto = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE);
+        var dto = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE, null, null, null);
         catalogServiceService.createService(dto);
         verify(catalogServiceRepository).save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser));
     }
 
     @Test
     void createReturnsExactPriceAsText() {
-        var dto = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE);
+        var dto = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE, null, null, null);
         var response = catalogServiceService.createService(dto);
-        assertEquals(new CatalogServiceDTO(ID, NAME, DURATION_MINUTES, "1200.50", true), response);
+        assertEquals(new CatalogServiceDTO(ID, NAME, DURATION_MINUTES, "1200.50", true, false, null, null, null), response);
     }
 
     @Test
@@ -87,7 +100,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(NAME, adminUser)).thenReturn(true);
 
         var ex = assertThrows(ResponseStatusException.class,
-                () -> catalogServiceService.createService(new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE)));
+                () -> catalogServiceService.createService(new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE, null, null, null)));
 
         assertEquals(409, ex.getStatusCode().value());
     }
@@ -98,7 +111,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(nameLower, adminUser)).thenReturn(true);
 
         var ex = assertThrows(ResponseStatusException.class,
-                () -> catalogServiceService.createService(new CatalogServiceCreateDTO(nameLower, DURATION_MINUTES, PRICE)));
+                () -> catalogServiceService.createService(new CatalogServiceCreateDTO(nameLower, DURATION_MINUTES, PRICE, null, null, null)));
 
         assertEquals(409, ex.getStatusCode().value());
     }
@@ -108,9 +121,35 @@ class CatalogServiceServiceTest {
         when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.empty());
 
         var ex = assertThrows(ResponseStatusException.class,
-                () -> catalogServiceService.createService(new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE)));
+                () -> catalogServiceService.createService(new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE, null, null, null)));
 
         assertEquals(401, ex.getStatusCode().value());
+    }
+
+    @Test
+    void createServiceWithDeposit_returnsDepositAmount() {
+        var savedService = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        savedService.setDepositRequired(true);
+        savedService.setDepositPercentage(new BigDecimal("50.00"));
+        savedService.setDepositRefundable(false);
+        when(catalogServiceRepository.save(any(CatalogService.class))).thenReturn(savedService);
+
+        var dto = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE, true, new BigDecimal("50.00"), false);
+        var response = catalogServiceService.createService(dto);
+
+        assertTrue(response.depositRequired());
+        assertEquals("50.00", response.depositPercentage());
+        assertFalse(response.depositRefundable());
+        assertEquals("600.25", response.depositAmount());
+    }
+
+    @Test
+    void createServiceWithoutDeposit_depositAmountIsNull() {
+        var dto = new CatalogServiceCreateDTO(NAME, DURATION_MINUTES, PRICE, null, null, null);
+        var response = catalogServiceService.createService(dto);
+
+        assertFalse(response.depositRequired());
+        assertNull(response.depositAmount());
     }
 
     @Test
@@ -219,7 +258,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.save(saved)).thenReturn(saved);
 
         var response = catalogServiceService.updateService(ID,
-                new CatalogServiceUpdateDTO(null, null, null, false));
+                new CatalogServiceUpdateDTO(null, null, null, false, null, null, null));
 
         assertFalse(response.orElseThrow().active());
         verify(catalogServiceRepository).save(saved);
@@ -234,7 +273,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.save(updated)).thenReturn(updated);
 
         var response = catalogServiceService.updateService(ID,
-                new CatalogServiceUpdateDTO("Corte premium", null, null, null));
+                new CatalogServiceUpdateDTO("Corte premium", null, null, null, null, null, null));
 
         assertEquals("Corte premium", response.orElseThrow().name());
     }
@@ -249,7 +288,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.save(updated)).thenReturn(updated);
 
         var response = catalogServiceService.updateService(ID,
-                new CatalogServiceUpdateDTO(null, null, newPrice, null));
+                new CatalogServiceUpdateDTO(null, null, newPrice, null, null, null, null));
 
         assertEquals("1500.00", response.orElseThrow().price());
     }
@@ -263,7 +302,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.save(updated)).thenReturn(updated);
 
         var response = catalogServiceService.updateService(ID,
-                new CatalogServiceUpdateDTO(null, 60, null, null));
+                new CatalogServiceUpdateDTO(null, 60, null, null, null, null, null));
 
         assertEquals(60, response.orElseThrow().durationMinutes());
     }
@@ -273,7 +312,7 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
 
         var response = catalogServiceService.updateService(ID,
-                new CatalogServiceUpdateDTO(null, null, null, false));
+                new CatalogServiceUpdateDTO(null, null, null, false, null, null, null));
 
         assertTrue(response.isEmpty());
     }
@@ -287,8 +326,77 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.save(reactivated)).thenReturn(reactivated);
 
         var response = catalogServiceService.updateService(ID,
-                new CatalogServiceUpdateDTO(null, null, null, true));
+                new CatalogServiceUpdateDTO(null, null, null, true, null, null, null));
 
         assertTrue(response.orElseThrow().active());
+    }
+
+    @Test
+    void updateServiceEnablingDeposit_returnsDepositAmount() {
+        var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
+
+        var savedService = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        savedService.setDepositRequired(true);
+        savedService.setDepositPercentage(new BigDecimal("30.00"));
+        savedService.setDepositRefundable(true);
+        when(catalogServiceRepository.save(any(CatalogService.class))).thenReturn(savedService);
+
+        var response = catalogServiceService.updateService(ID,
+                new CatalogServiceUpdateDTO(null, null, null, null, true, new BigDecimal("30.00"), true));
+
+        assertTrue(response.orElseThrow().depositRequired());
+        assertNotNull(response.orElseThrow().depositAmount());
+    }
+
+    @Test
+    void updateServiceWithDepositRequiredButNoPercentage_throwsBadRequest() {
+        var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> catalogServiceService.updateService(ID,
+                        new CatalogServiceUpdateDTO(null, null, null, null, true, null, null)));
+
+        assertEquals(400, ex.getStatusCode().value());
+    }
+
+    @Test
+    void updateServiceDisablingDeposit_clearsDepositFields() {
+        var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        service.setDepositRequired(true);
+        service.setDepositPercentage(new BigDecimal("50.00"));
+        service.setDepositRefundable(false);
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
+
+        var savedService = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        when(catalogServiceRepository.save(any(CatalogService.class))).thenReturn(savedService);
+
+        var response = catalogServiceService.updateService(ID,
+                new CatalogServiceUpdateDTO(null, null, null, null, false, null, null));
+
+        assertFalse(response.orElseThrow().depositRequired());
+        assertNull(response.orElseThrow().depositAmount());
+    }
+
+    @Test
+    void deleteServiceSuccessfully() {
+        var service = new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true);
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.of(service));
+        when(appointmentRepository.findByCatalogServiceAndCancelledTrue(service)).thenReturn(java.util.List.of());
+
+        catalogServiceService.deleteService(ID);
+
+        verify(catalogServiceRepository).delete(service);
+    }
+
+    @Test
+    void deleteServiceThrowsNotFoundWhenNotOwned() {
+        when(catalogServiceRepository.findByIdAndUser(ID, adminUser)).thenReturn(Optional.empty());
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> catalogServiceService.deleteService(ID));
+
+        assertEquals(404, ex.getStatusCode().value());
     }
 }

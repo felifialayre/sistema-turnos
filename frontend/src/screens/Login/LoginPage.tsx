@@ -22,8 +22,8 @@ export default function LoginPage() {
   const passwordValid = password.length >= 8;
   const blocked = attempts >= MAX_ATTEMPTS;
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
     setTouched(true);
     setError(null);
     if (!emailValid || !passwordValid || blocked) return;
@@ -93,7 +93,7 @@ export default function LoginPage() {
                   className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
                   placeholder="usuario@mail.com"
                   value={email}
-                  onChange={(e) => { setEmail(e.target.value); setAttempts(0); setError(null); }}
+                  onChange={(event) => { setEmail(event.target.value); setAttempts(0); setError(null); }}
                   required
                 />
                 {touched && !emailValid && (
@@ -112,7 +112,7 @@ export default function LoginPage() {
                     autoComplete="current-password"
                     className={`form-control ${touched && !passwordValid ? "is-invalid" : ""}`}
                     value={password}
-                    onChange={(e) => { setPassword(e.target.value); setAttempts(0); setError(null); }}
+                    onChange={(event) => { setPassword(event.target.value); setAttempts(0); setError(null); }}
                     required
                     style={{ borderRight: "none" }}
                   />

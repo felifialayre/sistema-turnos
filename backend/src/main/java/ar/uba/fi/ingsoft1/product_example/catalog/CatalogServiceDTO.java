@@ -1,11 +1,18 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 record CatalogServiceDTO(
         long id,
         String name,
         Integer durationMinutes,
         String price,
-        Boolean active
+        Boolean active,
+        Boolean depositRequired,
+        String depositPercentage,
+        Boolean depositRefundable,
+        String depositAmount
 ) {
     public CatalogServiceDTO(CatalogService service) {
         this(
@@ -13,7 +20,21 @@ record CatalogServiceDTO(
                 service.getName(),
                 service.getDurationMinutes(),
                 service.getPrice().toPlainString(),
-                service.getActive()
+                service.getActive(),
+                service.getDepositRequired(),
+                service.getDepositPercentage() != null ? service.getDepositPercentage().toPlainString() : null,
+                service.getDepositRefundable(),
+                computeDepositAmount(service)
         );
+    }
+
+    private static String computeDepositAmount(CatalogService service) {
+        if (Boolean.TRUE.equals(service.getDepositRequired()) && service.getDepositPercentage() != null) {
+            return service.getPrice()
+                    .multiply(service.getDepositPercentage())
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                    .toPlainString();
+        }
+        return null;
     }
 }

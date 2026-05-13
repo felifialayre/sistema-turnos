@@ -1,0 +1,88 @@
+package ar.uba.fi.ingsoft1.product_example.appointment;
+
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+@Entity
+@Table(name = "appointments")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class Appointment {
+
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "catalog_service_id", nullable = true)
+    private CatalogService catalogService;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "provider_id", nullable = false)
+    private User provider;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "employee_id")
+    private Employee employee;
+
+    @Column(nullable = false)
+    private LocalDate date;
+
+    @Column(nullable = false)
+    private LocalTime startTime;
+
+    @Column(nullable = false)
+    private LocalTime endTime;
+
+    @Column(nullable = false, length = 100)
+    private String clientName;
+
+    @Column(length = 100)
+    private String clientEmail;
+
+    @Column(length = 20)
+    private String clientPhone;
+
+    @Column(length = 500)
+    private String internalNote;
+
+    @Column(nullable = false)
+    private Boolean createdManually;
+
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private Boolean cancelled = false;
+
+    @Column(length = 300)
+    private String cancellationReason;
+
+    @Column
+    private LocalDateTime cancelledAt;
+
+    public Appointment(CatalogService catalogService, User provider, Employee employee,
+                       LocalDate date, LocalTime startTime, LocalTime endTime,
+                       String clientName, String clientEmail, String clientPhone,
+                       String internalNote, Boolean createdManually) {
+        this.catalogService = catalogService;
+        this.provider = provider;
+        this.employee = employee;
+        this.date = date;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.clientName = clientName;
+        this.clientEmail = clientEmail;
+        this.clientPhone = clientPhone;
+        this.internalNote = internalNote;
+        this.createdManually = createdManually;
+        this.cancelled = false;
+    }
+}

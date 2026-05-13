@@ -1,6 +1,3 @@
-// Base URL del backend Spring.
-// En Docker, viene de window._env_.baseApiUrl (inyectado por run.sh).
-// En desarrollo local, viene de VITE_API_URL en el .env.
 export const API_URL: string =
   window._env_?.baseApiUrl ?? (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8080";
 

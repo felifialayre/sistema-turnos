@@ -1,15 +1,25 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
-import { LS_SERVICES_SYNC, servicesApi } from "@/services/servicesApi";
+import { LS_SERVICES_SYNC, servicesApi, type ServiceInput } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
 
 interface FormState {
   name: string;
   durationMin: string;
   price: string;
+  depositRequired: boolean;
+  depositPercentage: string;
+  depositRefundable: boolean;
 }
-const empty: FormState = { name: "", durationMin: "30", price: "" };
+const empty: FormState = {
+  name: "",
+  durationMin: "30",
+  price: "",
+  depositRequired: false,
+  depositPercentage: "",
+  depositRefundable: false,
+};
 
 export default function ServicesPage() {
   const [items, setItems] = useState<Service[]>([]);
@@ -18,14 +28,16 @@ export default function ServicesPage() {
   const [form, setForm] = useState<FormState>(empty);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const reload = () => servicesApi.list().then(setItems);
 
   useEffect(() => {
     reload();
 
-    const handleSync = (e: StorageEvent) => {
-      if (e.key === LS_SERVICES_SYNC) {
+    const handleSync = (event: StorageEvent) => {
+      if (event.key === LS_SERVICES_SYNC) {
         reload();
       }
     };
@@ -40,29 +52,52 @@ export default function ServicesPage() {
     setError(null);
     setShow(true);
   };
-  const openEdit = (s: Service) => {
-    setEditing(s);
-    setForm({ name: s.name, durationMin: String(s.durationMinutes), price: String(s.price) });
+
+  const openEdit = (service: Service) => {
+    setEditing(service);
+    setForm({
+      name: service.name,
+      durationMin: String(service.durationMinutes),
+      price: String(service.price),
+      depositRequired: service.depositRequired,
+      depositPercentage: service.depositPercentage ?? "",
+      depositRefundable: service.depositRefundable ?? false,
+    });
     setError(null);
     setShow(true);
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     setError(null);
     const name = form.name.trim();
-    const dur = Number(form.durationMin);
+    const duration = Number(form.durationMin);
     const price = Number(form.price);
 
     if (!name) return setError("El nombre no puede estar vacío.");
     if (name.length > 100) return setError("El nombre no puede superar los 100 caracteres.");
-    if (!Number.isFinite(dur) || dur <= 0) return setError("La duración debe ser un número positivo.");
+    if (!Number.isFinite(duration) || duration <= 0) return setError("La duración debe ser un número positivo.");
     if (!Number.isFinite(price) || price <= 0) return setError("El precio debe ser un número positivo.");
+
+    if (form.depositRequired) {
+      const percentage = Number(form.depositPercentage);
+      if (!form.depositPercentage || !Number.isFinite(percentage) || percentage < 1 || percentage > 100)
+        return setError("El porcentaje de seña debe ser un número entre 1 y 100.");
+    }
+
+    const payload: ServiceInput = {
+      name,
+      durationMinutes: duration,
+      price,
+      depositRequired: form.depositRequired,
+      depositPercentage: form.depositRequired ? Number(form.depositPercentage) : null,
+      depositRefundable: form.depositRequired ? form.depositRefundable : null,
+    };
 
     setLoading(true);
     try {
-      if (editing) await servicesApi.update(editing.id, { name, durationMinutes: dur, price });
-      else await servicesApi.create({ name, durationMinutes: dur, price });
+      if (editing) await servicesApi.update(editing.id, payload);
+      else await servicesApi.create(payload);
       await reload();
       setShow(false);
     } catch (err) {
@@ -72,38 +107,51 @@ export default function ServicesPage() {
     }
   };
 
-  const toggle = async (s: Service) => {
-    await servicesApi.toggleActive(s.id);
+  const toggle = async (service: Service) => {
+    await servicesApi.toggleActive(service.id);
     reload();
   };
 
-  const handleDelete = async (s: Service) => {
-    if (!window.confirm(`¿Estás seguro que querés eliminar el servicio "${s.name}"?`)) return;
+  const handleDelete = (service: Service) => {
+    setDeleteTarget(service);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteError(null);
     setLoading(true);
     try {
-      await servicesApi.del(s.id);
+      await servicesApi.del(deleteTarget.id);
+      setDeleteTarget(null);
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error al eliminar el servicio");
+      setDeleteError(err instanceof Error ? err.message : "Error al eliminar el servicio");
     } finally {
       setLoading(false);
     }
   };
-  
-  const sortedItems = [...items].sort((a, b) => {
-    if (a.active !== b.active) return a.active ? -1 : 1;
-    return a.name.localeCompare(b.name);
+
+  const sortedItems = [...items].sort((firstService, secondService) => {
+    if (firstService.active !== secondService.active) return firstService.active ? -1 : 1;
+    return firstService.name.localeCompare(secondService.name);
   });
+
+  const depositLabel = (service: Service) => {
+    if (!service.depositRequired || !service.depositPercentage) return "—";
+    const refund = service.depositRefundable ? "reembolsable" : "no reembolsable";
+    return `${service.depositPercentage}% · ${refund}`;
+  };
 
   return (
     <div className="container-fluid p-0">
       <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+          <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
             Servicios
           </h1>
-          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
-            {items.length} {items.length === 1 ? "servicio" : "servicios"} · {items.filter((s) => s.active).length}{" "}
+          <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
+            {items.length} {items.length === 1 ? "servicio" : "servicios"} · {items.filter((service) => service.active).length}{" "}
             activos
           </p>
         </div>
@@ -114,63 +162,61 @@ export default function ServicesPage() {
 
       {items.length === 0 ? (
         <div className="card-soft p-4 text-center">
-          <p className="mb-3" style={{ color: "var(--gray-600)" }}>
-            Todavía no creaste ningún servicio.
-          </p>
+          <p className="mb-3 text-muted">Todavía no creaste ningún servicio.</p>
           <button className="btn-teal" onClick={openCreate}>
             Crear el primero
           </button>
         </div>
       ) : (
-        <div className="card-soft p-0">
+        <div className="card-soft p-0 overflow-hidden border">
           <div className="table-responsive">
             <table className="table align-middle mb-0">
-              <thead>
-                <tr style={{ fontSize: 12, color: "var(--gray-400)", textTransform: "uppercase" }}>
-                  <th className="ps-4">Servicio</th>
-                  <th>Duración</th>
-                  <th>Precio</th>
-                  <th>Estado</th>
-                  <th className="text-end pe-4">Acciones</th>
+              <thead className="bg-light">
+                <tr className="text-uppercase text-muted" style={{ fontSize: 12 }}>
+                  <th className="ps-4 py-3">Servicio</th>
+                  <th className="py-3">Duración</th>
+                  <th className="py-3">Precio</th>
+                  <th className="py-3">Seña</th>
+                  <th className="py-3">Estado</th>
+                  <th className="text-end pe-4 py-3">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {sortedItems.map((s) => (
-                  <tr key={s.id}>
-                    <td className="ps-4 fw-medium" style={{ opacity: s.active ? 1 : 0.5 }}>
-                      {s.name}
+                {sortedItems.map((service) => (
+                  <tr key={service.id}>
+                    <td className={`ps-4 fw-medium ${!service.active && "opacity-50"}`}>{service.name}</td>
+                    <td className={`${!service.active && "opacity-50"}`}>{service.durationMinutes} min</td>
+                    <td className={`${!service.active && "opacity-50"}`}>${service.price.toLocaleString("es-AR")}</td>
+                    <td className={`${!service.active && "opacity-50"}`} style={{ fontSize: 13 }}>
+                      {depositLabel(service)}
                     </td>
-                    <td style={{ opacity: s.active ? 1 : 0.5 }}>{s.durationMinutes} min</td>
-                    <td style={{ opacity: s.active ? 1 : 0.5 }}>${s.price.toLocaleString("es-AR")}</td>
-
                     <td>
-                      <span className={`chip ${s.active ? "" : "chip-muted"}`}>{s.active ? "activo" : "inactivo"}</span>
+                      <span className={`chip ${!service.active && "chip-muted"}`}>{service.active ? "activo" : "inactivo"}</span>
                     </td>
-
                     <td className="text-end pe-4">
-                      <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--error)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => handleDelete(s)}
-                      >
-                        Eliminar
-                      </button>
-
-                      <button
-                        className="btn btn-link p-0 me-3"
-                        style={{ color: "var(--teal-600)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => openEdit(s)}
-                      >
-                        Editar
-                      </button>
-                      
-                      <button
-                        className="btn btn-link p-0"
-                        style={{ color: "var(--gray-600)", fontWeight: 500, textDecoration: "none" }}
-                        onClick={() => toggle(s)}
-                      >
-                        {s.active ? "Desactivar" : "Activar"}
-                      </button>
+                      <div className="d-flex justify-content-end gap-3">
+                        <button
+                          className="btn btn-link p-0 text-decoration-none fw-medium"
+                          style={{ color: "var(--teal-600)", fontSize: 14 }}
+                          onClick={() => openEdit(service)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => handleDelete(service)}
+                        >
+                          Eliminar
+                        </button>
+                        <button
+                          className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
+                          style={{ fontSize: 14 }}
+                          onClick={() => toggle(service)}
+                        >
+                          {service.active ? "Desactivar" : "Activar"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -179,6 +225,41 @@ export default function ServicesPage() {
           </div>
         </div>
       )}
+
+      <Modal show={!!deleteTarget} onHide={() => { setDeleteTarget(null); setDeleteError(null); }} centered>
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontSize: 18 }}>Eliminar servicio</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {deleteError && (
+            <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+              {deleteError}
+            </Alert>
+          )}
+          <p style={{ fontSize: 14 }}>
+            ¿Estás seguro que querés eliminar el servicio <b>"{deleteTarget?.name}"</b>? Esta acción no se puede deshacer.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <button
+            type="button"
+            className="btn btn-link"
+            style={{ color: "var(--gray-600)" }}
+            onClick={() => setDeleteTarget(null)}
+            disabled={loading}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={confirmDelete}
+            disabled={loading}
+          >
+            {loading ? "Eliminando…" : "Eliminar"}
+          </button>
+        </Modal.Footer>
+      </Modal>
 
       <Modal show={showModal} onHide={() => setShow(false)} centered>
         <Modal.Header closeButton>
@@ -199,10 +280,10 @@ export default function ServicesPage() {
                 className="form-control"
                 value={form.name}
                 maxLength={100}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
             </div>
-            <div className="row g-3">
+            <div className="row g-3 mb-3">
               <div className="col-6">
                 <label className="form-label" style={{ fontSize: 12 }}>
                   Duración (min)
@@ -212,7 +293,7 @@ export default function ServicesPage() {
                   min={1}
                   className="form-control"
                   value={form.durationMin}
-                  onChange={(e) => setForm({ ...form, durationMin: e.target.value })}
+                  onChange={(event) => setForm({ ...form, durationMin: event.target.value })}
                 />
               </div>
               <div className="col-6">
@@ -225,16 +306,64 @@ export default function ServicesPage() {
                   step={1}
                   className="form-control"
                   value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  onChange={(event) => setForm({ ...form, price: event.target.value })}
                 />
               </div>
             </div>
+
+            <div className="form-check form-switch mb-3">
+              <input
+                className="form-check-input"
+                type="checkbox"
+                id="depositRequired"
+                checked={form.depositRequired}
+                onChange={(event) =>
+                  setForm({ ...form, depositRequired: event.target.checked, depositPercentage: "", depositRefundable: false })
+                }
+              />
+              <label className="form-check-label" htmlFor="depositRequired" style={{ fontSize: 14 }}>
+                Requiere seña
+              </label>
+            </div>
+
+            {form.depositRequired && (
+              <div className="row g-3 ps-1">
+                <div className="col-6">
+                  <label className="form-label" style={{ fontSize: 12 }}>
+                    Porcentaje de seña (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    className="form-control"
+                    placeholder="ej: 30"
+                    value={form.depositPercentage}
+                    onChange={(event) => setForm({ ...form, depositPercentage: event.target.value })}
+                  />
+                </div>
+                <div className="col-6 d-flex align-items-end pb-2">
+                  <div className="form-check form-switch">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      id="depositRefundable"
+                      checked={form.depositRefundable}
+                      onChange={(event) => setForm({ ...form, depositRefundable: event.target.checked })}
+                    />
+                    <label className="form-check-label" htmlFor="depositRefundable" style={{ fontSize: 14 }}>
+                      Reembolsable
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
           </Modal.Body>
           <Modal.Footer>
             <button
               type="button"
               className="btn btn-link"
-              style={{ color: "var(--gray-600)" }}
+              style={{ color: "var(--gray-600)", textDecoration: "none" }}
               onClick={() => setShow(false)}
             >
               Cancelar

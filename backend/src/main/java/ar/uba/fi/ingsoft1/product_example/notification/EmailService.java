@@ -30,18 +30,18 @@ public class EmailService {
             String url = apiUrl + "/users/confirm?token=" + token;
 
             message.setText(
-                "Hola \n\n" +
-                "¡Qué alegría tenerte en nuestra plataforma! Estás a un solo paso de empezar.\n\n" +
-                "Por favor, confirmá tu cuenta haciendo clic acá:\n\n" + url + "\n\n" +
-                "Saludos,\n" +
-                "📅 TurnosApp."
+                    "Hola \n\n" +
+                            "¡Qué alegría tenerte en nuestra plataforma! Estás a un solo paso de empezar.\n\n" +
+                            "Por favor, confirmá tu cuenta haciendo clic acá:\n\n" + url + "\n\n" +
+                            "Saludos,\n" +
+                            "📅 TurnosApp."
             );
 
             mailSender.send(message);
-            System.out.println("Email enviado exitosamente a: " + to);
+            System.out.println("Confirmation email sent to: " + to);
 
         } catch (MailException e) {
-            System.err.println("Error al enviar el email: " + e.getMessage());
+            System.err.println("Failed to send confirmation email: " + e.getMessage());
             e.printStackTrace();
         }
     }

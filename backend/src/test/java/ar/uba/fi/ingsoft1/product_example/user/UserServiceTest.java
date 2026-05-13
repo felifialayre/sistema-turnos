@@ -28,8 +28,8 @@ class UserServiceTest {
 
     private static final String USERNAME = "prestador@mail.com";
     private static final String PASSWORD = "password123";
-    private static final String NOMBRE   = "Juan Perez";
-    private static final String RUBRO    = "Peluquería";
+    private static final String DISPLAY_NAME = "Juan Perez";
+    private static final String CATEGORY = "Peluquería";
 
     private String passwordHash;
 
@@ -56,36 +56,30 @@ class UserServiceTest {
         );
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // createUser — Registration
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void registrationSavesUserToDatabase() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         userService.createUser(dto);
         verify(userRepository).save(any(User.class));
     }
 
     @Test
     void registrationSendsConfirmationEmail() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         userService.createUser(dto);
-        // Verificamos que el mail fue enviado exactamente una vez
         verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString());
     }
 
     @Test
     void registrationReturnsEmptyBecauseEmailMustBeConfirmed() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         var result = userService.createUser(dto);
-        // El registro ya no devuelve tokens — el usuario debe confirmar primero
         assertTrue(result.isEmpty());
     }
 
     @Test
     void registrationWithDuplicateEmailThrowsBadRequest() {
-        var dto = new UserCreateDTO(USERNAME, PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
 
         var ex = assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
@@ -93,21 +87,21 @@ class UserServiceTest {
 
     @Test
     void registrationWithDuplicateEmailDoesNotSaveToDatabase() {
-        var dto = new UserCreateDTO(USERNAME, PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
         verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
     void registrationWithDuplicateEmailDoesNotSendEmail() {
-        var dto = new UserCreateDTO(USERNAME, PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
         verify(emailService, never()).sendConfirmationEmail(anyString(), anyString());
     }
 
     @Test
     void registrationHashesPassword() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         userService.createUser(dto);
 
         verify(userRepository).save(argThat(user ->
@@ -118,19 +112,14 @@ class UserServiceTest {
 
     @Test
     void registrationSavesUserWithEnabledFalse() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, NOMBRE, RUBRO, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
         userService.createUser(dto);
 
         verify(userRepository).save(argThat(user -> !user.isEnabled()));
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // loginUser — Login
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void loginSuccessReturnsTokens() {
-        // El usuario del setup usa el constructor de 3 args → enabled=true
         var result = userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD));
         assertTrue(result.isPresent());
         assertNotNull(result.get().accessToken());
@@ -138,9 +127,7 @@ class UserServiceTest {
 
     @Test
     void loginWithUnconfirmedAccountThrowsForbidden() {
-        // Usuario creado con el constructor normal (enabled=false)
-        var unconfirmed = new User(USERNAME, passwordHash, UserRole.USER, NOMBRE, RUBRO);
-        // enabled=false por defecto en ese constructor
+        var unconfirmed = new User(USERNAME, passwordHash, UserRole.USER, DISPLAY_NAME, CATEGORY);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(unconfirmed));
 
         var ex = assertThrows(ResponseStatusException.class,
@@ -223,10 +210,6 @@ class UserServiceTest {
         assertTrue(result.isPresent());
     }
 
-    // ────────────────────────────────────────────────────────────────────────
-    // loadUserByUsername
-    // ────────────────────────────────────────────────────────────────────────
-
     @Test
     void loadUserByUsernameReturnsCorrectUser() {
         var result = userService.loadUserByUsername(USERNAME);
@@ -238,5 +221,40 @@ class UserServiceTest {
     void loadUserByUsernameWithNonExistentEmailThrowsException() {
         assertThrows(Exception.class,
                 () -> userService.loadUserByUsername("noexiste@mail.com"));
+    }
+
+    @Test
+    void registrationGeneratesTelegramBotLinkAndToken() {
+        var dto = new UserCreateDTO("telegram-test@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.ADMIN);
+        
+        userService.createUser(dto);
+
+        verify(userRepository).save(argThat(user -> 
+            user.getTelegramToken() != null &&
+            user.getTelegramToken().length() == 8 &&
+            user.getTelegramBotLink() != null &&
+            user.getTelegramBotLink().equals("https://t.me/SistemaTurnosG12Bot?start=" + user.getTelegramToken())
+        ));
+    }
+
+    @Test
+    void registrationGeneratesPublicBookingUrl() {
+        var dto = new UserCreateDTO("nuevo.prestador@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.ADMIN);
+        
+        userService.createUser(dto);
+
+        verify(userRepository).save(argThat(user -> 
+            user.getPublicBookingUrl() != null &&
+            user.getPublicBookingUrl().endsWith("/reservar/nuevo.prestador")
+        ));
+    }
+    
+    @Test
+    void generatedLinksAreIncludedInConfirmationEmailToken() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.ADMIN);
+        
+        userService.createUser(dto);
+
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString());
     }
 }

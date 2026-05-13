@@ -38,7 +38,6 @@ export function useRefresh() {
 }
 
 export function useSignup() {
-  //el usuario debe confirmar su email primero.
   return useMutation({
     mutationFn: async (req: SignupRequest) => {
       const response = await fetch(BASE_API_URL + "/users", {
@@ -53,7 +52,6 @@ export function useSignup() {
       if (!response.ok) {
         throw new Error(`Failed with status ${response.status}: ${await response.text()}`);
       }
-      // el backend devuelve 200 + texto plano, no tokens. No hacemos nada con la respuesta.
     },
   });
 }

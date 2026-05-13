@@ -16,8 +16,7 @@ export class ErrorBoundary extends Component<PropsWithChildren, { error: unknown
 
   render() {
     if (this.state.error) {
-      // You can render any custom fallback UI
-      return <pre>There was an error. Check the console</pre>;
+      return <pre>Ocurrió un error. Revisá la consola.</pre>;
     }
 
     return this.props.children;

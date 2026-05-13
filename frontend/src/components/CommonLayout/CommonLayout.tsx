@@ -23,10 +23,10 @@ const LoggedOutLinks = () => {
   return (
     <>
       <li>
-        <Link href="/login">Log in</Link>
+        <Link href="/login">Iniciar sesión</Link>
       </li>
       <li>
-        <Link href="/signup">Sign Up</Link>
+        <Link href="/signup">Registrarse</Link>
       </li>
     </>
   );
@@ -35,24 +35,24 @@ const LoggedOutLinks = () => {
 const LoggedInLinks = () => {
   const [, setTokenState] = useToken();
 
-  const logOut = () => {
+  const handleLogout = () => {
     setTokenState({ state: "LOGGED_OUT" });
   };
 
   return (
     <>
       <li>
-        <Link href="/under-construction">Main Page</Link>
+        <Link href="/under-construction">Página principal</Link>
       </li>
-      <li>Products</li>
+      <li>Productos</li>
       <li>
-        <Link href="/catalog-services">Services</Link>
-      </li>
-      <li>
-        <Link href="/brands">Brands</Link>
+        <Link href="/catalog-services">Servicios</Link>
       </li>
       <li>
-        <button onClick={logOut}>Log out</button>
+        <Link href="/brands">Marcas</Link>
+      </li>
+      <li>
+        <button onClick={handleLogout}>Cerrar sesión</button>
       </li>
     </>
   );

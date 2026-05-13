@@ -1,6 +1,10 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -10,7 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import org.springframework.dao.DataIntegrityViolationException;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +25,9 @@ class CatalogServiceService {
 
     private final CatalogServiceRepository catalogServiceRepository;
     private final UserRepository userRepository;
+    private final EmployeeRepository employeeRepository;
+    private final ScheduleConfigRepository scheduleConfigRepository;
+    private final AppointmentRepository appointmentRepository;
 
     public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
         User currentUser = getCurrentUser();
@@ -65,7 +72,15 @@ class CatalogServiceService {
                 data.price(),
                 currentUser
         );
-        return new CatalogServiceDTO(catalogServiceRepository.save(newService));
+        boolean depositRequired = Boolean.TRUE.equals(data.depositRequired());
+        newService.setDepositRequired(depositRequired);
+        if (depositRequired) {
+            newService.setDepositPercentage(data.depositPercentage());
+            newService.setDepositRefundable(data.depositRefundable());
+        }
+        CatalogService savedService = catalogServiceRepository.save(newService);
+        assignToActiveProviderProfile(currentUser, savedService);
+        return new CatalogServiceDTO(savedService);
     }
 
     public Optional<CatalogServiceDTO> updateService(Long id, CatalogServiceUpdateDTO update) {
@@ -77,6 +92,12 @@ class CatalogServiceService {
                         if (catalogServiceRepository.existsByNameIgnoreCaseAndUser(update.name(), currentUser)) {
                             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un servicio con ese nombre");
                         }
+                    }
+                    if (Boolean.TRUE.equals(update.depositRequired())
+                            && update.depositPercentage() == null
+                            && service.getDepositPercentage() == null) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "El porcentaje de seña es obligatorio cuando se requiere seña");
                     }
                     return update.applyTo(service);
                 })
@@ -98,6 +119,38 @@ class CatalogServiceService {
         User currentUser = getCurrentUser();
         CatalogService service = catalogServiceRepository.findByIdAndUser(id, currentUser)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        catalogServiceRepository.delete(service);
+        employeeRepository.findAll().stream()
+                .filter(e -> e.getUser().getId().equals(currentUser.getId()))
+                .forEach(employee -> {
+                    boolean removed = employee.getAssignedServices().removeIf(s -> s.getId().equals(service.getId()));
+                    if (removed) {
+                        employeeRepository.save(employee);
+                    }
+                });
+
+        scheduleConfigRepository.deleteAll(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service));
+        scheduleConfigRepository.flush();
+
+        List<Appointment> turnosCancelados = appointmentRepository.findByCatalogServiceAndCancelledTrue(service);
+        turnosCancelados.forEach(turno -> turno.setCatalogService(null));
+        appointmentRepository.saveAll(turnosCancelados);
+
+        try {
+            catalogServiceRepository.delete(service);
+            catalogServiceRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, 
+                "No se puede eliminar este servicio porque ya tiene turnos asociados. Te recomendamos desactivarlo desde la lista.");
+        }
+    }
+
+    private void assignToActiveProviderProfile(User currentUser, CatalogService service) {
+        employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+                .filter(employee -> Boolean.TRUE.equals(employee.getActive()))
+                .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
+                .ifPresent(employee -> {
+                    employee.getAssignedServices().add(service);
+                    employeeRepository.save(employee);
+                });
     }
 }

@@ -14,30 +14,30 @@ type Options = Omit<RequestInit, "body"> & { body?: unknown; auth?: boolean };
 
 async function request<T>(path: string, opts: Options = {}): Promise<T> {
   const { body, auth = true, headers, ...rest } = opts;
-  const h: Record<string, string> = {
+  const requestHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     ...(headers as Record<string, string> | undefined),
   };
   if (auth) {
     const token = localStorage.getItem(LS_ACCESS);
-    if (token) h.Authorization = `Bearer ${token}`;
+    if (token) requestHeaders.Authorization = `Bearer ${token}`;
   }
 
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${API_URL}${path}`, {
       ...rest,
-      headers: h,
+      headers: requestHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(0, "No se pudo conectar con el servidor. ¿Está corriendo el backend?");
   }
 
-  if (res.status === 204) return undefined as T;
+  if (response.status === 204) return undefined as T;
 
   let data: unknown = null;
-  const text = await res.text();
+  const text = await response.text();
   if (text) {
     try {
       data = JSON.parse(text);
@@ -46,25 +46,21 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
     }
   }
 
-  if (!res.ok) {
+  if (!response.ok) {
     const isLoginEndpoint = path === "/sessions";
 
-    if (!isLoginEndpoint && (res.status === 401 || res.status === 403)) {
-      throw new ApiError(res.status, "Sesión expirada. Iniciá sesión nuevamente para continuar.", data);
+    if (!isLoginEndpoint && (response.status === 401 || response.status === 403)) {
+      throw new ApiError(response.status, "Sesión expirada. Iniciá sesión nuevamente para continuar.", data);
     }
 
-    if (res.status === 409) {
-      throw new ApiError(409, "Ya existe un servicio con ese nombre. Elegí otro nombre para continuar.", data);
-    }
-
-    const msg =
+    const message =
       typeof data === "string" && data.length > 0
         ? data
         : (data && typeof data === "object" && "message" in (data as Record<string, unknown>)
             ? String((data as Record<string, unknown>).message)
-            : null) ?? `Error ${res.status}`;
+            : null) ?? `Error ${response.status}`;
 
-    throw new ApiError(res.status, msg, data);
+    throw new ApiError(response.status, message, data);
   }
   return data as T;
 }

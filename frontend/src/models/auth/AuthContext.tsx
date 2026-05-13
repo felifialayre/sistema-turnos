@@ -3,6 +3,8 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 import { LS_ACCESS, LS_REFRESH, LS_USER } from "@/config";
 import { api } from "@/services/apiClient";
 
+const LS_HAS_EMPLOYEES_PREF = "turnosapp_has_employees_pref";
+
 export type UserRole = "ADMIN" | "USER";
 
 export interface SessionUser {
@@ -11,6 +13,8 @@ export interface SessionUser {
   rubro: string;
   role: UserRole;
   hasEmployees?: boolean;
+  telegramBotLink?: string;
+  publicBookingUrl?: string;
 }
 
 interface TokenResponse {
@@ -18,13 +22,14 @@ interface TokenResponse {
   refreshToken?: string;
 }
 
-interface AuthCtx {
+interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   signup: (data: SignupPayload) => Promise<void>;
   logout: () => void;
   updateUser: (patch: Partial<SessionUser>) => void;
+  updateHasEmployees: (value: boolean) => void;
   loginWithTokens: (accessToken: string, refreshToken: string) => void;
 }
 
@@ -36,7 +41,7 @@ export interface SignupPayload {
   role?: UserRole;
 }
 
-const Ctx = createContext<AuthCtx | null>(null);
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 function clearStoredSession() {
   localStorage.removeItem(LS_ACCESS);
@@ -48,13 +53,12 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split(".")[1];
     if (!payload) return null;
-
     const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
     const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const json = decodeURIComponent(
       atob(paddedBase64)
         .split("")
-        .map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"))
+        .map((character) => "%" + character.charCodeAt(0).toString(16).padStart(2, "0"))
         .join(""),
     );
     return JSON.parse(json) as Record<string, unknown>;
@@ -66,10 +70,8 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 function hasActiveAccessToken(): boolean {
   const token = localStorage.getItem(LS_ACCESS);
   if (!token) return false;
-
   const payload = decodeJwtPayload(token);
   if (!payload) return false;
-
   return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
 }
 
@@ -79,9 +81,17 @@ function readUser(): SessionUser | null {
       clearStoredSession();
       return null;
     }
-
     const raw = localStorage.getItem(LS_USER);
-    return raw ? (JSON.parse(raw) as SessionUser) : null;
+    if (!raw) return null;
+
+    const user = JSON.parse(raw) as SessionUser;
+
+    const savedPref = localStorage.getItem(LS_HAS_EMPLOYEES_PREF);
+    if (savedPref !== null) {
+      user.hasEmployees = savedPref === "true";
+    }
+
+    return user;
   } catch {
     return null;
   }
@@ -93,11 +103,17 @@ function parseToken(accessToken: string): SessionUser {
     throw new Error("Token de sesión inválido");
   }
 
+  const savedPref = localStorage.getItem(LS_HAS_EMPLOYEES_PREF);
+  const hasEmployeesFinal = savedPref !== null ? savedPref === "true" : !!payload.hasEmployees;
+
   return {
     username: payload.sub,
     nombre: typeof payload.name === "string" ? payload.name : payload.sub.split("@")[0],
     rubro: typeof payload.category === "string" ? payload.category : "Sin definir",
     role: payload.role === "ADMIN" ? "ADMIN" : "USER",
+    telegramBotLink: payload.telegramBotLink as string,
+    publicBookingUrl: payload.publicBookingUrl as string,
+    hasEmployees: hasEmployeesFinal,
   };
 }
 
@@ -107,34 +123,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      // Si el cambio viene de LS_ACCESS y es nulo, significa que hubo un logout en otra pestaña
-      if (event.key === LS_ACCESS && !event.newValue) {
-        setUser(null);
-      }
-
-      // Si se inició sesión en otra pestaña, sincronizar el usuario
-      if (event.key === LS_USER && event.newValue) {
-        setUser(JSON.parse(event.newValue) as SessionUser);
-      }
+      if (event.key === LS_ACCESS && !event.newValue) setUser(null);
+      if (event.key === LS_USER && event.newValue) setUser(JSON.parse(event.newValue) as SessionUser);
     };
-
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-  const persist = (u: SessionUser, tk: TokenResponse) => {
-    localStorage.setItem(LS_ACCESS, tk.accessToken);
-    if (tk.refreshToken) localStorage.setItem(LS_REFRESH, tk.refreshToken);
-    localStorage.setItem(LS_USER, JSON.stringify(u));
-    setUser(u);
+  const persist = (sessionUser: SessionUser, tokenResponse: TokenResponse) => {
+    localStorage.setItem(LS_ACCESS, tokenResponse.accessToken);
+    if (tokenResponse.refreshToken) localStorage.setItem(LS_REFRESH, tokenResponse.refreshToken);
+    localStorage.setItem(LS_USER, JSON.stringify(sessionUser));
+    setUser(sessionUser);
   };
 
   const login = useCallback(async (username: string, password: string) => {
     setLoading(true);
     try {
-      const tk = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
-      const u = parseToken(tk.accessToken);
-      persist(u, tk);
+      const tokenResponse = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
+      const sessionUser = parseToken(tokenResponse.accessToken);
+      persist(sessionUser, tokenResponse);
     } finally {
       setLoading(false);
     }
@@ -164,21 +172,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const loginWithTokens = useCallback((accessToken: string, refreshToken: string) => {
-    const u = parseToken(accessToken);
-    persist(u, { accessToken, refreshToken });
-  }, []);
-
-  const value = useMemo<AuthCtx>(
-    () => ({ user, loading, login, signup, logout, updateUser, loginWithTokens }),
-    [user, loading, login, signup, logout, updateUser, loginWithTokens],
+  const updateHasEmployees = useCallback(
+    (value: boolean) => {
+      localStorage.setItem(LS_HAS_EMPLOYEES_PREF, String(value));
+      updateUser({ hasEmployees: value });
+    },
+    [updateUser],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const loginWithTokens = useCallback((accessToken: string, refreshToken: string) => {
+    const sessionUser = parseToken(accessToken);
+    persist(sessionUser, { accessToken, refreshToken });
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ user, loading, login, signup, logout, updateUser, updateHasEmployees, loginWithTokens }),
+    [user, loading, login, signup, logout, updateUser, updateHasEmployees, loginWithTokens],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  const v = useContext(Ctx);
-  if (!v) throw new Error("useAuth fuera de AuthProvider");
-  return v;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth fuera de AuthProvider");
+  return context;
 }

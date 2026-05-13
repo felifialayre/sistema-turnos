@@ -42,10 +42,10 @@ export default function SignupPage() {
   const rubroValid = !!form.rubro;
   const formValid = emailValid && passValid && nombreValid && rubroValid;
 
-  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const setField = (key: keyof typeof form, value: string) => setForm((currentForm) => ({ ...currentForm, [key]: value }));
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
     setTouched(true);
     setError(null);
     if (!formValid) return;
@@ -57,7 +57,6 @@ export default function SignupPage() {
         rubro: form.rubro,
         role: "ADMIN",
       });
-      // Registro exitoso: mostramos la pantalla de "revisá tu mail"
       setSuccess(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) setError("Ya existe una cuenta con ese email.");
@@ -66,7 +65,6 @@ export default function SignupPage() {
     }
   };
 
-  // Pantalla post-registro: el usuario debe confirmar el mail
   if (success) {
     return (
       <div className="container-fluid p-0">
@@ -131,7 +129,7 @@ export default function SignupPage() {
                 <input
                   className={`form-control ${touched && !nombreValid ? "is-invalid" : ""}`}
                   value={form.nombre}
-                  onChange={(e) => set("nombre", e.target.value)}
+                  onChange={(event) => setField("nombre", event.target.value)}
                   placeholder="Juan Pérez"
                 />
                 {touched && !nombreValid && <div className="invalid-feedback d-block">Ingresá tu nombre.</div>}
@@ -144,7 +142,7 @@ export default function SignupPage() {
                 <select
                   className={`form-select ${touched && !rubroValid ? "is-invalid" : ""}`}
                   value={form.rubro}
-                  onChange={(e) => set("rubro", e.target.value)}
+                  onChange={(event) => setField("rubro", event.target.value)}
                 >
                   <option value="">Seleccioná un rubro…</option>
                   {RUBROS.map((r) => (
@@ -164,7 +162,7 @@ export default function SignupPage() {
                   type="email"
                   className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
                   value={form.email}
-                  onChange={(e) => set("email", e.target.value)}
+                  onChange={(event) => setField("email", event.target.value)}
                   placeholder="usuario@mail.com"
                 />
                 {touched && !emailValid && <div className="invalid-feedback d-block">Ingresá un email válido.</div>}
@@ -179,7 +177,7 @@ export default function SignupPage() {
                     type={showPassword ? "text" : "password"}
                     className={`form-control ${touched && !passValid ? "is-invalid" : ""}`}
                     value={form.password}
-                    onChange={(e) => set("password", e.target.value)}
+                    onChange={(event) => setField("password", event.target.value)}
                     style={{ borderRight: "none" }}
                   />
                   <button

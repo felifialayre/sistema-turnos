@@ -42,12 +42,12 @@ class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     private void authenticateToken(HttpServletRequest request) {
-        // Is the user already authenticated?
+        // Skip requests that already have an authenticated security context.
         if (SecurityContextHolder.getContext().getAuthentication() != null) {
             return;
         }
 
-        // Try to get the token
+        // Read the bearer token from the Authorization header.
         String authHeader = request.getHeader("Authorization");
         String headerPrefix = "Bearer ";
         if (authHeader == null || !authHeader.startsWith(headerPrefix)) {

@@ -30,7 +30,7 @@ public class OpenApiConfiguration {
     public static final String BEARER_AUTH_SCHEME_KEY = "Bearer Authentication";
 
     @Bean
-    public OpenApiCustomizer customerGlobalHeaderOpenApiCustomizer() {
+    public OpenApiCustomizer securedEndpointsOpenApiCustomizer() {
         return openApi -> {
             var tags = new HashSet<String>();
 
