@@ -50,16 +50,17 @@ export function EmployeeAvailabilityModal({
               turnos no se cancelan.
             </div>
             <div className="d-grid gap-2">
-              {impact.appointmentsOutsideAvailability.map((a) => (
+              {impact.appointmentsOutsideAvailability.map((appointment) => (
                 <div
-                  key={a.id}
+                  key={appointment.id}
                   className="rounded border bg-white px-2 py-2 d-flex flex-column flex-md-row justify-content-between gap-1"
                 >
                   <span>
-                    <strong>{a.clientName}</strong> · {a.serviceName}
+                    <strong>{appointment.clientName}</strong> · {appointment.serviceName}
                   </span>
                   <span style={{ color: "var(--gray-600)" }}>
-                    {formatDate(a.date)} · {a.startTime.slice(0, 5)}-{a.endTime.slice(0, 5)}
+                    {formatDate(appointment.date)} · {appointment.startTime.slice(0, 5)}-
+                    {appointment.endTime.slice(0, 5)}
                   </span>
                 </div>
               ))}
@@ -82,7 +83,7 @@ export function EmployeeAvailabilityModal({
                         type="checkbox"
                         checked={config.active}
                         disabled={disabled}
-                        onChange={(e) => onUpdate(config.dayOfWeek, { active: e.target.checked })}
+                        onChange={(event) => onUpdate(config.dayOfWeek, { active: event.target.checked })}
                       />
                       {dayLabels[config.dayOfWeek - 1]}
                     </label>
@@ -96,7 +97,7 @@ export function EmployeeAvailabilityModal({
                       className="form-control"
                       value={config.startTime.slice(0, 5)}
                       disabled={!config.active || disabled}
-                      onChange={(e) => onUpdate(config.dayOfWeek, { startTime: `${e.target.value}:00` })}
+                      onChange={(event) => onUpdate(config.dayOfWeek, { startTime: `${event.target.value}:00` })}
                     />
                   </div>
                   <div className="col-6 col-md-3">
@@ -108,7 +109,7 @@ export function EmployeeAvailabilityModal({
                       className="form-control"
                       value={config.endTime.slice(0, 5)}
                       disabled={!config.active || disabled}
-                      onChange={(e) => onUpdate(config.dayOfWeek, { endTime: `${e.target.value}:00` })}
+                      onChange={(event) => onUpdate(config.dayOfWeek, { endTime: `${event.target.value}:00` })}
                     />
                   </div>
                   <div className="col-12 col-md-3">
@@ -121,7 +122,7 @@ export function EmployeeAvailabilityModal({
                       className="form-control"
                       value={config.pauseMinutes}
                       disabled={disabled}
-                      onChange={(e) => onUpdate(config.dayOfWeek, { pauseMinutes: Number(e.target.value) })}
+                      onChange={(event) => onUpdate(config.dayOfWeek, { pauseMinutes: Number(event.target.value) })}
                     />
                   </div>
                 </div>

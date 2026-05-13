@@ -12,9 +12,9 @@ export const FormContainer = ({ extraError, children }: React.PropsWithChildren<
   return (
     <form
       className={styles.form}
-      onSubmit={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
+      onSubmit={(event) => {
+        event.stopPropagation();
+        event.preventDefault();
         form.handleSubmit();
       }}
     >

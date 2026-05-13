@@ -30,7 +30,7 @@ export const NumberField = ({ label, step = "1" }: { label: string; step?: strin
           type="number"
           step={step}
           onBlur={field.handleBlur}
-          onChange={(e) => field.handleChange(Number(e.target.value))}
+          onChange={(event) => field.handleChange(Number(event.target.value))}
         />
         <ErrorContainer errors={field.state.meta.errors} />
       </div>
@@ -53,7 +53,7 @@ export const CheckboxField = ({ label }: { label: string }) => {
           checked={field.state.value}
           type="checkbox"
           onBlur={field.handleBlur}
-          onChange={(e) => field.handleChange(e.target.checked)}
+          onChange={(event) => field.handleChange(event.target.checked)}
         />
         <ErrorContainer errors={field.state.meta.errors} />
       </div>
@@ -77,7 +77,7 @@ const FieldWithType = ({ label, type }: { label: string; type: string }) => {
           className={styles.input}
           type={type}
           onBlur={field.handleBlur}
-          onChange={(e) => field.handleChange(e.target.value)}
+          onChange={(event) => field.handleChange(event.target.value)}
         />
         <ErrorContainer errors={field.state.meta.errors} />
       </div>

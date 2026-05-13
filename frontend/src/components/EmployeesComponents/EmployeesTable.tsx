@@ -3,11 +3,11 @@ import type { Employee } from "@/services/types";
 interface Props {
   items: Employee[];
   loading: boolean;
-  onOpenServices: (e: Employee) => void;
-  onOpenAvailability: (e: Employee) => void;
-  onEdit: (e: Employee) => void;
-  onDelete: (e: Employee) => void;
-  onToggle: (e: Employee) => void;
+  onOpenServices: (employee: Employee) => void;
+  onOpenAvailability: (employee: Employee) => void;
+  onEdit: (employee: Employee) => void;
+  onDelete: (employee: Employee) => void;
+  onToggle: (employee: Employee) => void;
 }
 
 export function EmployeesTable({
