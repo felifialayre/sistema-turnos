@@ -32,9 +32,9 @@ class EmailServiceTest {
     }
 
     @Test
-    void sendConfirmationEmail_Success() {
+    void sendConfirmationEmailSucceeds() {
         String to = "cliente@test.com";
-        String token = "token-secreto-123";
+        String token = "secret-token-123";
 
         emailService.sendConfirmationEmail(to, token);
 
@@ -53,11 +53,11 @@ class EmailServiceTest {
     }
 
     @Test
-    void sendConfirmationEmail_CatchesMailException() {
+    void sendConfirmationEmailCatchesMailException() {
         String to = "cliente@test.com";
-        String token = "token-secreto-123";
+        String token = "secret-token-123";
 
-        doThrow(new MailSendException("Fallo simulado de conexión SMTP"))
+        doThrow(new MailSendException("Simulated SMTP connection failure"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
 
         assertDoesNotThrow(() -> emailService.sendConfirmationEmail(to, token));

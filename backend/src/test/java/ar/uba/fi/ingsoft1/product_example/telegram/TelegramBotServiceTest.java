@@ -31,25 +31,21 @@ class TelegramBotServiceTest {
         userRepository = mock(UserRepository.class);
         restTemplate = mock(RestTemplate.class);
         
-        // We initialized the service with a fake token
         telegramBotService = new TelegramBotService(userRepository, "dummy_bot_token");
 
-        // We injected the mocked RestTemplate to intercept calls to Telegram
         ReflectionTestUtils.setField(telegramBotService, "restTemplate", restTemplate);
     }
 
     @Test
     void botRespondsWithBookingLinkForValidToken() {
-        // 1. Prepare the simulated user
-        User mockUser = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
-        mockUser.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
-        when(userRepository.findByTelegramToken("tokenValido")).thenReturn(Optional.of(mockUser));
+        User provider = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
+        provider.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
+        when(userRepository.findByTelegramToken("validToken")).thenReturn(Optional.of(provider));
 
-        // 2. Simulate Telegram's response notifying a new message "/start tokenValido"
         Map<String, Object> update = Map.of(
                 "update_id", 1,
                 "message", Map.of(
-                        "text", "/start tokenValido",
+                        "text", "/start validToken",
                         "chat", Map.of("id", 123456L)
                 )
         );
@@ -59,10 +55,8 @@ class TelegramBotServiceTest {
         );
         when(restTemplate.getForObject(anyString(), eq(Map.class))).thenReturn(telegramResponse);
 
-        // 3. Execute the action
         telegramBotService.pollTelegramUpdates();
 
-        // 4. Verify that the correct message was sent with the link and provider name
         verify(restTemplate).postForObject(
                 contains("sendMessage"),
                 argThat((Map<String, Object> req) -> {
@@ -77,14 +71,12 @@ class TelegramBotServiceTest {
 
     @Test
     void botRespondsWithErrorForInvalidToken() {
-        // 1. Simulate that the token does not correspond to any provider
-        when(userRepository.findByTelegramToken("tokenInvalido")).thenReturn(Optional.empty());
+        when(userRepository.findByTelegramToken("invalidToken")).thenReturn(Optional.empty());
 
-        // 2. Simulate the Telegram message
         Map<String, Object> update = Map.of(
                 "update_id", 2,
                 "message", Map.of(
-                        "text", "/start tokenInvalido",
+                        "text", "/start invalidToken",
                         "chat", Map.of("id", 123456L)
                 )
         );
@@ -94,10 +86,8 @@ class TelegramBotServiceTest {
         );
         when(restTemplate.getForObject(anyString(), eq(Map.class))).thenReturn(telegramResponse);
 
-        // 3. Execute the action
         telegramBotService.pollTelegramUpdates();
 
-        // 4. Verify friendly error response
         verify(restTemplate).postForObject(
                 contains("sendMessage"),
                 argThat((Map<String, Object> req) -> {
@@ -111,7 +101,6 @@ class TelegramBotServiceTest {
 
     @Test
     void botHandlesMissingTokenGracefully() {
-        // Simulate that the user clicks the bot and sends only /start without parameter
         Map<String, Object> update = Map.of(
                 "update_id", 3,
                 "message", Map.of(
@@ -125,7 +114,6 @@ class TelegramBotServiceTest {
 
         telegramBotService.pollTelegramUpdates();
 
-        // The bot should respond the same as for an invalid token
         verify(restTemplate).postForObject(
                 contains("sendMessage"),
                 argThat((Map<String, Object> req) -> {
@@ -138,27 +126,23 @@ class TelegramBotServiceTest {
 
     @Test
     void botDoesNotFailIfSendingMessageThrowsException() {
-        // Same steps: valid token
-        User mockUser = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
-        mockUser.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
-        when(userRepository.findByTelegramToken("tokenValido")).thenReturn(Optional.of(mockUser));
+        User provider = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
+        provider.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
+        when(userRepository.findByTelegramToken("validToken")).thenReturn(Optional.of(provider));
 
         Map<String, Object> update = Map.of(
                 "update_id", 4,
                 "message", Map.of(
-                        "text", "/start tokenValido",
+                        "text", "/start validToken",
                         "chat", Map.of("id", 123456L)
                 )
         );
         Map<String, Object> telegramResponse = Map.of("ok", true, "result", List.of(update));
         when(restTemplate.getForObject(anyString(), eq(Map.class))).thenReturn(telegramResponse);
 
-        // Force a failure to send the message back (e.g. network failure)
         when(restTemplate.postForObject(anyString(), any(Map.class), eq(Map.class)))
                 .thenThrow(new RuntimeException("Simulated Network Error"));
 
-        // The test verifies that the flow does not burst (assertDoesNotThrow). 
-        // The client will be able to continue accessing via the web because this runs asynchronously.
         assertDoesNotThrow(() -> telegramBotService.pollTelegramUpdates());
     }
 }
