@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 
 import type { Employee } from "@/services/types";
 
@@ -66,6 +68,9 @@ export function WeekToolbar({
   setEmployeeFilter,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [showDayPicker, setShowDayPicker] = useState(false);
+  const [showWeekPicker, setShowWeekPicker] = useState(false);
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -169,11 +174,133 @@ export function WeekToolbar({
       </div>
 
       {/* Navegation */}
-      <div className="d-flex align-items-center gap-1">
+      <div className="d-flex align-items-center gap-1" style={{ position: "relative" }}>
         <button className="btn btn-outline-secondary btn-sm px-2" onClick={navPrev}>‹</button>
-        <span style={{ fontSize: 14, fontWeight: 500, minWidth: vista === "semana" ? 160 : 200, textAlign: "center" }}>
-          {label}
-        </span>
+
+        {vista === "dia" ? (
+          <>
+            <button
+              onClick={() => setShowDayPicker((v) => !v)}
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                minWidth: 200,
+                textAlign: "center",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: "var(--gray-800, #1f2937)",
+                padding: "4px 8px",
+                borderRadius: 6,
+                transition: "background .15s",
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "var(--gray-100, #f3f4f6)"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "none"; }}
+            >
+              {label} ▾
+            </button>
+            {showDayPicker && (
+              <div style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 200 }}>
+                <DatePicker
+                  selected={selectedDay}
+                  onChange={(date: Date | null) => {
+                    if (date) {
+                      setSelectedDay(date);
+                      setShowDayPicker(false);
+                    }
+                  }}
+                  inline
+                  onClickOutside={() => setShowDayPicker(false)}
+                  onKeyDown={(e) => e.preventDefault()}
+                  autoComplete="new-password"
+                />
+              </div>
+            )}
+          </>
+        ) : vista === "semana" ? (
+          <>
+            <button
+              onClick={() => setShowWeekPicker((v) => !v)}
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                minWidth: 160,
+                textAlign: "center",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: "var(--gray-800, #1f2937)",
+                padding: "4px 8px",
+                borderRadius: 6,
+                transition: "background .15s",
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "var(--gray-100, #f3f4f6)"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "none"; }}
+            >
+              {label} ▾
+            </button>
+            {showWeekPicker && (
+              <div style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 200 }}>
+                <DatePicker
+                  selected={weekStart}
+                  onChange={(date: Date | null) => {
+                    if (date) {
+                      setWeekStart(() => getWeekStart(date));
+                      setShowWeekPicker(false);
+                    }
+                  }}
+                  inline
+                  showWeekNumbers
+                  onClickOutside={() => setShowWeekPicker(false)}
+                  onKeyDown={(e) => e.preventDefault()}
+                  autoComplete="new-password"
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => setShowMonthPicker((v) => !v)}
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                minWidth: 200,
+                textAlign: "center",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: "var(--gray-800, #1f2937)",
+                padding: "4px 8px",
+                borderRadius: 6,
+                transition: "background .15s",
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "var(--gray-100, #f3f4f6)"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "none"; }}
+            >
+              {label} ▾
+            </button>
+            {showMonthPicker && (
+              <div style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 200 }}>
+                <DatePicker
+                  selected={monthStart}
+                  onChange={(date: Date | null) => {
+                    if (date) {
+                      setMonthStart(() => new Date(date.getFullYear(), date.getMonth(), 1));
+                      setShowMonthPicker(false);
+                    }
+                  }}
+                  inline
+                  showMonthYearPicker
+                  onClickOutside={() => setShowMonthPicker(false)}
+                  onKeyDown={(e) => e.preventDefault()}
+                  autoComplete="new-password"
+                />
+              </div>
+            )}
+          </>
+        )}
+
         <button className="btn btn-outline-secondary btn-sm px-2" onClick={navNext}>›</button>
       </div>
 
