@@ -9,6 +9,7 @@ interface Props {
   openBlockedInfo: string | null;
   setOpenBlockedInfo: (v: string | null | ((cur: string | null) => string | null)) => void;
   onOpenBlockDay: (dayStr: string) => void;
+  onSelectDay?: (date: Date) => void;
 }
 
 export function DayHeaderCell({
@@ -18,6 +19,7 @@ export function DayHeaderCell({
   openBlockedInfo,
   setOpenBlockedInfo,
   onOpenBlockDay,
+  onSelectDay,
 }: Props) {
   const { dow, num } = formatDayHeader(date);
   const today = isToday(date);
@@ -62,6 +64,7 @@ export function DayHeaderCell({
         }}
       >
         <div
+          onClick={() => onSelectDay?.(date)}
           style={{
             fontSize: 18,
             fontWeight: 700,
@@ -73,7 +76,11 @@ export function DayHeaderCell({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
+            cursor: onSelectDay ? "pointer" : "default",
+            transition: "background .15s",
           }}
+          onMouseEnter={(e) => { if (onSelectDay && !today) (e.currentTarget as HTMLDivElement).style.background = "var(--teal-light, #e6f5f1)"; }}
+          onMouseLeave={(e) => { if (!today) (e.currentTarget as HTMLDivElement).style.background = "transparent"; }}
         >
           {num}
         </div>

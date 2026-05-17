@@ -10,6 +10,8 @@ import type { Service } from "@/services/types";
 import { AppointmentDetailModal } from "../../components/AgendaComponents/AppointmentDetailModal";
 import { BlockDayModal } from "../../components/AgendaComponents/BlockDayModal";
 import { CalendarGrid } from "../../components/AgendaComponents/CalendarGrid";
+import { DayGrid } from "../../components/AgendaComponents/DayGrid";
+import { MonthGrid } from "../../components/AgendaComponents/MonthGrid";
 import { NewAppointmentModal } from "../../components/AgendaComponents/NewAppointmentModal";
 import { WeekToolbar } from "../../components/AgendaComponents/WeekToolbar";
 import { TODAY, addDays, getWeekStart, toDateString } from "../../components/AgendaComponents/utils/date";
@@ -31,8 +33,18 @@ export default function AgendaPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [openBlockedInfo, setOpenBlockedInfo] = useState<string | null>(null);
+  const [vista, setVista] = useState<"dia" | "semana" | "mes">("semana");
+  const [selectedDay, setSelectedDay] = useState<Date>(() => new Date(TODAY));
+  const [monthStart, setMonthStart] = useState<Date>(() => new Date(TODAY.getFullYear(), TODAY.getMonth(), 1));
 
   const weekEnd = useMemo(() => addDays(weekStart, 6), [weekStart]);
+  const monthEnd = useMemo(() => {
+    const last = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
+    return last;
+  }, [monthStart]);
+
+  const dataRangeStart = vista === "mes" ? monthStart : vista === "dia" ? selectedDay : weekStart;
+  const dataRangeEnd = vista === "mes" ? monthEnd : vista === "dia" ? selectedDay : weekEnd;
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
 
   useEffect(() => {
@@ -60,7 +72,7 @@ export default function AgendaPage() {
     loading,
     error,
     reload: reloadWeek,
-  } = useWeekData(weekStart, weekEnd, selectedEmployeeFilter);
+  } = useWeekData(dataRangeStart, dataRangeEnd, selectedEmployeeFilter);
 
   const appointmentForm = useAppointmentForm(hasEmployees, () => {
     appointmentsApi.getByRange(toDateString(weekStart), toDateString(weekEnd)).then(setAppointments);
@@ -191,8 +203,14 @@ export default function AgendaPage() {
       <WeekToolbar
         weekStart={weekStart}
         weekEnd={weekEnd}
+        selectedDay={selectedDay}
+        monthStart={monthStart}
+        vista={vista}
+        setVista={setVista}
         setWeekStart={setWeekStart}
-        jumpToToday={() => setWeekStart(getWeekStart(TODAY))}
+        setSelectedDay={setSelectedDay}
+        setMonthStart={setMonthStart}
+        jumpToToday={() => { setWeekStart(getWeekStart(TODAY)); setSelectedDay(new Date(TODAY)); setMonthStart(new Date(TODAY.getFullYear(), TODAY.getMonth(), 1)); }}
         hasEmployees={hasEmployees}
         employees={employees}
         employeeFilter={selectedEmployeeFilter}
@@ -201,8 +219,32 @@ export default function AgendaPage() {
 
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <CalendarGrid
+      {vista === "mes" ? <MonthGrid
+        monthStart={monthStart}
+        filteredAppointments={filteredAppointments}
+        blockedDays={blockedDays}
+        blockedDetailsByDate={blockedDetailsByDate}
+        employeeColorMap={employeeColorMap}
+        loading={loading}
+        onSelectDay={(day) => { setSelectedDay(day); setVista("dia"); }}
+      /> : vista === "semana" ? <CalendarGrid
         weekDays={weekDays}
+        loading={loading}
+        filteredAppointments={filteredAppointments}
+        blockedDays={blockedDays}
+        blockedRangesByDate={blockedRangesByDate}
+        blockedDetailsByDate={blockedDetailsByDate}
+        employeeColorMap={employeeColorMap}
+        providerName={user?.nombre ?? ""}
+        openBlockedInfo={openBlockedInfo}
+        setOpenBlockedInfo={setOpenBlockedInfo}
+        onOpenBlockDay={block.open}
+        onSelectAppointment={setSelectedAppointment}
+        onSelectDay={(day) => { setSelectedDay(day); setVista("dia"); }}
+        minHour={minHour}
+        maxHour={maxHour}
+      /> : <DayGrid
+        day={selectedDay}
         loading={loading}
         filteredAppointments={filteredAppointments}
         blockedDays={blockedDays}
@@ -216,7 +258,7 @@ export default function AgendaPage() {
         onSelectAppointment={setSelectedAppointment}
         minHour={minHour}
         maxHour={maxHour}
-      />
+      />}
 
       <AppointmentDetailModal
         appointment={selectedAppointment}

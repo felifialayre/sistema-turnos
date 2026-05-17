@@ -18,6 +18,7 @@ interface Props {
   setOpenBlockedInfo: (v: string | null | ((cur: string | null) => string | null)) => void;
   onOpenBlockDay: (dayStr: string) => void;
   onSelectAppointment: (a: Appointment) => void;
+  onSelectDay?: (day: Date) => void;
   minHour: number;
   maxHour: number;
 }
@@ -35,6 +36,7 @@ export function CalendarGrid({
   setOpenBlockedInfo,
   onOpenBlockDay,
   onSelectAppointment,
+  onSelectDay,
   minHour,
   maxHour,
 }: Props) {
@@ -57,6 +59,7 @@ export function CalendarGrid({
               openBlockedInfo={openBlockedInfo}
               setOpenBlockedInfo={setOpenBlockedInfo}
               onOpenBlockDay={onOpenBlockDay}
+              onSelectDay={onSelectDay}
             />
           ))}
         </div>
