@@ -58,8 +58,8 @@ public class ScheduleConfig {
         this.endTime = endTime;
         this.slotDurationMinutes = slotDurationMinutes;
         this.pauseMinutes = pauseMinutes;
-        this.hasBreak = false; // Valor por defecto
-        this.breakStartTime = LocalTime.of(13, 0); // Valor por defecto
-        this.breakEndTime = LocalTime.of(14, 0); // Valor por defecto
+        this.hasBreak = false; // default value
+        this.breakStartTime = LocalTime.of(13, 0); // default value
+        this.breakEndTime = LocalTime.of(14, 0); // default value
     }
 }

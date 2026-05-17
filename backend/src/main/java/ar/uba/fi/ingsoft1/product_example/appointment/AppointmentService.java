@@ -42,10 +42,6 @@ public class AppointmentService {
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
 
-    // -------------------------------------------------------------------------
-    // Crear turno
-    // -------------------------------------------------------------------------
-
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
 
@@ -132,9 +128,6 @@ public class AppointmentService {
         return AppointmentDTO.from(appointmentRepository.save(appointment));
     }
 
-    // -------------------------------------------------------------------------
-    // Consultas de turnos
-    // -------------------------------------------------------------------------
 
     public List<AppointmentDTO> getAppointmentsByDate(LocalDate date) {
         User provider = getCurrentUser();
@@ -148,9 +141,6 @@ public class AppointmentService {
                 .stream().map(AppointmentDTO::from).toList();
     }
 
-    // -------------------------------------------------------------------------
-    // DÃ­as bloqueados
-    // -------------------------------------------------------------------------
 
     public List<BlockedDayDetailDTO> getBlockedDayDetailsInRange(LocalDate from, LocalDate to) {
         User provider = getCurrentUser();
@@ -354,10 +344,6 @@ public class AppointmentService {
         blockedDayRepository.delete(blocked);
     }
 
-    // -------------------------------------------------------------------------
-    // Slots disponibles
-    // -------------------------------------------------------------------------
-
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
 
@@ -536,10 +522,6 @@ public class AppointmentService {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Cancelar turno individual
-    // -------------------------------------------------------------------------
-
     public void cancelAppointment(Long appointmentId) {
         User provider = getCurrentUser();
 
@@ -568,10 +550,6 @@ public class AppointmentService {
         appointment.setCancelledAt(LocalDateTime.now());
         appointmentRepository.save(appointment);
     }
-
-    // -------------------------------------------------------------------------
-    // Helpers privados
-    // -------------------------------------------------------------------------
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
