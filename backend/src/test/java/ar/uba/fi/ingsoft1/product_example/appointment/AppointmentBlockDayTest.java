@@ -20,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +31,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentBlockDayTest {
+
+    private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     @Mock
     private AppointmentRepository appointmentRepository;
@@ -67,7 +71,7 @@ public class AppointmentBlockDayTest {
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
 
-        futureDate = LocalDate.now().plusDays(5);
+        futureDate = ZonedDateTime.now(ZONE).toLocalDate().plusDays(5);
     }
 
     @Test
@@ -150,7 +154,7 @@ public class AppointmentBlockDayTest {
 
     @Test
     void blockDayShouldFailIfDateIsNotInTheFuture() {
-        LocalDate pastDate = LocalDate.now().minusDays(1);
+        LocalDate pastDate = ZonedDateTime.now(ZONE).toLocalDate().minusDays(1);
         BlockDayDTO blockDto = new BlockDayDTO(pastDate, null, null);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
