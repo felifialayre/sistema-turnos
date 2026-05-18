@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -599,10 +600,30 @@ public class AppointmentService {
             LocalTime endTime) {
         int dayOfWeek = date.getDayOfWeek().getValue();
 
+        List<Appointment> allThatDay = appointmentRepository.findByProviderAndDate(provider, date);
+
+        LocalDate weekStart = date.with(java.time.DayOfWeek.MONDAY);
+        LocalDate weekEnd = date.with(java.time.DayOfWeek.SUNDAY);
+        List<Appointment> allThatWeek = appointmentRepository.findByProviderAndDateBetween(provider, weekStart, weekEnd);
+
         List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
                 .filter(e -> !blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, e))
+                .sorted(Comparator
+                        .comparingLong((Employee e) ->
+                                allThatWeek.stream()
+                                        .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(e.getId()))
+                                        .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                                        .count()
+                        )
+                        .thenComparingLong(e ->
+                                allThatDay.stream()
+                                        .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(e.getId()))
+                                        .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                                        .count()
+                        )
+                )
                 .toList();
 
         for (Employee candidate : candidates) {
