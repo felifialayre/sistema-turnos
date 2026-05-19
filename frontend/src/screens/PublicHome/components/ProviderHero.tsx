@@ -2,27 +2,33 @@ export default function ProviderHero() {
   return (
     <div
       style={{
-        background: "linear-gradient(135deg, var(--pt-navy) 0%, var(--pt-navy-mid) 100%)",
+        background: "#1a1a2e",
         color: "white",
         padding: "clamp(32px, 6vw, 56px) clamp(16px, 4vw, 40px)",
+        position: "relative",
+        overflow: "hidden",
       }}
     >
-      <div className="pt-grid-2" style={{ maxWidth: 1100, margin: "0 auto", gap: 32, alignItems: "center" }}>
+      <div style={{
+        position: "absolute", top: -80, right: -80, width: 320, height: 320,
+        borderRadius: "50%", background: "radial-gradient(circle, rgba(29,168,150,0.18) 0%, transparent 70%)",
+        pointerEvents: "none",
+      }} />
+      <div style={{
+        position: "absolute", bottom: -60, left: -60, width: 240, height: 240,
+        borderRadius: "50%", background: "radial-gradient(circle, rgba(61,90,138,0.25) 0%, transparent 70%)",
+        pointerEvents: "none",
+      }} />
+
+      <div className="pt-grid-2" style={{ maxWidth: 1100, margin: "0 auto", gap: 32, alignItems: "center", position: "relative", zIndex: 1 }}>
         <div>
           <div
             style={{
-              width: 80,
-              height: 80,
-              borderRadius: "50%",
-              background: "var(--pt-teal)",
-              color: "white",
-              fontSize: 32,
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              marginBottom: 16,
-              border: "3px solid rgba(255,255,255,0.2)",
+              width: 80, height: 80, borderRadius: "50%",
+              background: "var(--pt-teal)", color: "white",
+              fontSize: 32, fontWeight: 600,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              marginBottom: 16, border: "3px solid rgba(255,255,255,0.2)",
             }}
           >
             IR

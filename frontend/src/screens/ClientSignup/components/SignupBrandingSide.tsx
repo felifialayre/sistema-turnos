@@ -1,7 +1,7 @@
 const benefits = [
-  { title: "Historial de turnos", desc: "Todos tus turnos en un solo lugar" },
-  { title: "Cancelación fácil", desc: "Sin llamar, desde el link en tu email" },
-  { title: "Recordatorios automáticos", desc: "Por Telegram o email" },
+  { icon: "✓", title: "Historial de turnos", desc: "Todos tus turnos en un solo lugar" },
+  { icon: "✓", title: "Cancelación fácil", desc: "Sin llamar, desde el link en tu email" },
+  { icon: "✓", title: "Recordatorios automáticos", desc: "Por Telegram o email" },
 ];
 
 export default function SignupBrandingSide() {
@@ -17,20 +17,14 @@ export default function SignupBrandingSide() {
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {benefits.map((b) => (
           <div key={b.title} style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                background: "var(--pt-teal)",
-                borderRadius: 10,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 18,
-                flexShrink: 0,
-              }}
-            >
-              ✓
+            <div style={{
+              width: 40, height: 40,
+              background: "var(--pt-teal)",
+              borderRadius: 10,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 18, flexShrink: 0,
+            }}>
+              {b.icon}
             </div>
             <div>
               <div style={{ fontWeight: 600, marginBottom: 3 }}>{b.title}</div>
