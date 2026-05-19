@@ -1,0 +1,52 @@
+import { Link, useNavigate } from "react-router-dom";
+
+import PublicShell from "@/components/PublicLayout/PublicShell";
+
+import CancelAppointmentDetails from "./components/CancelAppointmentDetails";
+import CancellationPolicyNotice from "./components/CancellationPolicyNotice";
+
+export default function CancelAppointmentPage() {
+  const navigate = useNavigate();
+  return (
+    <PublicShell>
+      <div style={{ maxWidth: 560, margin: "80px auto", padding: "0 24px" }}>
+        <div className="pt-card" style={{ padding: 40, textAlign: "center" }}>
+          <div
+            style={{
+              width: 72,
+              height: 72,
+              background: "var(--pt-warning-light)",
+              borderRadius: "50%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              margin: "0 auto 20px",
+            }}
+          >
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#856404" strokeWidth="2" strokeLinecap="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </div>
+          <div style={{ fontSize: 24, fontWeight: 700, color: "var(--pt-navy)", marginBottom: 8 }}>
+            ¿Cancelar este turno?
+          </div>
+          <div className="pt-text-muted" style={{ marginBottom: 28 }}>Esta acción no se puede deshacer</div>
+          <CancelAppointmentDetails />
+          <CancellationPolicyNotice />
+          <div style={{ display: "flex", gap: 12 }}>
+            <Link to="/mis-turnos" className="pt-btn pt-btn-ghost pt-btn-full pt-btn-lg">No, mantener mi turno</Link>
+            <button
+              type="button"
+              className="pt-btn pt-btn-danger pt-btn-full pt-btn-lg"
+              onClick={() => navigate("/mis-turnos")}
+            >
+              Sí, cancelar
+            </button>
+          </div>
+        </div>
+      </div>
+    </PublicShell>
+  );
+}
