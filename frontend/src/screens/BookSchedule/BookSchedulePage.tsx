@@ -24,16 +24,16 @@ export default function BookSchedulePage() {
       <div className="pt-container">
         <WizardHeader backTo="/reservar/empleado" breadcrumb="Iramos Estética › Reservar" title="Elegí fecha y horario" />
         <StepBar total={4} current={3} />
-        <div className="pt-wizard-layout">
+        <div className="pt-grid-wizard">
           <div>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>Paso 3 de 4 · Corte de pelo · Cualquier empleado</p>
             <MonthCalendar selectedDay={day} onSelect={setDay} monthLabel="Mayo 2026" />
-            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--pt-navy)", marginBottom: 12 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--pt-navy)", marginBottom: 12, marginTop: 20 }}>
               Horarios disponibles — Martes {day} de mayo
             </div>
             <TimeSlots slots={SLOTS} selected={time} onSelect={setTime} />
             <div style={{ fontSize: 12, color: "var(--pt-gray-400)", marginTop: 10 }}>Los grisados ya están ocupados</div>
-            <Link to="/reservar/datos" className="pt-btn pt-btn-primary pt-btn-lg" style={{ marginTop: 20 }}>
+            <Link to="/reservar/datos" className="pt-btn pt-btn-primary pt-btn-lg" style={{ marginTop: 20, width: "100%" }}>
               Continuar →
             </Link>
           </div>

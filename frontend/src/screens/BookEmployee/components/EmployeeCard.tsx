@@ -10,20 +10,15 @@ export default function EmployeeCard({ employee, selected, onSelect }: EmployeeC
   return (
     <div
       onClick={onSelect}
+      className="d-flex align-items-center gap-3 p-3 rounded mb-2"
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 16,
-        padding: "18px 20px",
         border: `1.5px solid ${selected ? "var(--pt-teal)" : "var(--pt-gray-200)"}`,
         background: selected ? "var(--pt-teal-light)" : "white",
-        borderRadius: "var(--pt-radius)",
         cursor: "pointer",
-        marginBottom: 10,
       }}
     >
       <div
-        className="pt-avatar"
+        className="pt-avatar flex-shrink-0"
         style={{
           width: 48,
           height: 48,
@@ -34,9 +29,9 @@ export default function EmployeeCard({ employee, selected, onSelect }: EmployeeC
       >
         {employee.initials}
       </div>
-      <div>
-        <div style={{ fontWeight: 600, fontSize: 15 }}>{employee.name}</div>
-        <div className="pt-text-muted" style={{ fontSize: 13 }}>{employee.description}</div>
+      <div style={{ minWidth: 0 }}>
+        <div className="fw-semibold">{employee.name}</div>
+        <div className="text-muted small">{employee.description}</div>
       </div>
     </div>
   );

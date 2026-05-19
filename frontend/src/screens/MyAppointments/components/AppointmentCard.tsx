@@ -9,14 +9,10 @@ interface AppointmentCardProps {
 export default function AppointmentCard({ appointment }: AppointmentCardProps) {
   return (
     <div
-      className="pt-card"
+      className="pt-card pt-appointment-card"
       style={{
         padding: "20px 24px",
         marginBottom: 12,
-        display: "grid",
-        gridTemplateColumns: "1fr auto",
-        gap: 16,
-        alignItems: "start",
         borderLeft: appointment.past ? undefined : "4px solid var(--pt-teal)",
         opacity: appointment.past ? 0.75 : 1,
       }}
@@ -36,7 +32,7 @@ export default function AppointmentCard({ appointment }: AppointmentCardProps) {
             {appointment.paymentTone === "success" ? "💳 " : ""}{appointment.paymentLine}
           </div>
         </div>
-        <Link to={`/cancelar/${appointment.id}`} className="pt-btn pt-btn-danger pt-btn-sm">Cancelar turno</Link>
+        <Link to={`/turno/cancelar/${appointment.id}`} className="pt-btn pt-btn-danger pt-btn-sm">Cancelar turno</Link>
       </div>
       <span
         className={`pt-badge ${appointment.statusTone === "teal" ? "pt-badge-teal" : "pt-badge-gray"}`}

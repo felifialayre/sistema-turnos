@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 
 interface ProfileSidebarProps {
-  initials: string;
-  fullName: string;
-  email: string;
+  initials?: string;
+  fullName?: string;
+  email?: string;
 }
 
 const ITEMS = [
@@ -13,7 +13,7 @@ const ITEMS = [
   { icon: "🔒", label: "Seguridad", to: "#" },
 ];
 
-export default function ProfileSidebar({ initials, fullName, email }: ProfileSidebarProps) {
+export default function ProfileSidebar({ initials = "U", fullName = "Usuario", email = "" }: ProfileSidebarProps) {
   return (
     <div>
       <div

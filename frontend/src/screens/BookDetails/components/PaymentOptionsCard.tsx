@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 export type PaymentMode = "deposit" | "full" | "onsite";
@@ -13,7 +14,10 @@ const OPTIONS: { id: PaymentMode; title: string; desc: string }[] = [
   { id: "onsite", title: "Pagar al llegar", desc: "Sin pago previo. Efectivo o digital al momento del turno." },
 ];
 
-export default function PaymentOptionsCard({ selected, onSelect }: PaymentOptionsCardProps) {
+export default function PaymentOptionsCard({ selected: _selected, onSelect: _onSelect }: Partial<PaymentOptionsCardProps> = {}) {
+  const [internalSelected, setInternalSelected] = useState<PaymentMode>(_selected ?? "deposit");
+  const selected = _selected ?? internalSelected;
+  const onSelect = _onSelect ?? setInternalSelected;
   return (
     <div className="pt-card">
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>Método de pago</div>

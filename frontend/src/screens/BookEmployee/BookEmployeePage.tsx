@@ -18,15 +18,20 @@ export default function BookEmployeePage() {
       <div className="pt-container">
         <WizardHeader backTo="/reservar" breadcrumb="Iramos Estética › Reservar" title="Elegí quién te atiende" />
         <StepBar total={4} current={2} />
-        <div className="pt-wizard-layout">
+        <div className="pt-grid-wizard">
           <div>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>
               Paso 2 de 4 · Para: <strong>Corte de pelo · $3.500</strong>
             </p>
             {MOCK_EMPLOYEES.map((emp) => (
-              <EmployeeCard key={emp.id} employee={emp} selected={emp.id === selectedId} onSelect={() => setSelectedId(emp.id)} />
+              <EmployeeCard
+                key={emp.id}
+                employee={emp}
+                selected={emp.id === selectedId}
+                onSelect={() => setSelectedId(emp.id)}
+              />
             ))}
-            <Link to="/reservar/horario" className="pt-btn pt-btn-primary pt-btn-lg" style={{ marginTop: 8 }}>
+            <Link to="/reservar/horario" className="pt-btn pt-btn-primary pt-btn-lg" style={{ marginTop: 8, width: "100%" }}>
               Continuar →
             </Link>
           </div>

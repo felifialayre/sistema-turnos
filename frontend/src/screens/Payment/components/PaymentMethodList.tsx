@@ -1,17 +1,25 @@
 export type PaymentMethod = "mp" | "transfer";
+export type PaymentMethodId = PaymentMethod;
 
 interface PaymentMethodListProps {
-  selected: PaymentMethod;
-  onSelect: (m: PaymentMethod) => void;
+  selected?: PaymentMethod;
+  onSelect?: (m: PaymentMethod) => void;
+  value?: PaymentMethod;
+  onChange?: (m: PaymentMethod) => void;
 }
 
-export default function PaymentMethodList({ selected, onSelect }: PaymentMethodListProps) {
-  const isMp = selected === "mp";
-  const isTr = selected === "transfer";
+export default function PaymentMethodList({ selected, onSelect, value, onChange }: PaymentMethodListProps) {
+  const current = value ?? selected ?? "mp";
+  const handleSelect = (m: PaymentMethod) => {
+    onSelect?.(m);
+    onChange?.(m);
+  };
+  const isMp = current === "mp";
+  const isTr = current === "transfer";
   return (
     <>
       <div
-        onClick={() => onSelect("mp")}
+        onClick={() => handleSelect("mp")}
         style={{
           display: "flex",
           alignItems: "flex-start",
@@ -36,7 +44,7 @@ export default function PaymentMethodList({ selected, onSelect }: PaymentMethodL
         </div>
       </div>
       <div
-        onClick={() => onSelect("transfer")}
+        onClick={() => handleSelect("transfer")}
         style={{
           display: "flex",
           alignItems: "flex-start",

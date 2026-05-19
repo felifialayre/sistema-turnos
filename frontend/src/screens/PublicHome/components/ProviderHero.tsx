@@ -4,19 +4,10 @@ export default function ProviderHero() {
       style={{
         background: "linear-gradient(135deg, var(--pt-navy) 0%, var(--pt-navy-mid) 100%)",
         color: "white",
-        padding: "56px 40px",
+        padding: "clamp(32px, 6vw, 56px) clamp(16px, 4vw, 40px)",
       }}
     >
-      <div
-        style={{
-          maxWidth: 1100,
-          margin: "0 auto",
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 48,
-          alignItems: "center",
-        }}
-      >
+      <div className="pt-grid-2" style={{ maxWidth: 1100, margin: "0 auto", gap: 32, alignItems: "center" }}>
         <div>
           <div
             style={{
@@ -36,11 +27,11 @@ export default function ProviderHero() {
           >
             IR
           </div>
-          <div style={{ fontSize: 32, fontWeight: 700, marginBottom: 6 }}>Iramos Estética</div>
+          <div style={{ fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 700, marginBottom: 6 }}>Iramos Estética</div>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,0.65)", marginBottom: 20 }}>
             Peluquería y estética · Buenos Aires
           </div>
-          <div style={{ display: "flex", gap: 28 }}>
+          <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
             <div>
               <div style={{ fontSize: 20, fontWeight: 700 }}>4.9 ★</div>
               <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>valoración</div>

@@ -18,12 +18,14 @@ export default function BookServicePage() {
       <div className="pt-container">
         <WizardHeader breadcrumb="Iramos Estética › Reservar" title="Nueva reserva" />
         <StepBar total={4} current={1} />
-        <div className="pt-wizard-layout">
+        <div className="pt-grid-wizard">
           <div>
             <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>Elegí un servicio</h2>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>Paso 1 de 4</p>
             <ServiceSelectList services={MOCK_SERVICES} selectedId={selectedId} onSelect={setSelectedId} />
-            <Link to="/reservar/empleado" className="pt-btn pt-btn-primary pt-btn-lg">Continuar →</Link>
+            <Link to="/reservar/empleado" className="pt-btn pt-btn-primary pt-btn-lg" style={{ width: "100%" }}>
+              Continuar →
+            </Link>
           </div>
           <BookingSelectionSidebar
             selection={{ serviceName: service?.name, servicePrice: service?.price }}

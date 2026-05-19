@@ -1,4 +1,8 @@
-export default function PaymentBreakdownSidebar() {
+interface PaymentBreakdownSidebarProps {
+  method?: string;
+}
+
+export default function PaymentBreakdownSidebar({ method: _method }: PaymentBreakdownSidebarProps = {}) {
   return (
     <div className="pt-sidebar">
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16, color: "var(--pt-navy)" }}>Detalle del pago</div>

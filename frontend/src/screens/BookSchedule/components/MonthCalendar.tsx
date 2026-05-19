@@ -1,59 +1,45 @@
 interface MonthCalendarProps {
-  selectedDay: number;
-  onSelect: (day: number) => void;
   monthLabel: string;
-  disabledDays?: number[];
+  daysInMonth?: number;
+  selectedDay?: number;
+  onSelect: (d: number) => void;
 }
 
-const WEEK = ["L", "M", "M", "J", "V", "S", "D"];
-const FIRST_OFFSET = 2;
-const TOTAL_DAYS = 26;
+const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 
-export default function MonthCalendar({ selectedDay, onSelect, monthLabel, disabledDays = [1, 2, 3, 5, 12, 18, 19, 25, 26] }: MonthCalendarProps) {
+export default function MonthCalendar({ monthLabel, daysInMonth = 31, selectedDay, onSelect }: MonthCalendarProps) {
   return (
-    <div
-      style={{
-        background: "var(--pt-gray-50)",
-        borderRadius: "var(--pt-radius)",
-        padding: 20,
-        marginBottom: 24,
-        border: "1px solid var(--pt-gray-200)",
-      }}
-    >
+    <div className="pt-card">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "var(--pt-gray-500)", padding: "4px 8px" }}>‹</button>
-        <div style={{ fontWeight: 600, fontSize: 16 }}>{monthLabel}</div>
-        <button style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "var(--pt-gray-500)", padding: "4px 8px" }}>›</button>
+        <button className="pt-btn pt-btn-ghost pt-btn-sm">‹</button>
+        <div style={{ fontWeight: 600, color: "var(--pt-navy)" }}>{monthLabel}</div>
+        <button className="pt-btn pt-btn-ghost pt-btn-sm">›</button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4, textAlign: "center" }}>
-        {WEEK.map((w, i) => (
-          <div key={i} style={{ fontSize: 11, color: "var(--pt-gray-400)", fontWeight: 600, padding: "6px 0" }}>{w}</div>
-        ))}
-        {Array.from({ length: FIRST_OFFSET }).map((_, i) => <div key={`o${i}`} />)}
-        {Array.from({ length: TOTAL_DAYS }, (_, i) => i + 1).map((day) => {
-          const isDisabled = disabledDays.includes(day);
-          const isSelected = day === selectedDay;
-          let bg = "transparent";
-          let color = "inherit";
-          let fontWeight: number | undefined;
-          if (isSelected) { bg = "var(--pt-teal)"; color = "white"; fontWeight = 700; }
-          else if (isDisabled) { color = "var(--pt-gray-300, #ced4da)"; }
+      <div className="pt-grid-calendar" style={{ marginBottom: 6, fontSize: 11, color: "var(--pt-gray-500)", fontWeight: 600 }}>
+        {WEEKDAYS.map((d) => <div key={d}>{d}</div>)}
+      </div>
+      <div className="pt-grid-calendar">
+        {Array.from({ length: daysInMonth }).map((_, i) => {
+          const day = i + 1;
+          const isActive = day === selectedDay;
           return (
-            <div
+            <button
               key={day}
-              onClick={() => !isDisabled && onSelect(day)}
+              onClick={() => onSelect(day)}
               style={{
+                padding: "10px 0",
+                background: isActive ? "var(--pt-teal)" : "transparent",
+                color: isActive ? "white" : "var(--pt-gray-800)",
+                border: "none",
+                borderRadius: 6,
+                fontFamily: "inherit",
                 fontSize: 13,
-                padding: "10px 4px",
-                borderRadius: 8,
-                cursor: isDisabled ? "default" : "pointer",
-                background: bg,
-                color,
-                fontWeight,
+                cursor: "pointer",
+                fontWeight: isActive ? 600 : 400,
               }}
             >
               {day}
-            </div>
+            </button>
           );
         })}
       </div>
