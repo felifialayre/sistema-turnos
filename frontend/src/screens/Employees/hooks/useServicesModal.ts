@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Employee, Service } from "@/services/types";
+import type { Employee, EmployeeServiceRemovalImpact, Service } from "@/services/types";
 
 import { getErrorMessage } from "../../../components/EmployeesComponents/utils/utils";
 
@@ -15,6 +15,7 @@ export function useServicesModal() {
   const [saving, setSaving] = useState(false);
   const [checkingImpact, setCheckingImpact] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [removalImpact, setRemovalImpact] = useState<{ serviceId: string; impact: EmployeeServiceRemovalImpact } | null>(null);
 
   useEffect(() => {
     if (!employee) return;
@@ -38,7 +39,10 @@ export function useServicesModal() {
   }, [employee]);
 
   const open = (employee: Employee) => setEmployee(employee);
-  const close = () => setEmployee(null);
+  const close = () => {
+    setEmployee(null);
+    setRemovalImpact(null);
+  };
 
   const toggleService = async (serviceId: string) => {
     if (!employee || saving || checkingImpact) return;
@@ -49,12 +53,8 @@ export function useServicesModal() {
       setError(null);
       try {
         const impact = await employeesApi.removalImpact(employee.id, serviceId);
-        if (
-          impact.affectedFutureAppointments > 0 &&
-          !window.confirm(
-            `Quitar este servicio afectaría ${impact.affectedFutureAppointments} turno(s) futuro(s). Los turnos no se eliminan. ¿Querés continuar?`,
-          )
-        ) {
+        if (impact.affectedFutureAppointments > 0) {
+          setRemovalImpact({ serviceId, impact });
           return;
         }
       } catch (err) {
@@ -65,6 +65,11 @@ export function useServicesModal() {
       }
     }
 
+    applyToggle(serviceId);
+  };
+
+  const applyToggle = (serviceId: string) => {
+    setRemovalImpact(null);
     setAssignedServiceIds((current) => {
       const next = new Set(current);
       if (next.has(serviceId)) next.delete(serviceId);
@@ -72,6 +77,12 @@ export function useServicesModal() {
       return next;
     });
   };
+
+  const confirmRemoval = () => {
+    if (removalImpact) applyToggle(removalImpact.serviceId);
+  };
+
+  const cancelRemoval = () => setRemovalImpact(null);
 
   const save = async () => {
     if (!employee) return;
@@ -95,9 +106,12 @@ export function useServicesModal() {
     saving,
     checkingImpact,
     error,
+    removalImpact,
     open,
     close,
     toggleService,
+    confirmRemoval,
+    cancelRemoval,
     save,
   };
 }

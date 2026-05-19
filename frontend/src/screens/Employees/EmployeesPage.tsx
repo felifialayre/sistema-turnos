@@ -84,8 +84,11 @@ export default function EmployeesPage() {
         saving={services.saving}
         checkingImpact={services.checkingImpact}
         error={services.error}
+        removalImpact={services.removalImpact}
         onClose={services.close}
         onToggle={services.toggleService}
+        onConfirmRemoval={services.confirmRemoval}
+        onCancelRemoval={services.cancelRemoval}
         onSave={services.save}
       />
 
