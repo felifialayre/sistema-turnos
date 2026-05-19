@@ -24,11 +24,13 @@ export default function AppLayout() {
   const sidebar = (
     <aside className="app-sidebar">
       <div className="d-flex align-items-center gap-2 mb-4 px-2">
-        <div className="brand-logo">📅</div>
-        <div>
-          <div className="brand-title">TurnosApp</div>
-          <div className="brand-sub">Panel prestador</div>
-        </div>
+        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none", color: "inherit" }}>
+          <div className="brand-logo">📅</div>
+          <div>
+            <div className="brand-title">TurnosApp</div>
+            <div className="brand-sub">Panel prestador</div>
+          </div>
+        </Link>
       </div>
       <nav className="d-flex flex-column gap-1">
         {navItems.map((item) =>
