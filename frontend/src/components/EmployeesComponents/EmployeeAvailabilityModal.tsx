@@ -78,15 +78,19 @@ export function EmployeeAvailabilityModal({
               <div key={config.dayOfWeek} className="border rounded px-3 py-2">
                 <div className="row g-2 align-items-center">
                   <div className="col-12 col-md-3">
-                    <label className="d-flex align-items-center gap-2 mb-0 fw-medium">
+                    <div className="form-check form-switch d-flex align-items-center gap-2 mb-0">
                       <input
+                        className="form-check-input mt-0"
                         type="checkbox"
+                        role="switch"
                         checked={config.active}
                         disabled={disabled}
                         onChange={(event) => onUpdate(config.dayOfWeek, { active: event.target.checked })}
                       />
-                      {dayLabels[config.dayOfWeek - 1]}
-                    </label>
+                      <label className="form-check-label fw-medium">
+                        {dayLabels[config.dayOfWeek - 1]}
+                      </label>
+                    </div>
                   </div>
                   <div className="col-6 col-md-3">
                     <label className="form-label mb-1" style={{ fontSize: 11 }}>
@@ -126,6 +130,54 @@ export function EmployeeAvailabilityModal({
                     />
                   </div>
                 </div>
+                {/* Fila de almuerzo */}
+                {config.active && (
+                  <div className="row g-2 align-items-center mt-1 pt-2 border-top">
+                    <div className="col-12 col-md-3">
+                      <div className="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                        <input
+                          className="form-check-input mt-0"
+                          type="checkbox"
+                          role="switch"
+                          checked={config.hasBreak ?? false}
+                          disabled={disabled}
+                          onChange={(event) => onUpdate(config.dayOfWeek, { hasBreak: event.target.checked })}
+                        />
+                        <label className="form-check-label" style={{ fontSize: 13 }}>
+                          Almuerzo/Descanso
+                        </label>
+                      </div>
+                    </div>
+                    {config.hasBreak && (
+                      <>
+                        <div className="col-6 col-md-3">
+                          <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                            Inicio almuerzo
+                          </label>
+                          <input
+                            type="time"
+                            className="form-control"
+                            value={(config.breakStartTime ?? "13:00:00").slice(0, 5)}
+                            disabled={disabled}
+                            onChange={(event) => onUpdate(config.dayOfWeek, { breakStartTime: `${event.target.value}:00` })}
+                          />
+                        </div>
+                        <div className="col-6 col-md-3">
+                          <label className="form-label mb-1" style={{ fontSize: 11 }}>
+                            Fin almuerzo
+                          </label>
+                          <input
+                            type="time"
+                            className="form-control"
+                            value={(config.breakEndTime ?? "14:00:00").slice(0, 5)}
+                            disabled={disabled}
+                            onChange={(event) => onUpdate(config.dayOfWeek, { breakEndTime: `${event.target.value}:00` })}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

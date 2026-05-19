@@ -43,4 +43,13 @@ public class EmployeeAvailabilityConfig {
 
     @Column(nullable = false)
     private Integer pauseMinutes;
+
+    @Column(name = "has_break")
+    private Boolean hasBreak;
+
+    @Column(name = "break_start_time")
+    private LocalTime breakStartTime;
+
+    @Column(name = "break_end_time")
+    private LocalTime breakEndTime;
 }

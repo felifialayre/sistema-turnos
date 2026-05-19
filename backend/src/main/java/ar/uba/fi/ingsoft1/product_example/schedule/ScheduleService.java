@@ -40,8 +40,7 @@ public class ScheduleService {
             for (int i = 1; i <= 7; i++) {
                 boolean isWeekend = (i == 6 || i == 7);
                 ScheduleConfig sc = new ScheduleConfig(null, service, i, !isWeekend,
-                        LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0,
-                        false, LocalTime.of(13, 0), LocalTime.of(14, 0));
+                        LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0);
                 defaultSchedules.add(scheduleRepository.save(sc));
             }
             return defaultSchedules.stream().map(ScheduleConfigDTO::new).toList();
@@ -63,14 +62,6 @@ public class ScheduleService {
                 if (update.endTime().compareTo(update.startTime()) <= 0) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
                 }
-                if (update.hasBreak() != null && update.hasBreak()) {
-                    if (update.breakEndTime().compareTo(update.breakStartTime()) <= 0) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El fin del descanso debe ser posterior al inicio.");
-                    }
-                    if (update.breakStartTime().isBefore(update.startTime()) || update.breakEndTime().isAfter(update.endTime())) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El descanso debe estar dentro del horario de la jornada.");
-                    }
-                }
             }
         }
 
@@ -86,9 +77,6 @@ public class ScheduleService {
                         c.setEndTime(update.endTime());
                         c.setSlotDurationMinutes(update.slotDurationMinutes());
                         c.setPauseMinutes(update.pauseMinutes());
-                        c.setHasBreak(update.hasBreak());
-                        c.setBreakStartTime(update.breakStartTime());
-                        c.setBreakEndTime(update.breakEndTime());
                         scheduleRepository.save(c);
                     });
         }

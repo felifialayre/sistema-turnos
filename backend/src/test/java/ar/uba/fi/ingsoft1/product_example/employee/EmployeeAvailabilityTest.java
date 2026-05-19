@@ -82,12 +82,12 @@ public class EmployeeAvailabilityTest {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
 
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
-                1L, mockEmployee, 1, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 0
+                1L, mockEmployee, 1, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 0, false, null, null
         );
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(config));
 
         EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
-                1L, 1, true, LocalTime.of(10, 0), LocalTime.of(14, 0), 15
+                1L, 1, true, LocalTime.of(10, 0), LocalTime.of(14, 0), 15, false, null, null
         );
 
         Optional<List<EmployeeAvailabilityConfigDTO>> result = employeeService.updateAvailability(1L, List.of(update));
@@ -104,7 +104,7 @@ public class EmployeeAvailabilityTest {
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
 
         EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
-                null, 1, true, LocalTime.of(15, 0), LocalTime.of(10, 0), 0
+                null, 1, true, LocalTime.of(15, 0), LocalTime.of(10, 0), 0, false, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -120,7 +120,7 @@ public class EmployeeAvailabilityTest {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
 
         EmployeeAvailabilityConfig oldConfig = new EmployeeAvailabilityConfig(
-                1L, mockEmployee, 1, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 0
+                1L, mockEmployee, 1, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 0, false, null, null
         );
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(oldConfig));
 
@@ -134,7 +134,7 @@ public class EmployeeAvailabilityTest {
                 .thenReturn(List.of(existingAppt));
 
         EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
-                1L, 1, true, LocalTime.of(9, 0), LocalTime.of(14, 0), 0
+                1L, 1, true, LocalTime.of(9, 0), LocalTime.of(14, 0), 0, false, null, null
         );
 
         Optional<EmployeeAvailabilityImpactDTO> impact = employeeService.getAvailabilityImpact(1L, List.of(update));
@@ -150,12 +150,12 @@ public class EmployeeAvailabilityTest {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
 
         EmployeeAvailabilityConfig oldConfig = new EmployeeAvailabilityConfig(
-                2L, mockEmployee, 2, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 0
+                2L, mockEmployee, 2, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 0, false, null, null
         );
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(oldConfig));
 
         EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
-                2L, 2, false, LocalTime.of(9, 0), LocalTime.of(18, 0), 0
+                2L, 2, false, LocalTime.of(9, 0), LocalTime.of(18, 0), 0, false, null, null
         );
 
         Appointment appointment = new Appointment();

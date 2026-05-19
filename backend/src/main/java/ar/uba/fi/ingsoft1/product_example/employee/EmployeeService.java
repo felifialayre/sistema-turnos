@@ -96,6 +96,9 @@ class EmployeeService {
                                     config.setStartTime(update.startTime());
                                     config.setEndTime(update.endTime());
                                     config.setPauseMinutes(update.pauseMinutes());
+                                    config.setHasBreak(update.hasBreak());
+                                    config.setBreakStartTime(update.breakStartTime());
+                                    config.setBreakEndTime(update.breakEndTime());
                                     availabilityRepository.save(config);
                                 });
                     }
@@ -316,7 +319,10 @@ class EmployeeService {
                     !isWeekend,
                     LocalTime.of(9, 0),
                     LocalTime.of(18, 0),
-                    0
+                    0,
+                    false,
+                    null,
+                    null
             );
             configs.add(availabilityRepository.save(config));
         }

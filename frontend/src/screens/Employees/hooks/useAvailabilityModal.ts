@@ -73,6 +73,18 @@ export function useAvailabilityModal() {
       if (config.pauseMinutes >= durationMinutes) {
         return `La pausa (${config.pauseMinutes} min) no puede ser mayor o igual a la duración del turno (${durationMinutes} min) en el ${label}.`;
       }
+
+      if (config.hasBreak) {
+        if (!config.breakStartTime || !config.breakEndTime) {
+          return `Completá los horarios de almuerzo para el ${label}.`;
+        }
+        if (config.breakEndTime <= config.breakStartTime) {
+          return `El fin del almuerzo debe ser posterior al inicio en el ${label}.`;
+        }
+        if (config.breakStartTime < config.startTime || config.breakEndTime > config.endTime) {
+          return `El almuerzo debe estar dentro del horario laboral en el ${label}.`;
+        }
+      }
     }
     return null;
   };

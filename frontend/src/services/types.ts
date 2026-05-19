@@ -30,6 +30,9 @@ export interface EmployeeAvailabilityConfig {
   startTime: string;
   endTime: string;
   pauseMinutes: number;
+  hasBreak: boolean;
+  breakStartTime: string;
+  breakEndTime: string;
 }
 
 export interface EmployeeAvailabilityImpactAppointment {
