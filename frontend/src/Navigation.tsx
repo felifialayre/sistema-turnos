@@ -16,6 +16,20 @@ import ClientsPage from "@/screens/Clients/ClientsPage";
 import NotificationsPage from "@/screens/Notifications/NotificationsPage";
 import TelegramPage from "@/screens/Telegram/TelegramPage";
 
+import PublicHome from "@/screens/PublicHome/PublicHomePage";
+import ClientLogin from "@/screens/ClientLogin/ClientLoginPage";
+import ClientSignup from "@/screens/ClientSignup/ClientSignupPage";
+import BookService from "@/screens/BookService/BookServicePage";
+import BookEmployee from "@/screens/BookEmployee/BookEmployeePage";
+import BookSchedule from "@/screens/BookSchedule/BookSchedulePage";
+import BookDetails from "@/screens/BookDetails/BookDetailsPage";
+import Payment from "@/screens/Payment/PaymentPage";
+import BookingConfirmation from "@/screens/BookingConfirmation/BookingConfirmationPage";
+import MyAppointments from "@/screens/MyAppointments/MyAppointmentsPage";
+import ClientProfile from "@/screens/ClientProfile/ClientProfilePage";
+import CancelAppointmentPage from "@/screens/CancelAppointment/CancelAppointmentPage";
+import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPage";
+
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   if (user) return <Navigate to="/" replace />;
@@ -25,6 +39,7 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
 export default function Navigation() {
   return (
     <Routes>
+      {/* Admin auth */}
       <Route
         path="/login"
         element={
@@ -43,6 +58,22 @@ export default function Navigation() {
       />
       <Route path="/email-confirmed" element={<EmailConfirmedPage />} />
 
+      {/* Client public flow */}
+      <Route path="/p/:slug" element={<PublicHome />} />
+      <Route path="/cliente/login" element={<ClientLogin />} />
+      <Route path="/cliente/registro" element={<ClientSignup />} />
+      <Route path="/cliente/perfil" element={<ClientProfile />} />
+      <Route path="/reservar/servicio" element={<BookService />} />
+      <Route path="/reservar/empleado" element={<BookEmployee />} />
+      <Route path="/reservar/horario" element={<BookSchedule />} />
+      <Route path="/reservar/datos" element={<BookDetails />} />
+      <Route path="/pago" element={<Payment />} />
+      <Route path="/reserva/confirmada" element={<BookingConfirmation />} />
+      <Route path="/mis-turnos" element={<MyAppointments />} />
+      <Route path="/turno/cancelar/:id" element={<CancelAppointmentPage />} />
+      <Route path="/prestador/no-encontrado" element={<ProviderNotFoundPage />} />
+
+      {/* Admin protected */}
       <Route
         element={
           <ProtectedRoute>
