@@ -1,5 +1,8 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -9,10 +12,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -24,14 +31,11 @@ class PublicProviderController {
 
     private final UserRepository userRepository;
     private final CatalogServiceRepository catalogServiceRepository;
+    private final AppointmentService appointmentService;
 
     @GetMapping("/{slug}")
     PublicProviderDTO getProvider(@PathVariable String slug) {
-        User provider = userRepository.findAll().stream()
-                .filter(user -> user.getRole() == UserRole.ADMIN)
-                .filter(user -> matchesSlug(user, slug))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
+        User provider = findProviderBySlug(slug);
 
         List<CatalogServiceDTO> services = catalogServiceRepository.findByUserAndActive(provider, true)
                 .stream()
@@ -45,6 +49,23 @@ class PublicProviderController {
                 services.size(),
                 services
         );
+    }
+
+    @PostMapping("/{slug}/appointments")
+    @ResponseStatus(HttpStatus.CREATED)
+    AppointmentDTO createAppointment(
+            @PathVariable String slug,
+            @Valid @RequestBody AppointmentCreateDTO data
+    ) {
+        return appointmentService.createAppointmentForProvider(findProviderBySlug(slug), data);
+    }
+
+    private User findProviderBySlug(String slug) {
+        return userRepository.findAll().stream()
+                .filter(user -> user.getRole() == UserRole.ADMIN)
+                .filter(user -> matchesSlug(user, slug))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
     }
 
     private boolean matchesSlug(User user, String slug) {

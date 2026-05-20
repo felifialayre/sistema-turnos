@@ -15,7 +15,22 @@ export interface PublicBookingProvider {
   }>;
 }
 
+export interface PublicBookingDraft {
+  serviceId?: number;
+  serviceName?: string;
+  servicePrice?: string;
+  employeeId?: number | null;
+  employeeName?: string;
+  date?: string;
+  dateLabel?: string;
+  time?: string;
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+}
+
 const KEY = "turnosapp_public_booking_provider";
+const DRAFT_KEY = "turnosapp_public_booking_draft";
 
 export function savePublicBookingProvider(provider: PublicBookingProvider) {
   localStorage.setItem(KEY, JSON.stringify(provider));
@@ -27,5 +42,19 @@ export function readPublicBookingProvider(): PublicBookingProvider | null {
     return raw ? (JSON.parse(raw) as PublicBookingProvider) : null;
   } catch {
     return null;
+  }
+}
+
+export function savePublicBookingDraft(patch: Partial<PublicBookingDraft>) {
+  const current = readPublicBookingDraft();
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...current, ...patch }));
+}
+
+export function readPublicBookingDraft(): PublicBookingDraft {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as PublicBookingDraft) : {};
+  } catch {
+    return {};
   }
 }

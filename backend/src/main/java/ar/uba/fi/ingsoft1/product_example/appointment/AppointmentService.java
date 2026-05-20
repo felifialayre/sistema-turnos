@@ -45,7 +45,10 @@ public class AppointmentService {
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
+        return createAppointmentForProvider(provider, dto);
+    }
 
+    public AppointmentDTO createAppointmentForProvider(User provider, AppointmentCreateDTO dto) {
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
         LocalDate today = ZonedDateTime.now(zone).toLocalDate();
         LocalTime now = ZonedDateTime.now(zone).toLocalTime();

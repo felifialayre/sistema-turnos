@@ -5,15 +5,24 @@ import BookingSelectionSidebar from "@/components/PublicLayout/BookingSelectionS
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import StepBar from "@/components/PublicLayout/StepBar";
 import WizardHeader from "@/components/PublicLayout/WizardHeader";
-import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
+import { readPublicBookingDraft, readPublicBookingProvider, savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
 import { MOCK_EMPLOYEES } from "@/screens/PublicHome/publicMockData";
 
 import EmployeeCard from "./components/EmployeeCard";
 
 export default function BookEmployeePage() {
   const provider = readPublicBookingProvider();
+  const draft = readPublicBookingDraft();
   const [selectedId, setSelectedId] = useState("any");
   const employee = MOCK_EMPLOYEES.find((e) => e.id === selectedId);
+  const serviceName = draft.serviceName ?? provider?.services[0]?.name ?? "Servicio";
+  const servicePrice = draft.servicePrice ?? (provider?.services[0] ? `$${provider.services[0].price}` : undefined);
+  const onContinue = () => {
+    savePublicBookingDraft({
+      employeeId: null,
+      employeeName: employee?.id === "any" ? "Cualquier disponible" : employee?.name,
+    });
+  };
 
   return (
     <PublicShell>
@@ -23,7 +32,7 @@ export default function BookEmployeePage() {
         <div className="pt-grid-wizard">
           <div>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>
-              Paso 2 de 4 · Para: <strong>{provider?.services[0]?.name ?? "Servicio"}</strong>
+              Paso 2 de 4 · Para: <strong>{serviceName}</strong>
             </p>
             {MOCK_EMPLOYEES.map((emp) => (
               <EmployeeCard
@@ -33,14 +42,14 @@ export default function BookEmployeePage() {
                 onSelect={() => setSelectedId(emp.id)}
               />
             ))}
-            <Link to="/reservar/horario" className="pt-btn pt-btn-primary pt-btn-lg" style={{ marginTop: 8, width: "100%" }}>
+            <Link to="/reservar/horario" onClick={onContinue} className="pt-btn pt-btn-primary pt-btn-lg" style={{ marginTop: 8, width: "100%" }}>
               Continuar →
             </Link>
           </div>
           <BookingSelectionSidebar
             selection={{
-              serviceName: provider?.services[0]?.name ?? "Servicio",
-              servicePrice: provider?.services[0] ? `$${provider.services[0].price}` : undefined,
+              serviceName,
+              servicePrice,
               employeeName: employee?.id === "any" ? "Cualquier disponible" : employee?.name,
             }}
           />

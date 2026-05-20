@@ -60,6 +60,7 @@ export default function Navigation() {
 
       {/* Client public flow */}
       <Route path="/p/:slug" element={<PublicHome />} />
+      <Route path="/reservar/:slug" element={<PublicHome />} />
       <Route path="/reservar" element={<Navigate to="/reservar/servicio" replace />} />
       <Route path="/cliente/login" element={<ClientLogin />} />
       <Route path="/cliente/registro" element={<ClientSignup />} />

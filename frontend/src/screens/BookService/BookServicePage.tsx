@@ -5,7 +5,7 @@ import BookingSelectionSidebar from "@/components/PublicLayout/BookingSelectionS
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import StepBar from "@/components/PublicLayout/StepBar";
 import WizardHeader from "@/components/PublicLayout/WizardHeader";
-import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
+import { readPublicBookingDraft, readPublicBookingProvider, savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
 
 import ServiceSelectList from "./components/ServiceSelectList";
 
@@ -23,8 +23,17 @@ export default function BookServicePage() {
           ? `Seña $${service.depositAmount}`
           : undefined,
   })) ?? [];
-  const [selectedId, setSelectedId] = useState(services[0]?.id ?? "");
+  const draft = readPublicBookingDraft();
+  const [selectedId, setSelectedId] = useState(draft.serviceId ? String(draft.serviceId) : services[0]?.id ?? "");
   const service = services.find((s) => s.id === selectedId) ?? services[0];
+  const onContinue = () => {
+    if (!service) return;
+    savePublicBookingDraft({
+      serviceId: Number(service.id),
+      serviceName: service.name,
+      servicePrice: service.price,
+    });
+  };
 
   return (
     <PublicShell>
@@ -36,7 +45,7 @@ export default function BookServicePage() {
             <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>Elegí un servicio</h2>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>Paso 1 de 4</p>
             <ServiceSelectList services={services} selectedId={selectedId} onSelect={setSelectedId} />
-            <Link to="/reservar/empleado" className="pt-btn pt-btn-primary pt-btn-lg" style={{ width: "100%" }}>
+            <Link to="/reservar/empleado" onClick={onContinue} className="pt-btn pt-btn-primary pt-btn-lg" style={{ width: "100%" }}>
               Continuar →
             </Link>
           </div>

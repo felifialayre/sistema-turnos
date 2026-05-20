@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
+import { readPublicBookingDraft, readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
+import { api } from "@/services/apiClient";
 
 export type PaymentMode = "deposit" | "full" | "onsite";
 
@@ -17,13 +18,47 @@ const OPTIONS: { id: PaymentMode; title: string; desc: string }[] = [
 ];
 
 export default function PaymentOptionsCard({ selected: _selected, onSelect: _onSelect }: Partial<PaymentOptionsCardProps> = {}) {
+  const navigate = useNavigate();
   const provider = readPublicBookingProvider();
+  const draft = readPublicBookingDraft();
   const service = provider?.services[0];
   const [internalSelected, setInternalSelected] = useState<PaymentMode>(_selected ?? "deposit");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const selected = _selected ?? internalSelected;
   const onSelect = _onSelect ?? setInternalSelected;
   const totalPrice = service ? Number(service.price) : 3500;
   const depositAmount = service?.depositAmount ? Number(service.depositAmount) : Math.round(totalPrice * 0.3);
+  const createOnsiteAppointment = async () => {
+    setError("");
+    if (!provider?.slug || !draft.serviceId || !draft.date || !draft.time || !draft.clientName || (!draft.clientEmail && !draft.clientPhone)) {
+      setError("Completá servicio, fecha, horario, nombre y al menos un contacto.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await api.post(
+        `/public/providers/${provider.slug}/appointments`,
+        {
+          catalogServiceId: draft.serviceId,
+          employeeId: draft.employeeId ?? null,
+          date: draft.date,
+          startTime: draft.time,
+          clientName: draft.clientName,
+          clientEmail: draft.clientEmail || null,
+          clientPhone: draft.clientPhone || null,
+          internalNote: "Reserva web - pago al llegar",
+        },
+        { auth: false },
+      );
+      navigate("/reserva/confirmada", { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo confirmar la reserva.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
   return (
     <div className="pt-card">
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>Método de pago</div>
@@ -63,9 +98,26 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
           </div>
         );
       })}
-      <Link to="/pago" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" style={{ marginTop: 8 }}>
-        {selected === "onsite" ? "Confirmar reserva →" : "Confirmar y pagar →"}
-      </Link>
+      {error && (
+        <div className="alert alert-danger py-2" role="alert" style={{ fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+      <button
+        type="button"
+        className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg"
+        style={{ marginTop: 8 }}
+        disabled={submitting}
+        onClick={() => {
+          if (selected === "onsite") {
+            createOnsiteAppointment();
+            return;
+          }
+          navigate("/pago");
+        }}
+      >
+        {submitting ? "Confirmando..." : selected === "onsite" ? "Confirmar reserva →" : "Confirmar y pagar →"}
+      </button>
     </div>
   );
 }
