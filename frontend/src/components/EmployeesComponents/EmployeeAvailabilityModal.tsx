@@ -124,9 +124,10 @@ export function EmployeeAvailabilityModal({
                       type="number"
                       min={0}
                       className="form-control"
-                      value={config.pauseMinutes}
+                      value={config.pauseMinutes === 0 ? "" : config.pauseMinutes}
+                      placeholder="0"
                       disabled={disabled}
-                      onChange={(event) => onUpdate(config.dayOfWeek, { pauseMinutes: Number(event.target.value) })}
+                      onChange={(event) => onUpdate(config.dayOfWeek, { pauseMinutes: event.target.value === "" ? 0 : Number(event.target.value) })}
                     />
                   </div>
                 </div>
