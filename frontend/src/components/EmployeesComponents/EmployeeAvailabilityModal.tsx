@@ -116,22 +116,8 @@ export function EmployeeAvailabilityModal({
                       onChange={(event) => onUpdate(config.dayOfWeek, { endTime: `${event.target.value}:00` })}
                     />
                   </div>
-                  <div className="col-12 col-md-3">
-                    <label className="form-label mb-1" style={{ fontSize: 11 }}>
-                      Pausa
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      className="form-control"
-                      value={config.pauseMinutes === 0 ? "" : config.pauseMinutes}
-                      placeholder="0"
-                      disabled={disabled}
-                      onChange={(event) => onUpdate(config.dayOfWeek, { pauseMinutes: event.target.value === "" ? 0 : Number(event.target.value) })}
-                    />
-                  </div>
                 </div>
-                {/* Fila de almuerzo */}
+                {/* lunch */}
                 {config.active && (
                   <div className="row g-2 align-items-center mt-1 pt-2 border-top">
                     <div className="col-12 col-md-3">

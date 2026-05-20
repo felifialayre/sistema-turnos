@@ -1,28 +1,20 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
+import jakarta.persistence.*;
+import lombok.*;
 import java.time.LocalTime;
 
 @Entity
 @Table(name = "employee_availability_configs")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class EmployeeAvailabilityConfig {
 
     @Id
-    @GeneratedValue
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "employee_availability_configs_seq")
+    @SequenceGenerator(name = "employee_availability_configs_seq", sequenceName = "employee_availability_configs_seq", allocationSize = 50)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -35,14 +27,11 @@ public class EmployeeAvailabilityConfig {
     @Column(nullable = false)
     private Boolean active;
 
-    @Column(nullable = false)
+    @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
 
-    @Column(nullable = false)
+    @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
-
-    @Column(nullable = false)
-    private Integer pauseMinutes;
 
     @Column(name = "has_break")
     private Boolean hasBreak;

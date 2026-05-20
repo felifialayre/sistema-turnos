@@ -31,7 +31,6 @@ export interface EmployeeAvailabilityConfig {
   active: boolean;
   startTime: string;
   endTime: string;
-  pauseMinutes: number;
   hasBreak: boolean;
   breakStartTime: string;
   breakEndTime: string;

@@ -1,7 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import java.time.LocalTime;
 
 record EmployeeAvailabilityConfigDTO(
@@ -14,8 +13,6 @@ record EmployeeAvailabilityConfigDTO(
 
         @JsonFormat(pattern = "HH:mm:ss")
         LocalTime endTime,
-
-        Integer pauseMinutes,
 
         Boolean hasBreak,
 
@@ -32,7 +29,6 @@ record EmployeeAvailabilityConfigDTO(
                 config.getActive(),
                 config.getStartTime(),
                 config.getEndTime(),
-                config.getPauseMinutes(),
                 config.getHasBreak() != null ? config.getHasBreak() : false,
                 config.getBreakStartTime() != null ? config.getBreakStartTime() : LocalTime.of(13, 0),
                 config.getBreakEndTime() != null ? config.getBreakEndTime() : LocalTime.of(14, 0)

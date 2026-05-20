@@ -403,7 +403,7 @@ public class AppointmentService {
             if (startMin >= endMin)
                 return List.of();
 
-            int pauseMinutes = Math.max(scheduleConfig.getPauseMinutes(), empConfig.getPauseMinutes());
+            int pauseMinutes = scheduleConfig.getPauseMinutes();
             List<String> slots = generateSlots(startMin, endMin, duration, pauseMinutes);
             slots = filterEmployeeBreak(slots, empConfig, duration);
             List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)

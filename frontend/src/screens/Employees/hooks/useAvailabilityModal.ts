@@ -48,11 +48,10 @@ export function useAvailabilityModal() {
   const validate = (): string | null => {
     const invalid = configs.find(
       (config) =>
-        config.pauseMinutes < 0 ||
-        (config.active && (!config.startTime || !config.endTime || config.endTime <= config.startTime)),
+        config.active && (!config.startTime || !config.endTime || config.endTime <= config.startTime),
     );
     if (invalid) {
-      return "Revisá que los horarios activos tengan fin posterior al inicio y pausa válida.";
+      return "Revisá que los horarios activos tengan fin posterior al inicio.";
     }
 
     for (const config of configs) {
@@ -69,11 +68,6 @@ export function useAvailabilityModal() {
       if (durationMinutes < 0) durationMinutes += 24 * 60;
 
       if (durationMinutes === 0) return `El inicio y fin no pueden ser iguales en el ${label}.`;
-      if (config.pauseMinutes < 0) return `La pausa no puede ser negativa en el ${label}.`;
-      if (config.pauseMinutes >= durationMinutes) {
-        return `La pausa (${config.pauseMinutes} min) no puede ser mayor o igual a la duración del turno (${durationMinutes} min) en el ${label}.`;
-      }
-
       if (config.hasBreak) {
         if (!config.breakStartTime || !config.breakEndTime) {
           return `Completá los horarios de almuerzo para el ${label}.`;

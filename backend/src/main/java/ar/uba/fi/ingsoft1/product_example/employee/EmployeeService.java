@@ -95,7 +95,9 @@ class EmployeeService {
                                     config.setActive(update.active());
                                     config.setStartTime(update.startTime());
                                     config.setEndTime(update.endTime());
-                                    config.setPauseMinutes(update.pauseMinutes());
+                                    config.setHasBreak(update.hasBreak());
+                                    config.setBreakStartTime(update.breakStartTime());
+                                    config.setBreakEndTime(update.breakEndTime());
                                     availabilityRepository.save(config);
                                 });
                     }
@@ -318,7 +320,6 @@ class EmployeeService {
                     !isWeekend,
                     LocalTime.of(9, 0),
                     LocalTime.of(18, 0),
-                    0,
                     false,
                     null,
                     null
@@ -331,9 +332,6 @@ class EmployeeService {
     private void validateAvailabilityUpdate(EmployeeAvailabilityConfigDTO update) {
         if (update.dayOfWeek() == null || update.dayOfWeek() < 1 || update.dayOfWeek() > 7) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El día debe estar entre 1 y 7.");
-        }
-        if (update.pauseMinutes() == null || update.pauseMinutes() < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La pausa no puede ser negativa.");
         }
         if (Boolean.TRUE.equals(update.active())) {
             if (update.startTime() == null || update.endTime() == null) {

@@ -102,7 +102,7 @@ public class AppointmentManualCreationTest {
 
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
                 1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true,
-                LocalTime.of(9, 0), LocalTime.of(18, 0), 0, false, null, null
+                LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null
         );
         lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
                 .thenReturn(List.of(config));
@@ -196,7 +196,7 @@ public class AppointmentManualCreationTest {
 
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
                 1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true,
-                LocalTime.of(8, 0), LocalTime.of(10, 0), 0, false, null, null
+                LocalTime.of(8, 0), LocalTime.of(10, 0), false, null, null
         );
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
                 .thenReturn(List.of(config));
