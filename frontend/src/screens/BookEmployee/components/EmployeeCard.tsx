@@ -1,12 +1,26 @@
-import { type PublicEmployee } from "@/screens/PublicHome/publicMockData";
+interface PublicEmployeeData {
+  id: number | "any";
+  name: string;
+  role?: string;
+}
 
 interface EmployeeCardProps {
-  employee: PublicEmployee;
+  employee: PublicEmployeeData;
   selected: boolean;
   onSelect: () => void;
 }
 
+function getInitials(name: string) {
+  if (name === "Cualquier disponible") return "✨";
+  
+  const words = name.trim().split(/\s+/);
+  if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
 export default function EmployeeCard({ employee, selected, onSelect }: EmployeeCardProps) {
+  const initials = getInitials(employee.name);
+
   return (
     <div
       onClick={onSelect}
@@ -18,20 +32,21 @@ export default function EmployeeCard({ employee, selected, onSelect }: EmployeeC
       }}
     >
       <div
-        className="pt-avatar flex-shrink-0"
+        className="pt-avatar flex-shrink-0 d-flex align-items-center justify-content-center fw-bold"
         style={{
           width: 48,
           height: 48,
           fontSize: 16,
-          background: employee.avatarBg ?? "var(--pt-teal-light)",
-          color: employee.avatarColor ?? "var(--pt-teal-dark)",
+          background: "var(--pt-teal-light)",
+          color: "var(--pt-teal-dark)",
+          borderRadius: "50%"
         }}
       >
-        {employee.initials}
+        {initials}
       </div>
       <div style={{ minWidth: 0 }}>
         <div className="fw-semibold">{employee.name}</div>
-        <div className="text-muted small">{employee.description}</div>
+        <div className="text-muted small">{employee.role ?? "Especialista"}</div>
       </div>
     </div>
   );

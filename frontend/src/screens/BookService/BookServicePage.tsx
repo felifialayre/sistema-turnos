@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import BookingSelectionSidebar from "@/components/PublicLayout/BookingSelectionSidebar";
 import PublicShell from "@/components/PublicLayout/PublicShell";
@@ -11,6 +11,8 @@ import ServiceSelectList from "./components/ServiceSelectList";
 
 export default function BookServicePage() {
   const provider = readPublicBookingProvider();
+  const navigate = useNavigate();
+
   const services = provider?.services.map((service) => ({
     id: String(service.id),
     name: service.name,
@@ -28,11 +30,14 @@ export default function BookServicePage() {
   const service = services.find((s) => s.id === selectedId) ?? services[0];
   const onContinue = () => {
     if (!service) return;
+    
     savePublicBookingDraft({
       serviceId: Number(service.id),
       serviceName: service.name,
       servicePrice: service.price,
     });
+
+    navigate("/reservar/empleado");
   };
 
   return (
@@ -45,9 +50,14 @@ export default function BookServicePage() {
             <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>Elegí un servicio</h2>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>Paso 1 de 4</p>
             <ServiceSelectList services={services} selectedId={selectedId} onSelect={setSelectedId} />
-            <Link to="/reservar/empleado" onClick={onContinue} className="pt-btn pt-btn-primary pt-btn-lg" style={{ width: "100%" }}>
+            <button 
+              onClick={onContinue} 
+              className="pt-btn pt-btn-primary pt-btn-lg" 
+              style={{ width: "100%", marginTop: 16 }}
+              disabled={!service}
+            >
               Continuar →
-            </Link>
+            </button>
           </div>
           <BookingSelectionSidebar
             selection={{ serviceName: service?.name, servicePrice: service?.price }}
