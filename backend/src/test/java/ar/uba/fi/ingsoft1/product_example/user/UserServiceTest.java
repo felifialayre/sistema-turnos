@@ -245,7 +245,7 @@ class UserServiceTest {
 
         verify(userRepository).save(argThat(user -> 
             user.getPublicBookingUrl() != null &&
-            user.getPublicBookingUrl().endsWith("/reservar/nuevo.prestador")
+            user.getPublicBookingUrl().endsWith("/p/nuevo.prestador")
         ));
     }
     
