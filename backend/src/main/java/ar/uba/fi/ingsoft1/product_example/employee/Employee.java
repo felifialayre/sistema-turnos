@@ -40,11 +40,17 @@ public class Employee {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(length = 100)
+    private String lastName;
+
     @Column(nullable = false, length = 100)
     private String role;
 
-    @Column(nullable = false, length = 120)
-    private String contact;
+    @Column(length = 120)
+    private String phone;
+
+    @Column(length = 120)
+    private String email;
 
     @Column(nullable = false)
     private Boolean active;
@@ -66,12 +72,14 @@ public class Employee {
     @OneToMany(mappedBy = "employee", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EmployeeAvailabilityConfig> availabilityConfigs = new ArrayList<>();
 
-    public Employee(Long id, User user, String name, String role, String contact, Boolean active) {
+    public Employee(Long id, User user, String name, String lastName, String role, String phone, String email, Boolean active) {
         this.id = id;
         this.user = user;
         this.name = name;
+        this.lastName = lastName;
         this.role = role;
-        this.contact = contact;
+        this.phone = phone;
+        this.email = email;
         this.active = active;
         this.deleted = false;
         this.providerProfile = false;
@@ -79,10 +87,12 @@ public class Employee {
         this.availabilityConfigs = new ArrayList<>();
     }
 
-    public Employee(String name, String role, String contact, User user) {
+    public Employee(String name, String lastName, String role, String phone, String email, User user) {
         this.name = name;
+        this.lastName = lastName;
         this.role = role;
-        this.contact = contact;
+        this.phone = phone;
+        this.email = email;
         this.user = user;
         this.active = true;
         this.deleted = false;

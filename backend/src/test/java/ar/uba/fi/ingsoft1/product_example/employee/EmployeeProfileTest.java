@@ -69,14 +69,14 @@ public class EmployeeProfileTest {
         mockEmployee.setUser(mockUser);
         mockEmployee.setName("Carlos");
         mockEmployee.setRole("Peluquero");
-        mockEmployee.setContact("carlos@mail.com");
+        mockEmployee.setEmail("carlos@mail.com");
         mockEmployee.setActive(true);
         mockEmployee.setDeleted(false);
     }
 
     @Test
     void createsEmployeeSuccessfully() {
-        EmployeeCreateDTO dto = new EmployeeCreateDTO("Ana", "Masajista", "ana@mail.com");
+        EmployeeCreateDTO dto = new EmployeeCreateDTO("Ana", null, "Masajista", null, "ana@mail.com");
 
         when(employeeRepository.save(any(Employee.class))).thenAnswer(invocation -> {
             Employee saved = invocation.getArgument(0);
@@ -89,7 +89,7 @@ public class EmployeeProfileTest {
         assertNotNull(result);
         assertEquals("Ana", result.name());
         assertEquals("Masajista", result.role());
-        assertEquals("ana@mail.com", result.contact());
+        assertEquals("ana@mail.com", result.email());
         assertTrue(result.active());
         
         verify(employeeRepository, times(1)).save(any(Employee.class));
@@ -97,15 +97,15 @@ public class EmployeeProfileTest {
 
     @Test
     void validatesNameAndContact() {
-        EmployeeCreateDTO invalidDto = new EmployeeCreateDTO("", "Rol", "contacto-invalido");
+        EmployeeCreateDTO invalidDto = new EmployeeCreateDTO("", null, "Rol", null, "contacto-invalido");
         Set<ConstraintViolation<EmployeeCreateDTO>> violations1 = validator.validate(invalidDto);
         assertFalse(violations1.isEmpty(), "Validation should fail for blank name and invalid contact");
 
-        EmployeeCreateDTO validPhoneDto = new EmployeeCreateDTO("Juan", "Rol", "+541112345678");
+        EmployeeCreateDTO validPhoneDto = new EmployeeCreateDTO("Juan", null, "Rol", "+541112345678", null);
         Set<ConstraintViolation<EmployeeCreateDTO>> violations2 = validator.validate(validPhoneDto);
         assertTrue(violations2.isEmpty(), "Validation should pass with a valid phone number");
 
-        EmployeeCreateDTO validEmailDto = new EmployeeCreateDTO("Juan", "Rol", "juan@test.com");
+        EmployeeCreateDTO validEmailDto = new EmployeeCreateDTO("Juan", null, "Rol", null, "juan@test.com");
         Set<ConstraintViolation<EmployeeCreateDTO>> violations3 = validator.validate(validEmailDto);
         assertTrue(violations3.isEmpty(), "Validation should pass with a valid email");
     }
@@ -117,14 +117,14 @@ public class EmployeeProfileTest {
         
         when(employeeRepository.save(any(Employee.class))).thenReturn(mockEmployee);
 
-        EmployeeUpdateDTO deactivateDto = new EmployeeUpdateDTO(null, null, null, false);
+        EmployeeUpdateDTO deactivateDto = new EmployeeUpdateDTO(null, null, null, null, null, false);
         Optional<EmployeeDTO> deactivatedResult = employeeService.updateEmployee(10L, deactivateDto);
         
         assertTrue(deactivatedResult.isPresent());
         assertFalse(deactivatedResult.get().active(), "Employee should be inactive");
         assertFalse(mockEmployee.getActive());
 
-        EmployeeUpdateDTO reactivateDto = new EmployeeUpdateDTO(null, null, null, true);
+        EmployeeUpdateDTO reactivateDto = new EmployeeUpdateDTO(null, null, null, null, null, true);
         Optional<EmployeeDTO> reactivatedResult = employeeService.updateEmployee(10L, reactivateDto);
         
         assertTrue(reactivatedResult.isPresent());

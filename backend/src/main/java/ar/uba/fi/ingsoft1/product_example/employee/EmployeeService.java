@@ -96,9 +96,6 @@ class EmployeeService {
                                     config.setStartTime(update.startTime());
                                     config.setEndTime(update.endTime());
                                     config.setPauseMinutes(update.pauseMinutes());
-                                    config.setHasBreak(update.hasBreak());
-                                    config.setBreakStartTime(update.breakStartTime());
-                                    config.setBreakEndTime(update.breakEndTime());
                                     availabilityRepository.save(config);
                                 });
                     }
@@ -165,7 +162,7 @@ class EmployeeService {
 
     public EmployeeDTO createEmployee(EmployeeCreateDTO data) {
         User currentUser = getCurrentUser();
-        Employee employee = new Employee(data.name(), data.role(), data.contact(), currentUser);
+        Employee employee = new Employee(data.name(), data.lastName(), data.role(), data.phone(), data.email(), currentUser);
         return new EmployeeDTO(employeeRepository.save(employee));
     }
 
@@ -182,7 +179,9 @@ class EmployeeService {
                 .orElseGet(() -> {
                     Employee created = new Employee(
                             getProviderName(currentUser),
+                            null,
                             "Prestador",
+                            null,
                             currentUser.getUsername(),
                             currentUser
                     );

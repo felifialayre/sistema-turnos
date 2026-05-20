@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -8,28 +9,28 @@ record EmployeeUpdateDTO(
         @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
         String name,
 
+        @Size(max = 100)
+        String lastName,
+
         @Size(max = 100, message = "El rol no puede superar los 100 caracteres")
         String role,
 
-        @EmployeeContact
         @Size(max = 120)
-        String contact,
+        String phone,
+
+        @Email(message = "El email debe ser válido")
+        @Size(max = 120)
+        String email,
 
         Boolean active
 ) {
     public Employee applyTo(Employee employee) {
-        if (name != null) {
-            employee.setName(name);
-        }
-        if (role != null) {
-            employee.setRole(role);
-        }
-        if (contact != null) {
-            employee.setContact(contact);
-        }
-        if (active != null) {
-            employee.setActive(active);
-        }
+        if (name != null) employee.setName(name);
+        if (lastName != null) employee.setLastName(lastName);
+        if (role != null) employee.setRole(role);
+        if (phone != null) employee.setPhone(phone);
+        if (email != null) employee.setEmail(email);
+        if (active != null) employee.setActive(active);
         return employee;
     }
 }

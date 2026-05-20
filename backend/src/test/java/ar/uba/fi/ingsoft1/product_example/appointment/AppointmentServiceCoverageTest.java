@@ -78,7 +78,7 @@ public class AppointmentServiceCoverageTest {
         mockService = new CatalogService("Corte", 30, BigDecimal.valueOf(1000), provider);
         mockService.setId(10L);
 
-        mockEmployee = new Employee("Juan", "Peluquero", "123", provider);
+        mockEmployee = new Employee("Juan", null, "Peluquero", "123", null, provider);
         mockEmployee.setId(100L);
         mockEmployee.setAssignedServices(new HashSet<>(List.of(mockService)));
     }
@@ -146,7 +146,7 @@ public class AppointmentServiceCoverageTest {
         LocalDate date = LocalDate.now();
         User otherProvider = new User("otro@test.com", "pass", UserRole.ADMIN);
         otherProvider.setId(2L);
-        Employee otherEmployee = new Employee("Pedro", "Rol", "123", otherProvider);
+        Employee otherEmployee = new Employee("Pedro", null, "Rol", "123", null, otherProvider);
         otherEmployee.setId(200L);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));

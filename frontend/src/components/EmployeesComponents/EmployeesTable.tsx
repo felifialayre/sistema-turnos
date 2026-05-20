@@ -44,7 +44,10 @@ export function EmployeesTable({
                   )}
                 </td>
                 <td className={`${!employee.active && "opacity-50"}`}>{employee.role}</td>
-                <td className={`${!employee.active && "opacity-50"}`}>{employee.contact}</td>
+                <td className={`${!employee.active && "opacity-50"}`}>
+                  <div style={{ fontSize: 13 }}>{employee.email ?? "—"}</div>
+                  {employee.phone && <div style={{ fontSize: 12, color: "var(--gray-500)" }}>{employee.phone}</div>}
+                </td>
                 <td>
                   <span className={`chip ${!employee.active && "chip-muted"}`}>
                     {employee.providerProfile

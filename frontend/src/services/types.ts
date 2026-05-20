@@ -13,8 +13,10 @@ export interface Service {
 export interface Employee {
   id: string;
   name: string;
+  lastName: string | null;
   role: string;
-  contact: string;
+  phone: string | null;
+  email: string | null;
   active: boolean;
   providerProfile: boolean;
 }
