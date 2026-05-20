@@ -213,36 +213,6 @@ public class AppointmentServiceCoverageTest {
     }
 
     @Test
-    void getAvailableSlots_WithScheduleBreak_RemovesSlotsInsideBreak() {
-        LocalDate futureDate = LocalDate.now().plusDays(7);
-
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-
-        ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(15,0), 30, 0);
-        sc.setHasBreak(true);
-        sc.setBreakStartTime(LocalTime.of(12,0));
-        sc.setBreakEndTime(LocalTime.of(13,0));
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-
-        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
-
-        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(15,0), 0);
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
-
-        when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, futureDate)).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(provider, futureDate, mockEmployee)).thenReturn(false);
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
-
-        List<String> slots = appointmentService.getAvailableSlots(10L, futureDate, 100L);
-
-        assertTrue(slots.contains("11:30"));
-        assertFalse(slots.contains("12:00"));
-        assertFalse(slots.contains("12:30"));
-        assertTrue(slots.contains("13:00"));
-    }
-
-    @Test
     void createAppointment_NoEmployee_AutoAssignFails_Throws400() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);

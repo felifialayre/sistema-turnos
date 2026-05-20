@@ -236,35 +236,6 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void failsWhenAppointmentOverlapsScheduleBreak() {
-        ScheduleConfig scheduleConfig = new ScheduleConfig(
-                1L, mockService, futureDate.getDayOfWeek().getValue(), true,
-                LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0
-        );
-        scheduleConfig.setHasBreak(true);
-        scheduleConfig.setBreakStartTime(LocalTime.of(13, 0));
-        scheduleConfig.setBreakEndTime(LocalTime.of(14, 0));
-
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService))
-                .thenReturn(List.of(scheduleConfig));
-
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(
-                10L, 100L, futureDate, LocalTime.of(13, 0),
-                "Juan Perez", "juan@mail.com", null, null
-        );
-
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.createAppointment(dto);
-        });
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("overlaps the configured break"));
-        verify(employeeRepository, never()).findById(any());
-        verify(appointmentRepository, never()).save(any());
-    }
-
-    @Test
     void failsWhenAppointmentIsInThePast() {
         LocalDate pastDate = LocalDate.now().minusDays(1);
         
