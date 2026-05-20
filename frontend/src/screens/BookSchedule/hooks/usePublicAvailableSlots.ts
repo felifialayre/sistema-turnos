@@ -1,0 +1,46 @@
+import { useEffect, useState } from "react";
+
+import { api } from "@/services/apiClient";
+
+interface Args {
+  slug: string;
+  serviceId: number | undefined;
+  date: string;
+  employeeId: number | null | undefined;
+}
+
+export function usePublicAvailableSlots({ slug, serviceId, date, employeeId }: Args) {
+  const [slots, setSlots] = useState<string[]>([]);
+  const [activeDays, setActiveDays] = useState<number[]>([]); // 0=dom, 1=lun ... 6=sab
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!slug || !serviceId) { setActiveDays([]); return; }
+    api
+      .get<number[]>(`/public/providers/${slug}/services/${serviceId}/active-days`, { auth: false })
+      .then(setActiveDays)
+      .catch(() => setActiveDays([]));
+  }, [slug, serviceId]);
+
+  useEffect(() => {
+    if (!slug || !serviceId || !date) { setSlots([]); return; }
+
+    const params = new URLSearchParams({ serviceId: String(serviceId), date });
+    if (employeeId) params.set("employeeId", String(employeeId));
+
+    setLoading(true);
+    setError(null);
+
+    api
+      .get<string[]>(`/public/providers/${slug}/available-slots?${params.toString()}`, { auth: false })
+      .then((data) => setSlots(data))
+      .catch(() => {
+        setSlots([]);
+        setError("No se pudieron cargar los horarios disponibles.");
+      })
+      .finally(() => setLoading(false));
+  }, [slug, serviceId, date, employeeId]);
+
+  return { slots, activeDays, loading, error };
+}

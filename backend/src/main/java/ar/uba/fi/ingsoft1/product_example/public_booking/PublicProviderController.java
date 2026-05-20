@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -24,6 +25,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.Valid;
 
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -36,6 +40,25 @@ class PublicProviderController {
     private final CatalogServiceRepository catalogServiceRepository;
     private final AppointmentService appointmentService;
     private final EmployeeRepository employeeRepository;
+    private final ScheduleConfigRepository scheduleConfigRepository;
+
+    @GetMapping("/{slug}/services/{serviceId}/active-days")
+    List<Integer> getActiveDays(
+            @PathVariable String slug,
+            @PathVariable Long serviceId
+    ) {
+        User provider = findProviderBySlug(slug);
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService service =
+                catalogServiceRepository.findById(serviceId)
+                        .filter(s -> s.getUser().getId().equals(provider.getId()))
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+
+        return scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service)
+                .stream()
+                .filter(c -> Boolean.TRUE.equals(c.getActive()))
+                .map(c -> c.getDayOfWeek() == 7 ? 0 : c.getDayOfWeek()) 
+                .toList();
+    }
 
     @GetMapping("/{slug}")
     PublicProviderDTO getProvider(@PathVariable String slug) {
@@ -68,6 +91,17 @@ class PublicProviderController {
                 .filter(emp -> emp.getAssignedServices().stream().anyMatch(s -> s.getId().equals(serviceId)))
                 .map(emp -> new PublicEmployeeDTO(emp.getId(), emp.getName(), emp.getRole()))
                 .toList();
+    }
+
+    @GetMapping("/{slug}/available-slots")
+    List<String> getAvailableSlots(
+            @PathVariable String slug,
+            @RequestParam Long serviceId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long employeeId
+    ) {
+        User provider = findProviderBySlug(slug);
+        return appointmentService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId);
     }
 
     @PostMapping("/{slug}/appointments")

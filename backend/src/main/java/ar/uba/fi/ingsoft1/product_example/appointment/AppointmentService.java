@@ -348,6 +348,17 @@ public class AppointmentService {
         blockedDayRepository.delete(blocked);
     }
 
+    public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date, Long employeeId) {
+        CatalogService service = catalogServiceRepository.findById(catalogServiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+
+        if (!service.getUser().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found.");
+        }
+
+        return getAvailableSlotsInternal(provider, service, date, employeeId);
+    }
+
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
 
@@ -358,6 +369,10 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only query your own services.");
         }
 
+        return getAvailableSlotsInternal(provider, service, date, employeeId);
+    }
+
+    private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date, Long employeeId) {
         int dayOfWeek = date.getDayOfWeek().getValue();
 
         List<ScheduleConfig> configs = scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
@@ -406,11 +421,8 @@ public class AppointmentService {
             if (startMin >= endMin)
                 return List.of();
 
-            int pauseMinutes = Math.max(scheduleConfig.getPauseMinutes(), empConfig.getPauseMinutes());
-            List<String> slots = filterScheduleBreak(
-                    generateSlots(startMin, endMin, duration, pauseMinutes),
-                    scheduleConfig,
-                    duration);
+            int pauseMinutes = scheduleConfig.getPauseMinutes();
+            List<String> slots = generateSlots(startMin, endMin, duration, pauseMinutes);
             List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
                     .stream()
                     .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
@@ -459,10 +471,7 @@ public class AppointmentService {
 
                 int startMin = toMinutes(scheduleConfig.getStartTime());
                 int endMin = toMinutes(scheduleConfig.getEndTime());
-                List<String> slots = filterScheduleBreak(
-                        generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes()),
-                        scheduleConfig,
-                        duration);
+                List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
                 List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
                         .stream().filter(a -> a.getEmployee() == null).toList();
                 return filterPastSlots(slots.stream().filter(slot -> {
@@ -487,10 +496,7 @@ public class AppointmentService {
 
             int schedStart = toMinutes(scheduleConfig.getStartTime());
             int schedEnd = toMinutes(scheduleConfig.getEndTime());
-            List<String> allSlots = filterScheduleBreak(
-                    generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes()),
-                    scheduleConfig,
-                    duration);
+            List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
 
             return filterPastSlots(allSlots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
@@ -582,23 +588,6 @@ public class AppointmentService {
         return slots;
     }
 
-    private List<String> filterScheduleBreak(List<String> slots, ScheduleConfig config, int durationMinutes) {
-        return slots.stream()
-                .filter(slot -> !overlapsScheduleBreak(config, LocalTime.parse(slot), durationMinutes))
-                .toList();
-    }
-
-    private boolean overlapsScheduleBreak(ScheduleConfig config, LocalTime startTime, int durationMinutes) {
-        if (!Boolean.TRUE.equals(config.getHasBreak())
-                || config.getBreakStartTime() == null
-                || config.getBreakEndTime() == null) {
-            return false;
-        }
-
-        LocalTime endTime = startTime.plusMinutes(durationMinutes);
-        return startTime.isBefore(config.getBreakEndTime()) && endTime.isAfter(config.getBreakStartTime());
-    }
-
     private Employee autoAssignEmployee(User provider, CatalogService service, LocalDate date, LocalTime startTime,
             LocalTime endTime) {
         int dayOfWeek = date.getDayOfWeek().getValue();
@@ -679,10 +668,6 @@ public class AppointmentService {
 
         if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot is outside the working hours.");
-        }
-
-        if (overlapsScheduleBreak(config, startTime, durationMinutes)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot overlaps the configured break.");
         }
     }
 
