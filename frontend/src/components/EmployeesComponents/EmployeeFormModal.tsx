@@ -29,13 +29,14 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
           )}
           <div className="mb-3">
             <label className="form-label" style={{ fontSize: 12 }}>
-              Nombre
+              Nombre completo
             </label>
             <input
               className="form-control"
-              value={form.name}
+              value={form.name || ""}
               maxLength={100}
               onChange={(event) => onChange({ ...form, name: event.target.value })}
+              required
             />
           </div>
           <div className="mb-3">
@@ -44,9 +45,10 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
             </label>
             <input
               className="form-control"
-              value={form.role}
+              value={form.role || ""}
               maxLength={100}
               onChange={(event) => onChange({ ...form, role: event.target.value })}
+              required
             />
           </div>
           <div>
@@ -55,10 +57,11 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
             </label>
             <input
               className="form-control"
-              value={form.contact}
+              value={form.contact || ""}
               maxLength={120}
               placeholder="mail@ejemplo.com o +54 11 1234-5678"
               onChange={(event) => onChange({ ...form, contact: event.target.value })}
+              required
             />
           </div>
         </Modal.Body>
