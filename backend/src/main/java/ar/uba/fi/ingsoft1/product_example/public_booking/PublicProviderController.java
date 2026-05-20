@@ -5,11 +5,13 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -32,6 +35,7 @@ class PublicProviderController {
     private final UserRepository userRepository;
     private final CatalogServiceRepository catalogServiceRepository;
     private final AppointmentService appointmentService;
+    private final EmployeeRepository employeeRepository;
 
     @GetMapping("/{slug}")
     PublicProviderDTO getProvider(@PathVariable String slug) {
@@ -49,6 +53,21 @@ class PublicProviderController {
                 services.size(),
                 services
         );
+    }
+
+    @GetMapping("/{slug}/employees")
+    @Transactional(readOnly = true)
+    List<PublicEmployeeDTO> getEmployeesForService(
+            @PathVariable String slug,
+            @RequestParam Long serviceId
+    ) {
+        User provider = findProviderBySlug(slug);
+        
+        return employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+                .stream()
+                .filter(emp -> emp.getAssignedServices().stream().anyMatch(s -> s.getId().equals(serviceId)))
+                .map(emp -> new PublicEmployeeDTO(emp.getId(), emp.getName(), emp.getRole()))
+                .toList();
     }
 
     @PostMapping("/{slug}/appointments")
