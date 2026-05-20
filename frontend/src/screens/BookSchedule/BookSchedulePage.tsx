@@ -5,6 +5,7 @@ import BookingSelectionSidebar from "@/components/PublicLayout/BookingSelectionS
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import StepBar from "@/components/PublicLayout/StepBar";
 import WizardHeader from "@/components/PublicLayout/WizardHeader";
+import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 
 import MonthCalendar from "./components/MonthCalendar";
 import TimeSlots from "./components/TimeSlots";
@@ -16,17 +17,20 @@ const SLOTS = [
 ].map((t) => ({ time: t, occupied: ["10:30", "11:30", "14:00", "17:00"].includes(t) }));
 
 export default function BookSchedulePage() {
+  const provider = readPublicBookingProvider();
   const [day, setDay] = useState(13);
   const [time, setTime] = useState("09:00");
 
   return (
     <PublicShell>
       <div className="pt-container">
-        <WizardHeader backTo="/reservar/empleado" breadcrumb="Iramos Estética › Reservar" title="Elegí fecha y horario" />
+        <WizardHeader backTo="/reservar/empleado" breadcrumb={`${provider?.name ?? "Prestador"} › Reservar`} title="Elegí fecha y horario" />
         <StepBar total={4} current={3} />
         <div className="pt-grid-wizard">
           <div>
-            <p className="pt-text-muted" style={{ marginBottom: 20 }}>Paso 3 de 4 · Corte de pelo · Cualquier empleado</p>
+            <p className="pt-text-muted" style={{ marginBottom: 20 }}>
+              Paso 3 de 4 · {provider?.services[0]?.name ?? "Servicio"} · Cualquier empleado
+            </p>
             <MonthCalendar selectedDay={day} onSelect={setDay} monthLabel="Mayo 2026" />
             <div style={{ fontSize: 14, fontWeight: 600, color: "var(--pt-navy)", marginBottom: 12, marginTop: 20 }}>
               Horarios disponibles — Martes {day} de mayo
@@ -39,8 +43,8 @@ export default function BookSchedulePage() {
           </div>
           <BookingSelectionSidebar
             selection={{
-              serviceName: "Corte de pelo",
-              servicePrice: "$3.500",
+              serviceName: provider?.services[0]?.name ?? "Servicio",
+              servicePrice: provider?.services[0] ? `$${provider.services[0].price}` : undefined,
               employeeName: "Cualquier disponible",
               dateLabel: `Mar ${day} mayo`,
               timeLabel: time,

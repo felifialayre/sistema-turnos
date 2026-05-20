@@ -5,23 +5,25 @@ import BookingSelectionSidebar from "@/components/PublicLayout/BookingSelectionS
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import StepBar from "@/components/PublicLayout/StepBar";
 import WizardHeader from "@/components/PublicLayout/WizardHeader";
+import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 import { MOCK_EMPLOYEES } from "@/screens/PublicHome/publicMockData";
 
 import EmployeeCard from "./components/EmployeeCard";
 
 export default function BookEmployeePage() {
+  const provider = readPublicBookingProvider();
   const [selectedId, setSelectedId] = useState("any");
   const employee = MOCK_EMPLOYEES.find((e) => e.id === selectedId);
 
   return (
     <PublicShell>
       <div className="pt-container">
-        <WizardHeader backTo="/reservar" breadcrumb="Iramos Estética › Reservar" title="Elegí quién te atiende" />
+        <WizardHeader backTo="/reservar" breadcrumb={`${provider?.name ?? "Prestador"} › Reservar`} title="Elegí quién te atiende" />
         <StepBar total={4} current={2} />
         <div className="pt-grid-wizard">
           <div>
             <p className="pt-text-muted" style={{ marginBottom: 20 }}>
-              Paso 2 de 4 · Para: <strong>Corte de pelo · $3.500</strong>
+              Paso 2 de 4 · Para: <strong>{provider?.services[0]?.name ?? "Servicio"}</strong>
             </p>
             {MOCK_EMPLOYEES.map((emp) => (
               <EmployeeCard
@@ -37,8 +39,8 @@ export default function BookEmployeePage() {
           </div>
           <BookingSelectionSidebar
             selection={{
-              serviceName: "Corte de pelo",
-              servicePrice: "$3.500",
+              serviceName: provider?.services[0]?.name ?? "Servicio",
+              servicePrice: provider?.services[0] ? `$${provider.services[0].price}` : undefined,
               employeeName: employee?.id === "any" ? "Cualquier disponible" : employee?.name,
             }}
           />

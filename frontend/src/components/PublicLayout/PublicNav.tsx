@@ -25,8 +25,8 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
         </div>
       ) : (
         <div className="pt-nav-actions">
-          <Link to="/ingresar" className="pt-btn pt-btn-ghost">Iniciar sesión</Link>
-          <Link to="/crear-cuenta" className="pt-btn pt-btn-primary">Registrarse</Link>
+          <Link to="/cliente/login" className="pt-btn pt-btn-ghost">Iniciar sesión</Link>
+          <Link to="/cliente/registro" className="pt-btn pt-btn-primary">Registrarse</Link>
         </div>
       )}
     </nav>

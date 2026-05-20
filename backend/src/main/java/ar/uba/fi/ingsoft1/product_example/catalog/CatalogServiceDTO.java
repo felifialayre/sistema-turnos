@@ -3,7 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.catalog;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-record CatalogServiceDTO(
+public record CatalogServiceDTO(
         long id,
         String name,
         Integer durationMinutes,

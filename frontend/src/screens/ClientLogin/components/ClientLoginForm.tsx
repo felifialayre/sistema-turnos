@@ -1,21 +1,43 @@
-import { type FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { type FormEvent, useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+
+import { useAuth } from "@/models/auth/AuthContext";
 
 export default function ClientLoginForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { user, login, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (user) navigate("/reservar/servicio", { replace: true });
+  }, [navigate, user]);
+
+  useEffect(() => {
+    if (searchParams.get("registered") === "1") {
+      setError("Cuenta creada. Revisá tu email para confirmar el acceso.");
+    }
+  }, [searchParams]);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const passwordValid = password.length >= 8;
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
+    setError("");
     if (!emailValid || !passwordValid) return;
-    navigate("/reservar");
+
+    try {
+      await login(email, password);
+      navigate("/reservar/servicio", { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
+    }
   };
 
   return (
@@ -25,7 +47,7 @@ export default function ClientLoginForm() {
       </h2>
       <p style={{ fontSize: 14, color: "var(--pt-gray-500)" }} className="mb-4">
         ¿No tenés cuenta?{" "}
-        <Link to="/crear-cuenta" style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}>
+        <Link to="/cliente/registro" style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}>
           Registrate gratis
         </Link>
       </p>
@@ -82,8 +104,14 @@ export default function ClientLoginForm() {
         </a>
       </div>
 
-      <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg">
-        Iniciar sesión
+      {error && (
+        <div className="alert alert-danger py-2" role="alert" style={{ fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+
+      <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" disabled={loading}>
+        {loading ? "Ingresando..." : "Iniciar sesión"}
       </button>
     </form>
   );
