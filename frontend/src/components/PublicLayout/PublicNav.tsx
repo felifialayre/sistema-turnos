@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
@@ -9,10 +9,7 @@ interface PublicNavProps {
 
 export default function PublicNav({ authenticated = false, userInitials = "AG" }: PublicNavProps) {
   const { user, logout } = useAuth();
-  const handleLogout = () => {
-    logout();
-    if (slug) window.location.href = `/p/${slug}`;
-  };
+  const navigate = useNavigate();
   const { slug: paramSlug } = useParams<{ slug?: string }>();
   const storageSlug = (() => {
     try {
@@ -21,6 +18,7 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
     } catch { return null; }
   })();
   const slug = paramSlug ?? storageSlug;
+
   const isClientUser = !!user && user.role === "USER";
   const isAuthenticated = authenticated || isClientUser;
   const initials = user?.nombre
@@ -32,6 +30,11 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
         .join("")
         .toUpperCase()
     : userInitials;
+
+  const handleLogout = () => {
+    logout();
+    navigate(slug ? `/p/${slug}` : "/", { replace: true });
+  };
 
   return (
     <nav className="pt-topnav">
