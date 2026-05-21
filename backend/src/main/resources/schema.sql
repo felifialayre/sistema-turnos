@@ -19,3 +19,5 @@ ALTER TABLE appointments ADD COLUMN IF NOT EXISTS cancelled BOOLEAN NOT NULL DEF
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS cancellation_reason VARCHAR(300);
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP;
 ALTER TABLE appointments ALTER COLUMN catalog_service_id DROP NOT NULL;
+ALTER TABLE employees ALTER COLUMN contact DROP NOT NULL;
+ALTER TABLE employee_availability_configs ALTER COLUMN pause_minutes DROP NOT NULL;
