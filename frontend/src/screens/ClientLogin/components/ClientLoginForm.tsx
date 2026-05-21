@@ -6,7 +6,7 @@ import { useAuth } from "@/models/auth/AuthContext";
 export default function ClientLoginForm() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, login, loading } = useAuth();
+  const { user, login, logout, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
@@ -14,12 +14,16 @@ export default function ClientLoginForm() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user && user.role === "USER") {
-      const next = searchParams.get("next");
-      if (next) navigate(next, { replace: true });
-      else navigate("/mis-turnos", { replace: true });
+    if (!user) return;
+    if (user.role === "ADMIN") {
+      logout();
+      setError("Este email está registrado como prestador. Iniciá sesión en el panel del prestador.");
+      return;
     }
-  }, [navigate, user, searchParams]);
+    const next = searchParams.get("next");
+    if (next) navigate(next, { replace: true });
+    else navigate("/mis-turnos", { replace: true });
+  }, [navigate, user, searchParams, logout]);
 
   useEffect(() => {
     if (searchParams.get("registered") === "1") {
