@@ -25,6 +25,7 @@ export interface PublicBookingDraft {
   dateLabel?: string;
   time?: string;
   clientName?: string;
+  clientLastName?: string;
   clientEmail?: string;
   clientPhone?: string;
 }

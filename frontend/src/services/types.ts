@@ -46,6 +46,7 @@ export interface EmployeeAvailabilityImpactAppointment {
   startTime: string;
   endTime: string;
   clientName: string;
+  clientLastName: string | null;
   clientEmail: string | null;
   clientPhone: string | null;
   internalNote: string | null;

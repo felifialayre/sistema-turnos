@@ -12,6 +12,7 @@ public record AppointmentCreateDTO(
     @NotNull LocalDate date,
     @NotNull LocalTime startTime,
     @NotBlank String clientName,
+    String clientLastName,
     String clientEmail,
     String clientPhone,
     String internalNote

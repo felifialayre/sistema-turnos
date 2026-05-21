@@ -43,7 +43,7 @@ export function AppointmentDetailModal({
       >
         <div className="d-flex justify-content-between align-items-center mb-3">
           <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
-            {appointment.clientName}
+            {appointment.clientName}{appointment.clientLastName ? ` ${appointment.clientLastName}` : ""}
           </h5>
           <button
             onClick={onClose}
@@ -96,7 +96,7 @@ export function AppointmentDetailModal({
           {cancelConfirm ? (
             <div>
               <p style={{ fontSize: 13, color: "var(--gray-600)", marginBottom: 8 }}>
-                ¿Confirmás la cancelación del turno de <b>{appointment.clientName}</b>?
+                ¿Confirmás la cancelación del turno de <b>{appointment.clientName}{appointment.clientLastName ? ` ${appointment.clientLastName}` : ""}</b>?
               </p>
               <div className="d-flex gap-2">
                 <button className="btn btn-danger btn-sm" onClick={onCancel} disabled={cancelling}>

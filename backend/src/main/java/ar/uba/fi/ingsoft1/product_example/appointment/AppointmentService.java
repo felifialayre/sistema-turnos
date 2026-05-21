@@ -126,7 +126,7 @@ public class AppointmentService {
         Appointment appointment = new Appointment(
                 service, provider, employee, dto.date(),
                 dto.startTime(), endTime,
-                dto.clientName(), dto.clientEmail(), dto.clientPhone(),
+                dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), true);
 
         return AppointmentDTO.from(appointmentRepository.save(appointment));

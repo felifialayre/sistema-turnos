@@ -10,6 +10,7 @@ export interface Appointment {
   startTime: string;
   endTime: string;
   clientName: string;
+  clientLastName: string | null;
   clientEmail: string | null;
   clientPhone: string | null;
   internalNote: string | null;
@@ -28,6 +29,7 @@ export interface AppointmentCreatePayload {
   date: string;
   startTime: string;
   clientName: string;
+  clientLastName?: string;
   clientEmail?: string;
   clientPhone?: string;
   internalNote?: string;

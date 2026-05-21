@@ -11,28 +11,41 @@ interface PaymentOptionsCardProps {
   onSelect: (mode: PaymentMode) => void;
 }
 
-const OPTIONS: { id: PaymentMode; title: string; desc: string }[] = [
-  { id: "deposit", title: "Pagar seña ahora", desc: "30% del total. El resto lo pagás al llegar." },
-  { id: "full", title: "Pagar total ahora", desc: "Pago completo por adelantado, sin cargo al llegar." },
-  { id: "onsite", title: "Pagar al llegar", desc: "Sin pago previo. Efectivo o digital al momento del turno." },
-];
-
 export default function PaymentOptionsCard({ selected: _selected, onSelect: _onSelect }: Partial<PaymentOptionsCardProps> = {}) {
   const navigate = useNavigate();
   const provider = readPublicBookingProvider();
   const draft = readPublicBookingDraft();
-  const service = provider?.services[0];
+
+  // Buscar el servicio correcto por serviceId del draft
+  const service = provider?.services.find((s) => s.id === draft.serviceId)
+    ?? provider?.services[0];
+
   const [internalSelected, setInternalSelected] = useState<PaymentMode>(_selected ?? "deposit");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
   const selected = _selected ?? internalSelected;
   const onSelect = _onSelect ?? setInternalSelected;
-  const totalPrice = service ? Number(service.price) : 3500;
-  const depositAmount = service?.depositAmount ? Number(service.depositAmount) : Math.round(totalPrice * 0.3);
+
+  const totalPrice = service ? Number(service.price) : 0;
+  const depositAmount = service?.depositAmount
+    ? Number(service.depositAmount)
+    : service?.depositPercentage
+      ? Math.round(totalPrice * Number(service.depositPercentage) / 100)
+      : Math.round(totalPrice * 0.3);
+
+  const OPTIONS: { id: PaymentMode; title: string; desc: string }[] = [
+    ...(service?.depositRequired
+      ? [{ id: "deposit" as PaymentMode, title: `Pagar seña ahora — $${depositAmount.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`, desc: `El resto ($${(totalPrice - depositAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}) lo pagás al llegar.` }]
+      : []),
+    { id: "full", title: `Pagar total ahora — $${totalPrice.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`, desc: "Pago completo por adelantado, sin cargo al llegar." },
+    { id: "onsite", title: "Pagar al llegar", desc: "Sin pago previo. Efectivo o digital al momento del turno." },
+  ];
+
   const createOnsiteAppointment = async () => {
     setError("");
     if (!provider?.slug || !draft.serviceId || !draft.date || !draft.time || !draft.clientName || (!draft.clientEmail && !draft.clientPhone)) {
-      setError("Completá servicio, fecha, horario, nombre y al menos un contacto.");
+      setError("Completá nombre y al menos un contacto antes de confirmar.");
       return;
     }
 
@@ -46,6 +59,7 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
           date: draft.date,
           startTime: draft.time,
           clientName: draft.clientName,
+          clientLastName: draft.clientLastName || null,
           clientEmail: draft.clientEmail || null,
           clientPhone: draft.clientPhone || null,
           internalNote: "Reserva web - pago al llegar",
@@ -59,21 +73,12 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
       setSubmitting(false);
     }
   };
+
   return (
     <div className="pt-card">
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>Método de pago</div>
       {OPTIONS.map((opt) => {
         const isSel = opt.id === selected;
-        const title =
-          opt.id === "deposit"
-            ? `${opt.title} — $${depositAmount.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
-            : opt.id === "full"
-              ? `${opt.title} — $${totalPrice.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
-              : opt.title;
-        const desc =
-          opt.id === "deposit"
-            ? `30% del total. El resto ($${(totalPrice - depositAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}) lo pagás al llegar.`
-            : opt.desc;
         return (
           <div
             key={opt.id}
@@ -92,17 +97,19 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
           >
             <input type="radio" name="payment" checked={isSel} readOnly style={{ accentColor: "var(--pt-teal)", marginTop: 2 }} />
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
-              <div className="pt-text-muted" style={{ fontSize: 13, marginTop: 2 }}>{desc}</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>{opt.title}</div>
+              <div className="pt-text-muted" style={{ fontSize: 13, marginTop: 2 }}>{opt.desc}</div>
             </div>
           </div>
         );
       })}
+
       {error && (
         <div className="alert alert-danger py-2" role="alert" style={{ fontSize: 13 }}>
           {error}
         </div>
       )}
+
       <button
         type="button"
         className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg"

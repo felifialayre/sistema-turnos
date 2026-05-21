@@ -21,7 +21,7 @@ class AppointmentDTOTest {
             LocalDate.of(2025, 6, 1),
             LocalTime.of(10, 0),
             LocalTime.of(10, 30),
-            "Cliente de prueba", "test@mail.com", null, null, true
+            "Cliente de prueba", null, "test@mail.com", null, null, true
         );
     }
 

@@ -1,27 +1,27 @@
-import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
-
-const fallback = {
-  service: "Servicio",
-  date: "Mar 13 mayo",
-  time: "09:00 – 09:30",
-  employee: "Cualquier disponible",
-  provider: "Prestador",
-  price: "$0",
-  deposit: "$0",
-};
+import { readPublicBookingDraft, readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 
 export default function ReservationSummary() {
   const provider = readPublicBookingProvider();
-  const service = provider?.services[0];
+  const draft = readPublicBookingDraft();
+
+  const service = provider?.services.find((s) => s.id === draft.serviceId)
+    ?? provider?.services[0];
+
+  const totalPrice = service ? Number(service.price) : 0;
+  const depositAmount = service?.depositAmount
+    ? Number(service.depositAmount)
+    : service?.depositPercentage
+      ? Math.round(totalPrice * Number(service.depositPercentage) / 100)
+      : Math.round(totalPrice * 0.3);
+
   const summary = [
-    ["Servicio", service?.name ?? fallback.service],
-    ["Fecha", fallback.date],
-    ["Horario", fallback.time],
-    ["Profesional", fallback.employee],
-    ["Local", provider?.name ?? fallback.provider],
+    ["Servicio", draft.serviceName ?? service?.name ?? "—"],
+    ["Fecha", draft.dateLabel ?? draft.date ?? "—"],
+    ["Horario", draft.time ?? "—"],
+    ["Profesional", draft.employeeName ?? "Cualquier disponible"],
+    ["Local", provider?.name ?? "—"],
   ] as const;
-  const price = service ? `$${service.price}` : fallback.price;
-  const deposit = service?.depositAmount ? `$${service.depositAmount}` : fallback.deposit;
+
   return (
     <div className="pt-sidebar">
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16, color: "var(--pt-navy)" }}>Resumen de tu reserva</div>
@@ -29,25 +29,27 @@ export default function ReservationSummary() {
         {summary.map(([k, v]) => (
           <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
             <span style={{ color: "var(--pt-gray-500)" }}>{k}</span>
-            <strong>{v}</strong>
+            <strong style={{ textAlign: "right", maxWidth: "60%" }}>{v}</strong>
           </div>
         ))}
       </div>
       <div style={{ borderTop: "1px solid var(--pt-gray-200)", paddingTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, marginBottom: 6 }}>
           <span style={{ color: "var(--pt-gray-500)" }}>Total</span>
-          <span>{price}</span>
+          <span>${totalPrice.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700, color: "var(--pt-teal-dark)" }}>
-          <span>Seña ahora</span>
-          <span>{deposit}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--pt-gray-400)", marginTop: 4 }}>
-          <span>Al llegar</span>
-          <span>
-            {service ? `$${Number(service.price) - Number(service.depositAmount ?? 0)}` : "$0"}
-          </span>
-        </div>
+        {service?.depositRequired && (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700, color: "var(--pt-teal-dark)" }}>
+              <span>Seña ahora</span>
+              <span>${depositAmount.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--pt-gray-400)", marginTop: 4 }}>
+              <span>Al llegar</span>
+              <span>${(totalPrice - depositAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}</span>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

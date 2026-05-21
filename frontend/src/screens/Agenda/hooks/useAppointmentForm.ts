@@ -8,6 +8,7 @@ const initial: AppointmentCreatePayload = {
   date: "",
   startTime: "09:00:00",
   clientName: "",
+  clientLastName: "",
   clientEmail: "",
   clientPhone: "",
   internalNote: "",
