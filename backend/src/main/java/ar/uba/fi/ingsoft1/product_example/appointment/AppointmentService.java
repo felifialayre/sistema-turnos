@@ -45,7 +45,10 @@ public class AppointmentService {
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
+        return createAppointmentForProvider(provider, dto);
+    }
 
+    public AppointmentDTO createAppointmentForProvider(User provider, AppointmentCreateDTO dto) {
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
         LocalDate today = ZonedDateTime.now(zone).toLocalDate();
         LocalTime now = ZonedDateTime.now(zone).toLocalTime();
@@ -345,6 +348,17 @@ public class AppointmentService {
         blockedDayRepository.delete(blocked);
     }
 
+    public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date, Long employeeId) {
+        CatalogService service = catalogServiceRepository.findById(catalogServiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+
+        if (!service.getUser().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found.");
+        }
+
+        return getAvailableSlotsInternal(provider, service, date, employeeId);
+    }
+
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
         User provider = getCurrentUser();
 
@@ -355,6 +369,10 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only query your own services.");
         }
 
+        return getAvailableSlotsInternal(provider, service, date, employeeId);
+    }
+
+    private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date, Long employeeId) {
         int dayOfWeek = date.getDayOfWeek().getValue();
 
         List<ScheduleConfig> configs = scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);

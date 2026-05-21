@@ -32,7 +32,7 @@ import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPag
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={user.role === "ADMIN" ? "/" : "/reservar/servicio"} replace />;
   return <>{children}</>;
 }
 
@@ -60,6 +60,8 @@ export default function Navigation() {
 
       {/* Client public flow */}
       <Route path="/p/:slug" element={<PublicHome />} />
+      <Route path="/reservar/:slug" element={<PublicHome />} />
+      <Route path="/reservar" element={<Navigate to="/reservar/servicio" replace />} />
       <Route path="/cliente/login" element={<ClientLogin />} />
       <Route path="/cliente/registro" element={<ClientSignup />} />
       <Route path="/cliente/perfil" element={<ClientProfile />} />

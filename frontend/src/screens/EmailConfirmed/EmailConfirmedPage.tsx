@@ -14,8 +14,8 @@ export default function EmailConfirmedPage() {
     const refresh = searchParams.get("refresh");
 
     if (access && refresh) {
-      loginWithTokens(access, refresh);
-      navigate("/?verified=true", { replace: true });
+      const user = loginWithTokens(access, refresh);
+      navigate(user.role === "ADMIN" ? "/?verified=true" : "/reservar/servicio?verified=true", { replace: true });
     } else {
       setError(true);
     }

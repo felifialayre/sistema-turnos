@@ -80,7 +80,7 @@ class UserService implements UserDetailsService {
         String token = UUID.randomUUID().toString().substring(0, 8);
         user.setTelegramToken(token);
         user.setTelegramBotLink("https://t.me/SistemaTurnosG12Bot?start=" + token);
-        user.setPublicBookingUrl(this.frontendUrl + "/reservar/" + user.getUsername().split("@")[0]);
+        user.setPublicBookingUrl(this.frontendUrl + "/p/" + user.getUsername().split("@")[0]);
         
         user.setEnabled(false);
         userRepository.save(user);

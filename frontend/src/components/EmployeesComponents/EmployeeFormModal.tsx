@@ -51,9 +51,10 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
             <label className="form-label" style={{ fontSize: 12 }}>Rol *</label>
             <input
               className="form-control"
-              value={form.role}
+              value={form.role || ""}
               maxLength={100}
               onChange={(event) => onChange({ ...form, role: event.target.value })}
+              required
             />
           </div>
           <div className="mb-3">

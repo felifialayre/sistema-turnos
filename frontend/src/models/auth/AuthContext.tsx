@@ -30,7 +30,7 @@ interface AuthContextValue {
   logout: () => void;
   updateUser: (patch: Partial<SessionUser>) => void;
   updateHasEmployees: (value: boolean) => void;
-  loginWithTokens: (accessToken: string, refreshToken: string) => void;
+  loginWithTokens: (accessToken: string, refreshToken: string) => SessionUser;
 }
 
 export interface SignupPayload {
@@ -183,6 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithTokens = useCallback((accessToken: string, refreshToken: string) => {
     const sessionUser = parseToken(accessToken);
     persist(sessionUser, { accessToken, refreshToken });
+    return sessionUser;
   }, []);
 
   const value = useMemo<AuthContextValue>(

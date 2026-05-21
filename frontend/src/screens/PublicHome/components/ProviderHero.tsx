@@ -1,4 +1,18 @@
-export default function ProviderHero() {
+type ProviderHeroProps = {
+  name: string;
+  rubro: string;
+  servicesCount: number;
+};
+
+export default function ProviderHero({ name, rubro, servicesCount }: ProviderHeroProps) {
+  const initials = name
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
   return (
     <div
       style={{
@@ -26,16 +40,16 @@ export default function ProviderHero() {
             style={{
               width: 80, height: 80, borderRadius: "50%",
               background: "var(--pt-teal)", color: "white",
-              fontSize: 32, fontWeight: 600,
+              fontSize: 28, fontWeight: 600,
               display: "flex", alignItems: "center", justifyContent: "center",
               marginBottom: 16, border: "3px solid rgba(255,255,255,0.2)",
             }}
           >
-            IR
+            {initials || "PT"}
           </div>
-          <div style={{ fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 700, marginBottom: 6 }}>Iramos Estética</div>
+          <div style={{ fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 700, marginBottom: 6 }}>{name}</div>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,0.65)", marginBottom: 20 }}>
-            Peluquería y estética · Buenos Aires
+            {rubro} · Buenos Aires
           </div>
           <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
             <div>
@@ -43,7 +57,7 @@ export default function ProviderHero() {
               <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>valoración</div>
             </div>
             <div>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>6</div>
+              <div style={{ fontSize: 20, fontWeight: 700 }}>{servicesCount}</div>
               <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>servicios</div>
             </div>
             <div>

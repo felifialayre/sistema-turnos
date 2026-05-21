@@ -1,11 +1,25 @@
 import { Link } from "react-router-dom";
 
+import { useAuth } from "@/models/auth/AuthContext";
+
 interface PublicNavProps {
   authenticated?: boolean;
   userInitials?: string;
 }
 
 export default function PublicNav({ authenticated = false, userInitials = "AG" }: PublicNavProps) {
+  const { user, logout } = useAuth();
+  const isAuthenticated = authenticated || !!user;
+  const initials = user?.nombre
+    ? user.nombre
+        .split(" ")
+        .filter(Boolean)
+        .map((part) => part[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()
+    : userInitials;
+
   return (
     <nav className="pt-topnav">
       <Link to="/" className="pt-logo" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
@@ -15,18 +29,21 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
         }}>📅</div>
         <span style={{ fontSize: 18, fontWeight: 600, color: "var(--pt-teal-dark)" }}>TurnosApp</span>
       </Link>
-      {authenticated ? (
+      {isAuthenticated ? (
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <Link to="/mis-turnos" className="pt-nav-link">Mis turnos</Link>
-          <Link to="/perfil" className="pt-nav-link">Perfil</Link>
+          <Link to="/cliente/perfil" className="pt-nav-link">Perfil</Link>
+          <button type="button" className="pt-btn pt-btn-ghost" onClick={logout}>
+            Cerrar sesión
+          </button>
           <div className="pt-avatar" style={{ width: 36, height: 36, fontSize: 13, cursor: "pointer" }}>
-            {userInitials}
+            {initials}
           </div>
         </div>
       ) : (
         <div className="pt-nav-actions">
-          <Link to="/ingresar" className="pt-btn pt-btn-ghost">Iniciar sesión</Link>
-          <Link to="/crear-cuenta" className="pt-btn pt-btn-primary">Registrarse</Link>
+          <Link to="/cliente/login" className="pt-btn pt-btn-ghost">Iniciar sesión</Link>
+          <Link to="/cliente/registro" className="pt-btn pt-btn-primary">Registrarse</Link>
         </div>
       )}
     </nav>
