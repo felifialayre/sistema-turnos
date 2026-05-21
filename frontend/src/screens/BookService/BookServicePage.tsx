@@ -43,7 +43,7 @@ export default function BookServicePage() {
   return (
     <PublicShell>
       <div className="pt-container">
-        <WizardHeader breadcrumb={`${provider?.name ?? "Prestador"} › Reservar`} title="Nueva reserva" />
+        <WizardHeader backTo={provider?.slug ? `/p/${provider.slug}` : "/"} breadcrumb={`${provider?.name ?? "Prestador"} › Reservar`} title="Nueva reserva" />
         <StepBar total={4} current={1} />
         <div className="pt-grid-wizard">
           <div>

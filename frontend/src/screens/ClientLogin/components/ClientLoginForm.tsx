@@ -16,9 +16,7 @@ export default function ClientLoginForm() {
   useEffect(() => {
     if (user && user.role === "USER") {
       const next = searchParams.get("next");
-      const slug = searchParams.get("slug");
       if (next) navigate(next, { replace: true });
-      else if (slug) navigate(`/p/${slug}`, { replace: true });
       else navigate("/mis-turnos", { replace: true });
     }
   }, [navigate, user, searchParams]);

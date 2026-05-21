@@ -8,6 +8,16 @@ const ITEMS = [
 
 export default function ProfileSidebar() {
   const { user, logout } = useAuth();
+  const slug = (() => {
+    try {
+      const raw = localStorage.getItem("turnosapp_public_booking_provider");
+      return raw ? (JSON.parse(raw) as { slug?: string }).slug ?? "" : "";
+    } catch { return ""; }
+  })();
+
+  const handleLogout = () => {
+    logout();
+  };
   const initials = user?.nombre
     ? user.nombre.split(" ").filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase()
     : "?";
@@ -62,8 +72,8 @@ export default function ProfileSidebar() {
           </Link>
         ))}
         <Link
-          to="/"
-          onClick={logout}
+          to={slug ? `/p/${slug}` : "/"}
+          onClick={handleLogout}
           style={{
             display: "flex",
             alignItems: "center",

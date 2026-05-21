@@ -32,7 +32,7 @@ import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPag
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  if (user) return <Navigate to={user.role === "ADMIN" ? "/" : "/reservar/servicio"} replace />;
+  if (user && user.role === "ADMIN") return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 

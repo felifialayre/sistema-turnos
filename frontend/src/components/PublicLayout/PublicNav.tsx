@@ -9,7 +9,18 @@ interface PublicNavProps {
 
 export default function PublicNav({ authenticated = false, userInitials = "AG" }: PublicNavProps) {
   const { user, logout } = useAuth();
-  const { slug } = useParams<{ slug?: string }>();
+  const handleLogout = () => {
+    logout();
+    if (slug) window.location.href = `/p/${slug}`;
+  };
+  const { slug: paramSlug } = useParams<{ slug?: string }>();
+  const storageSlug = (() => {
+    try {
+      const raw = localStorage.getItem("turnosapp_public_booking_provider");
+      return raw ? (JSON.parse(raw) as { slug?: string }).slug ?? null : null;
+    } catch { return null; }
+  })();
+  const slug = paramSlug ?? storageSlug;
   const isClientUser = !!user && user.role === "USER";
   const isAuthenticated = authenticated || isClientUser;
   const initials = user?.nombre
@@ -24,7 +35,7 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
 
   return (
     <nav className="pt-topnav">
-      <Link to="/" className="pt-logo" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+      <Link to={slug ? `/p/${slug}` : "/"} className="pt-logo" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
         <div style={{
           width: 32, height: 32, background: "var(--pt-teal)", borderRadius: 8,
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0,
@@ -35,7 +46,7 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <Link to="/mis-turnos" className="pt-nav-link">Mis turnos</Link>
           <Link to="/cliente/perfil" className="pt-nav-link">Perfil</Link>
-          <button type="button" className="pt-btn pt-btn-ghost" onClick={logout}>
+          <button type="button" className="pt-btn pt-btn-ghost" onClick={handleLogout}>
             Cerrar sesión
           </button>
           <div className="pt-avatar" style={{ width: 36, height: 36, fontSize: 13, cursor: "pointer" }}>

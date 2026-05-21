@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
@@ -6,15 +6,11 @@ import { useAuth } from "@/models/auth/AuthContext";
 export default function ClientSignupForm() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, signup, loading } = useAuth();
+  const { signup, loading } = useAuth();
   const [form, setForm] = useState({ nombre: "", apellido: "", email: "", password: "" });
   const [touched, setTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (user && user.role === "USER") navigate("/reservar/servicio", { replace: true });
-  }, [navigate, user]);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
   const passValid = form.password.length >= 8;
