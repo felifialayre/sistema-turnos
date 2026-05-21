@@ -24,6 +24,17 @@ public class ScheduleService {
     private final UserRepository userRepository;
     private final CatalogServiceRepository catalogServiceRepository;
 
+    public void createDefaultSchedule(CatalogService service) {
+        List<ScheduleConfig> existing = scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
+        if (!existing.isEmpty()) return;
+        for (int i = 1; i <= 7; i++) {
+            boolean isWeekend = (i == 6 || i == 7);
+            ScheduleConfig sc = new ScheduleConfig(null, service, i, !isWeekend,
+                    LocalTime.of(9, 0), LocalTime.of(18, 0), service.getDurationMinutes(), 0);
+            scheduleRepository.save(sc);
+        }
+    }
+
     public List<ScheduleConfigDTO> getSchedule(Long serviceId) {
         User user = getCurrentUser();
         CatalogService service = catalogServiceRepository.findById(serviceId)

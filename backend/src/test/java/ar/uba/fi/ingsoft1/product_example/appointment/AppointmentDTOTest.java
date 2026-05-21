@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AppointmentDTOTest {
 
-    private static final User PROVIDER = new User("admin@test.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
+    private static final User PROVIDER = new User("admin@test.com", "pass", UserRole.ADMIN, "Juan", null, "Peluquería");
 
     private Appointment buildAppointment(CatalogService service) {
         return new Appointment(

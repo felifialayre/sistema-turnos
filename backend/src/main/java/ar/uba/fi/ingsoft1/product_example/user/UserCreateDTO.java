@@ -13,10 +13,11 @@ public record UserCreateDTO(
         String password,
         
         @NotBlank String nombre,
+        String apellido,
         @NotBlank String rubro,
         @NonNull UserRole role
 ) implements UserCredentials {
     public User asUser(Function<String, String> encryptPassword) {
-        return new User(username, encryptPassword.apply(password), role, nombre, rubro);
+        return new User(username, encryptPassword.apply(password), role, nombre, apellido, rubro);
     }
 }

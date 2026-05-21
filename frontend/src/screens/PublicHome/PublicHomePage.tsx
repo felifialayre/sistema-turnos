@@ -117,7 +117,7 @@ export default function PublicHomePage() {
               ))}
             </div>
           </div>
-          <BookingPromptCard />
+          <BookingPromptCard slug={slug ?? ""} />
         </div>
       </div>
     </PublicShell>

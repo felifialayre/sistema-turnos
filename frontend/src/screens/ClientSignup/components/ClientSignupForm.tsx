@@ -1,18 +1,19 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
 export default function ClientSignupForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, signup, loading } = useAuth();
-  const [form, setForm] = useState({ nombre: "", email: "", password: "" });
+  const [form, setForm] = useState({ nombre: "", apellido: "", email: "", password: "" });
   const [touched, setTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user) navigate("/reservar/servicio", { replace: true });
+    if (user && user.role === "USER") navigate("/reservar/servicio", { replace: true });
   }, [navigate, user]);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
@@ -32,10 +33,16 @@ export default function ClientSignupForm() {
         username: form.email,
         password: form.password,
         nombre: form.nombre,
+        apellido: form.apellido,
         rubro: "Cliente",
         role: "USER",
       });
-      navigate("/cliente/login?registered=1", { replace: true });
+      const next = searchParams.get("next") ?? "";
+      const slug = searchParams.get("slug") ?? "";
+      const params = new URLSearchParams({ registered: "1" });
+      if (next) params.set("next", next);
+      if (slug) params.set("slug", slug);
+      navigate(`/cliente/login?${params.toString()}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear la cuenta.");
     }
@@ -48,20 +55,34 @@ export default function ClientSignupForm() {
       </h2>
       <p style={{ fontSize: 14, color: "var(--pt-gray-500)" }} className="mb-4">
         ¿Ya tenés cuenta?{" "}
-        <Link to="/cliente/login" style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}>
+        <Link
+          to={`/cliente/login${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}
+          style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}
+        >
           Iniciá sesión
         </Link>
       </p>
 
-      <div className="mb-3">
-        <label className="form-label fw-medium" style={{ fontSize: 12 }}>Nombre</label>
-        <input
-          className={`form-control ${touched && !nombreValid ? "is-invalid" : ""}`}
-          placeholder="Ana García"
-          value={form.nombre}
-          onChange={(e) => setField("nombre", e.target.value)}
-        />
-        {touched && !nombreValid && <div className="invalid-feedback d-block">Ingresá tu nombre.</div>}
+      <div className="row g-2 mb-3">
+        <div className="col-6">
+          <label className="form-label fw-medium" style={{ fontSize: 12 }}>Nombre *</label>
+          <input
+            className={`form-control ${touched && !nombreValid ? "is-invalid" : ""}`}
+            placeholder="Ana"
+            value={form.nombre}
+            onChange={(e) => setField("nombre", e.target.value)}
+          />
+          {touched && !nombreValid && <div className="invalid-feedback d-block">Ingresá tu nombre.</div>}
+        </div>
+        <div className="col-6">
+          <label className="form-label fw-medium" style={{ fontSize: 12 }}>Apellido</label>
+          <input
+            className="form-control"
+            placeholder="García"
+            value={form.apellido}
+            onChange={(e) => setField("apellido", e.target.value)}
+          />
+        </div>
       </div>
 
       <div className="mb-3">

@@ -1,6 +1,6 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { LS_ACCESS, LS_REFRESH, LS_USER } from "@/config";
+import { LS_ACCESS, LS_REFRESH, LS_USER, LS_CLIENT_ACCESS, LS_CLIENT_REFRESH, LS_CLIENT_USER } from "@/config";
 import { api } from "@/services/apiClient";
 
 const LS_HAS_EMPLOYEES_PREF = "turnosapp_has_employees_pref";
@@ -37,16 +37,26 @@ export interface SignupPayload {
   username: string;
   password: string;
   nombre: string;
+  apellido?: string;
   rubro: string;
   role?: UserRole;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function keysForRole(role: UserRole) {
+  return role === "USER"
+    ? { access: LS_CLIENT_ACCESS, refresh: LS_CLIENT_REFRESH, user: LS_CLIENT_USER }
+    : { access: LS_ACCESS, refresh: LS_REFRESH, user: LS_USER };
+}
+
 function clearStoredSession() {
   localStorage.removeItem(LS_ACCESS);
   localStorage.removeItem(LS_REFRESH);
   localStorage.removeItem(LS_USER);
+  localStorage.removeItem(LS_CLIENT_ACCESS);
+  localStorage.removeItem(LS_CLIENT_REFRESH);
+  localStorage.removeItem(LS_CLIENT_USER);
 }
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
@@ -67,31 +77,30 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   }
 }
 
-function hasActiveAccessToken(): boolean {
-  const token = localStorage.getItem(LS_ACCESS);
-  if (!token) return false;
-  const payload = decodeJwtPayload(token);
-  if (!payload) return false;
-  return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
-}
-
 function readUser(): SessionUser | null {
   try {
-    if (!hasActiveAccessToken()) {
-      clearStoredSession();
-      return null;
+    const adminToken = localStorage.getItem(LS_ACCESS);
+    if (adminToken) {
+      const payload = decodeJwtPayload(adminToken);
+      if (payload && typeof payload.exp === "number" && payload.exp * 1000 > Date.now()) {
+        const raw = localStorage.getItem(LS_USER);
+        if (raw) {
+          const user = JSON.parse(raw) as SessionUser;
+          const savedPref = localStorage.getItem(LS_HAS_EMPLOYEES_PREF);
+          if (savedPref !== null) user.hasEmployees = savedPref === "true";
+          return user;
+        }
+      }
     }
-    const raw = localStorage.getItem(LS_USER);
-    if (!raw) return null;
-
-    const user = JSON.parse(raw) as SessionUser;
-
-    const savedPref = localStorage.getItem(LS_HAS_EMPLOYEES_PREF);
-    if (savedPref !== null) {
-      user.hasEmployees = savedPref === "true";
+    const clientToken = localStorage.getItem(LS_CLIENT_ACCESS);
+    if (clientToken) {
+      const payload = decodeJwtPayload(clientToken);
+      if (payload && typeof payload.exp === "number" && payload.exp * 1000 > Date.now()) {
+        const raw = localStorage.getItem(LS_CLIENT_USER);
+        if (raw) return JSON.parse(raw) as SessionUser;
+      }
     }
-
-    return user;
+    return null;
   } catch {
     return null;
   }
@@ -131,9 +140,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const persist = (sessionUser: SessionUser, tokenResponse: TokenResponse) => {
-    localStorage.setItem(LS_ACCESS, tokenResponse.accessToken);
-    if (tokenResponse.refreshToken) localStorage.setItem(LS_REFRESH, tokenResponse.refreshToken);
-    localStorage.setItem(LS_USER, JSON.stringify(sessionUser));
+    const keys = keysForRole(sessionUser.role);
+    localStorage.setItem(keys.access, tokenResponse.accessToken);
+    if (tokenResponse.refreshToken) localStorage.setItem(keys.refresh, tokenResponse.refreshToken);
+    localStorage.setItem(keys.user, JSON.stringify(sessionUser));
     setUser(sessionUser);
   };
 
@@ -159,9 +169,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    clearStoredSession();
+    if (user) {
+      const keys = keysForRole(user.role);
+      localStorage.removeItem(keys.access);
+      localStorage.removeItem(keys.refresh);
+      localStorage.removeItem(keys.user);
+    } else {
+      clearStoredSession();
+    }
     setUser(null);
-  }, []);
+  }, [user]);
 
   const updateUser = useCallback((patch: Partial<SessionUser>) => {
     setUser((prev) => {

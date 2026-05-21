@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 @RequiredArgsConstructor
-class EmployeeService {
+public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
@@ -170,14 +170,20 @@ class EmployeeService {
 
     public Optional<EmployeeDTO> getProviderProfile() {
         User currentUser = getCurrentUser();
-        return employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        return employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
                 .map(EmployeeDTO::new);
     }
 
     public EmployeeDTO activateProviderProfile() {
         User currentUser = getCurrentUser();
-        Employee employee = employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        return activateProviderProfile(currentUser);
+    }
+
+    public EmployeeDTO activateProviderProfile(User currentUser) {
+        boolean isNew = employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser).isEmpty();
+
+        Employee employee = employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .orElseGet(() -> {
                     Employee created = new Employee(
                             getProviderName(currentUser),
@@ -198,12 +204,18 @@ class EmployeeService {
             employee.setAssignedServices(new HashSet<>(catalogServiceRepository.findByUserAndActive(currentUser, true)));
         }
 
-        return new EmployeeDTO(employeeRepository.save(employee));
+        Employee saved = employeeRepository.save(employee);
+
+        if (isNew) {
+            createDefaultAvailability(saved);
+        }
+
+        return new EmployeeDTO(saved);
     }
 
     public Optional<EmployeeDTO> deactivateProviderProfile() {
         User currentUser = getCurrentUser();
-        return employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        return employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
                 .map(employee -> {
                     employee.setActive(false);

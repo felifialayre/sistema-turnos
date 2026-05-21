@@ -16,7 +16,6 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
   const provider = readPublicBookingProvider();
   const draft = readPublicBookingDraft();
 
-  // Buscar el servicio correcto por serviceId del draft
   const service = provider?.services.find((s) => s.id === draft.serviceId)
     ?? provider?.services[0];
 

@@ -1,19 +1,18 @@
 import { Link } from "react-router-dom";
-
-interface ProfileSidebarProps {
-  initials?: string;
-  fullName?: string;
-  email?: string;
-}
+import { useAuth } from "@/models/auth/AuthContext";
 
 const ITEMS = [
-  { icon: "👤", label: "Datos personales", to: "/perfil", active: true },
+  { icon: "👤", label: "Datos personales", to: "/cliente/perfil", active: true },
   { icon: "📅", label: "Mis turnos", to: "/mis-turnos" },
-  { icon: "🔔", label: "Notificaciones", to: "#" },
-  { icon: "🔒", label: "Seguridad", to: "#" },
 ];
 
-export default function ProfileSidebar({ initials = "U", fullName = "Usuario", email = "" }: ProfileSidebarProps) {
+export default function ProfileSidebar() {
+  const { user, logout } = useAuth();
+  const initials = user?.nombre
+    ? user.nombre.split(" ").filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase()
+    : "?";
+  const fullName = user?.nombre ?? "Usuario";
+  const email = user?.username ?? "";
   return (
     <div>
       <div
@@ -64,6 +63,7 @@ export default function ProfileSidebar({ initials = "U", fullName = "Usuario", e
         ))}
         <Link
           to="/"
+          onClick={logout}
           style={{
             display: "flex",
             alignItems: "center",

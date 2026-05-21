@@ -35,9 +35,10 @@ export function usePublicAvailableSlots({ slug, serviceId, date, employeeId }: A
     api
       .get<string[]>(`/public/providers/${slug}/available-slots?${params.toString()}`, { auth: false })
       .then((data) => setSlots(data))
-      .catch(() => {
+      .catch((err) => {
         setSlots([]);
-        setError("No se pudieron cargar los horarios disponibles.");
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(`Error al cargar horarios: ${msg}`);
       })
       .finally(() => setLoading(false));
   }, [slug, serviceId, date, employeeId]);

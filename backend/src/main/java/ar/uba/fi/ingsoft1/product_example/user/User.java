@@ -39,6 +39,7 @@ public class User implements UserDetails, UserCredentials {
     private UserRole role;
 
     private String nombre;
+    private String apellido;
     private String rubro;
 
     @Column(unique = true)
@@ -56,11 +57,12 @@ public class User implements UserDetails, UserCredentials {
     @Column(nullable = false)
     private boolean enabled = false;
 
-    public User(String username, String password, UserRole role, String nombre, String rubro) {
+    public User(String username, String password, UserRole role, String nombre, String apellido, String rubro) {
         this.username = username;
         this.password = password;
         this.role = role;
         this.nombre = nombre;
+        this.apellido = apellido;
         this.rubro = rubro;
         this.enabled = false;
     }

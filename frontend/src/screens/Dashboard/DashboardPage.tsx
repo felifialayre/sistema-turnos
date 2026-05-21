@@ -89,26 +89,17 @@ export default function DashboardPage() {
         setProviderProfile(profile);
         if (profile.active) updateHasEmployees?.(true);
       })
-      .catch(async (err) => {
-        if (!(err instanceof ApiError) || err.status !== 404) {
-          if (mounted) setProviderProfile(null);
-          return;
-        }
-
-        try {
-          const profile = await employeesApi.activateProviderProfile();
-          if (!mounted) return;
-          setProviderProfile(profile);
-          updateHasEmployees?.(true);
-        } catch {
-          if (mounted) setProviderProfile(null);
+      .catch((err) => {
+        if (!mounted) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setProviderProfile(null);
         }
       });
 
     return () => {
       mounted = false;
     };
-  }, [updateHasEmployees]);
+  }, []);
 
   const activeServices = services.filter((service) => service.active).length;
 

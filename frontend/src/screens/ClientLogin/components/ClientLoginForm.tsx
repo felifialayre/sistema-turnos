@@ -14,8 +14,14 @@ export default function ClientLoginForm() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user) navigate("/reservar/servicio", { replace: true });
-  }, [navigate, user]);
+    if (user && user.role === "USER") {
+      const next = searchParams.get("next");
+      const slug = searchParams.get("slug");
+      if (next) navigate(next, { replace: true });
+      else if (slug) navigate(`/p/${slug}`, { replace: true });
+      else navigate("/mis-turnos", { replace: true });
+    }
+  }, [navigate, user, searchParams]);
 
   useEffect(() => {
     if (searchParams.get("registered") === "1") {
@@ -34,7 +40,7 @@ export default function ClientLoginForm() {
 
     try {
       await login(email, password);
-      navigate("/reservar/servicio", { replace: true });
+      // El useEffect maneja la redirección cuando user cambia
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
     }
@@ -47,7 +53,10 @@ export default function ClientLoginForm() {
       </h2>
       <p style={{ fontSize: 14, color: "var(--pt-gray-500)" }} className="mb-4">
         ¿No tenés cuenta?{" "}
-        <Link to="/cliente/registro" style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}>
+        <Link
+          to={`/cliente/registro${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}
+          style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}
+        >
           Registrate gratis
         </Link>
       </p>

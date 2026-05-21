@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
@@ -9,7 +9,9 @@ interface PublicNavProps {
 
 export default function PublicNav({ authenticated = false, userInitials = "AG" }: PublicNavProps) {
   const { user, logout } = useAuth();
-  const isAuthenticated = authenticated || !!user;
+  const { slug } = useParams<{ slug?: string }>();
+  const isClientUser = !!user && user.role === "USER";
+  const isAuthenticated = authenticated || isClientUser;
   const initials = user?.nombre
     ? user.nombre
         .split(" ")
@@ -42,8 +44,8 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
         </div>
       ) : (
         <div className="pt-nav-actions">
-          <Link to="/cliente/login" className="pt-btn pt-btn-ghost">Iniciar sesión</Link>
-          <Link to="/cliente/registro" className="pt-btn pt-btn-primary">Registrarse</Link>
+          <Link to={slug ? `/cliente/login?slug=${slug}` : "/cliente/login"} className="pt-btn pt-btn-ghost">Iniciar sesión</Link>
+          <Link to={slug ? `/cliente/registro?slug=${slug}` : "/cliente/registro"} className="pt-btn pt-btn-primary">Registrarse</Link>
         </div>
       )}
     </nav>

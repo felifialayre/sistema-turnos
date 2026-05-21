@@ -38,7 +38,7 @@ class TelegramBotServiceTest {
 
     @Test
     void botRespondsWithBookingLinkForValidToken() {
-        User provider = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
+        User provider = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", null, "Peluquería");
         provider.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
         when(userRepository.findByTelegramToken("validToken")).thenReturn(Optional.of(provider));
 
@@ -126,7 +126,7 @@ class TelegramBotServiceTest {
 
     @Test
     void botDoesNotFailIfSendingMessageThrowsException() {
-        User provider = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", "Peluquería");
+        User provider = new User("prestador@mail.com", "pass", UserRole.ADMIN, "Juan", null, "Peluquería");
         provider.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
         when(userRepository.findByTelegramToken("validToken")).thenReturn(Optional.of(provider));
 

@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -28,6 +29,7 @@ class CatalogServiceService {
     private final EmployeeRepository employeeRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
     private final AppointmentRepository appointmentRepository;
+    private final ScheduleService scheduleService;
 
     public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
         User currentUser = getCurrentUser();
@@ -79,6 +81,7 @@ class CatalogServiceService {
             newService.setDepositRefundable(data.depositRefundable());
         }
         CatalogService savedService = catalogServiceRepository.save(newService);
+        scheduleService.createDefaultSchedule(savedService);
         assignToActiveProviderProfile(currentUser, savedService);
         return new CatalogServiceDTO(savedService);
     }
@@ -145,7 +148,7 @@ class CatalogServiceService {
     }
 
     private void assignToActiveProviderProfile(User currentUser, CatalogService service) {
-        employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(employee -> Boolean.TRUE.equals(employee.getActive()))
                 .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
                 .ifPresent(employee -> {

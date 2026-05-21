@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -58,28 +59,28 @@ class UserServiceTest {
 
     @Test
     void registrationSavesUserToDatabase() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         userService.createUser(dto);
         verify(userRepository).save(any(User.class));
     }
 
     @Test
     void registrationSendsConfirmationEmail() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         userService.createUser(dto);
-        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString());
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString(), anyBoolean(), any());
     }
 
     @Test
     void registrationReturnsEmptyBecauseEmailMustBeConfirmed() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         var result = userService.createUser(dto);
         assertTrue(result.isEmpty());
     }
 
     @Test
     void registrationWithDuplicateEmailThrowsBadRequest() {
-        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
 
         var ex = assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
@@ -87,21 +88,21 @@ class UserServiceTest {
 
     @Test
     void registrationWithDuplicateEmailDoesNotSaveToDatabase() {
-        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
         verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
     void registrationWithDuplicateEmailDoesNotSendEmail() {
-        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
-        verify(emailService, never()).sendConfirmationEmail(anyString(), anyString());
+        verify(emailService, never()).sendConfirmationEmail(anyString(), anyString(), anyBoolean(), any());
     }
 
     @Test
     void registrationHashesPassword() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         userService.createUser(dto);
 
         verify(userRepository).save(argThat(user ->
@@ -112,7 +113,7 @@ class UserServiceTest {
 
     @Test
     void registrationSavesUserWithEnabledFalse() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.USER);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
         userService.createUser(dto);
 
         verify(userRepository).save(argThat(user -> !user.isEnabled()));
@@ -127,7 +128,7 @@ class UserServiceTest {
 
     @Test
     void loginWithUnconfirmedAccountThrowsForbidden() {
-        var unconfirmed = new User(USERNAME, passwordHash, UserRole.USER, DISPLAY_NAME, CATEGORY);
+        var unconfirmed = new User(USERNAME, passwordHash, UserRole.USER, DISPLAY_NAME, null, CATEGORY);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(unconfirmed));
 
         var ex = assertThrows(ResponseStatusException.class,
@@ -225,7 +226,7 @@ class UserServiceTest {
 
     @Test
     void registrationGeneratesTelegramBotLinkAndToken() {
-        var dto = new UserCreateDTO("telegram-test@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.ADMIN);
+        var dto = new UserCreateDTO("telegram-test@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.ADMIN);
         
         userService.createUser(dto);
 
@@ -239,7 +240,7 @@ class UserServiceTest {
 
     @Test
     void registrationGeneratesPublicBookingUrl() {
-        var dto = new UserCreateDTO("nuevo.prestador@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.ADMIN);
+        var dto = new UserCreateDTO("nuevo.prestador@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.ADMIN);
         
         userService.createUser(dto);
 
@@ -251,10 +252,10 @@ class UserServiceTest {
     
     @Test
     void generatedLinksAreIncludedInConfirmationEmailToken() {
-        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, CATEGORY, UserRole.ADMIN);
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.ADMIN);
         
         userService.createUser(dto);
 
-        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString());
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString(), anyBoolean(), any());
     }
 }

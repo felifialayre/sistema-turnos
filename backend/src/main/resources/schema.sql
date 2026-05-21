@@ -22,3 +22,4 @@ ALTER TABLE appointments ALTER COLUMN catalog_service_id DROP NOT NULL;
 ALTER TABLE employees ALTER COLUMN contact DROP NOT NULL;
 ALTER TABLE employee_availability_configs ALTER COLUMN pause_minutes DROP NOT NULL;
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS client_last_name VARCHAR(100);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS apellido VARCHAR(100);

@@ -54,9 +54,9 @@ class EmployeeServiceTest {
         appointmentRepository = mock(AppointmentRepository.class);
         userRepository = mock(UserRepository.class);
 
-        adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
+        adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", null, "Peluquería");
         adminUser.setId(1L);
-        otherAdminUser = new User(OTHER_ADMIN_EMAIL, "password123", UserRole.ADMIN, "Ana", "Psicología");
+        otherAdminUser = new User(OTHER_ADMIN_EMAIL, "password123", UserRole.ADMIN, "Ana", null, "Psicología");
         otherAdminUser.setId(2L);
 
         when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.of(adminUser));
