@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -18,6 +19,7 @@ public class ClientAppointmentController {
 
     private final AppointmentRepository appointmentRepository;
 
+    @Transactional(readOnly = true)
     @GetMapping("/appointments")
     public List<AppointmentDTO> getMyAppointments() {
         String email = getCurrentEmail();

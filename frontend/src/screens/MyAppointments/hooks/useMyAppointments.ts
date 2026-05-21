@@ -19,12 +19,13 @@ export function useMyAppointments() {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  const upcoming = appointments.filter(
-    (a) => a.date >= today && !a.cancelled
-  );
-  const past = appointments.filter(
-    (a) => a.date < today || a.cancelled
-  );
+  const upcoming = appointments
+    .filter((a) => a.date >= today && !a.cancelled)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+  const past = appointments
+    .filter((a) => a.date < today || a.cancelled)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
 
   return { upcoming, past, loading, error };
 }
