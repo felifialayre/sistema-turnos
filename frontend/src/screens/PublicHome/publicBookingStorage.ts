@@ -28,6 +28,7 @@ export interface PublicBookingDraft {
   clientLastName?: string;
   clientEmail?: string;
   clientPhone?: string;
+  telegramChatId?: number;
 }
 
 const KEY = "turnosapp_public_booking_provider";

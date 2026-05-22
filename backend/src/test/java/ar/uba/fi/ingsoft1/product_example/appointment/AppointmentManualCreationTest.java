@@ -134,7 +134,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", null, null, "1112345678", "Cliente sin email, pago en efectivo."
+                "Juan Perez", null, null, "1112345678", "Cliente sin email, pago en efectivo.", null
         );
 
         AppointmentDTO result = appointmentService.createAppointment(dto);
@@ -154,7 +154,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", null, null, null, "Nota"
+                "Juan Perez", null, null, null, "Nota", null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -178,7 +178,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", null, "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -203,7 +203,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", null, "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -222,7 +222,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, outsideWorkingHours,
-                "Juan Perez", null, "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -241,7 +241,7 @@ public class AppointmentManualCreationTest {
         
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, pastDate, validTime, 
-                "Juan Perez", null, "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {

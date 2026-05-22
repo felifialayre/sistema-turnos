@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { savePublicBookingDraft } from "./publicBookingStorage";
 import { useNavigate, useParams } from "react-router-dom";
 
 import PublicShell from "@/components/PublicLayout/PublicShell";
@@ -36,6 +37,16 @@ export default function PublicHomePage() {
 
   useEffect(() => {
     let cancelled = false;
+
+    const params = new URLSearchParams(window.location.search);
+    const chatId = params.get("telegramChatId");
+
+    if (chatId) {
+      console.log("Chat ID detectado:", chatId);
+      localStorage.setItem("temp_telegram_chat_id", chatId);
+      savePublicBookingDraft({ telegramChatId: Number(chatId) });
+    }
+
     async function loadProvider() {
       if (!slug) {
         navigate("/prestador/no-encontrado", { replace: true });

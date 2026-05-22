@@ -7,6 +7,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +24,29 @@ public class TelegramBotService {
         this.userRepository = userRepository;
         this.botToken = botToken;
         this.restTemplate = new RestTemplate();
+    }
+
+    public void sendAppointmentConfirmation(Long chatId, Appointment appointment, String cancelUrl) {
+        if (chatId == null) return;
+
+        String serviceName = appointment.getCatalogService() != null ? appointment.getCatalogService().getName() : "Servicio";
+        String employeeName = appointment.getEmployee() != null ? appointment.getEmployee().getName() : "Asignado automáticamente";
+
+        String message = String.format(
+                "¡Reserva Confirmada! 🎉\n\n" +
+                "*Servicio:* %s\n" +
+                "*Fecha:* %s\n" +
+                "*Hora:* %s\n" +
+                "*Empleado Asignado:* %s\n\n" +
+                "Para ver o cancelar tus turnos, ingresá al siguiente link:\n%s",
+                serviceName,
+                appointment.getDate().toString(),
+                appointment.getStartTime().toString(),
+                employeeName,
+                cancelUrl
+        );
+
+        sendMessage(chatId, message);
     }
 
     // Periodically checks Telegram for new incoming messages
@@ -70,7 +95,7 @@ public class TelegramBotService {
                 if (provider != null) {
                     responseText = "¡Hola! Bienvenido/a a la agenda de *" + provider.getNombre() + "*.\n\n" +
                                    "Podés ver los servicios disponibles y reservar tu turno ingresando a este link:\n" +
-                                   provider.getPublicBookingUrl();
+                                   provider.getPublicBookingUrl() + "?telegramChatId=" + chatId;
                 } else {
                     responseText = "Ups, el link que usaste no corresponde a ningún prestador válido o fue dado de baja.";
                 }

@@ -243,7 +243,8 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_NoEmployee_AutoAssignFails_Throws400() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null);
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 
@@ -264,7 +265,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_NoEmployee_ValidateSlotWithinSchedule_FailsOutsideHours() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(22, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         
@@ -281,7 +282,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_AutoAssignSucceeds() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 

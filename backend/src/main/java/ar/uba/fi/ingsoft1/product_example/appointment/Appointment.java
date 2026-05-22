@@ -71,6 +71,9 @@ public class Appointment {
     @Column
     private LocalDateTime cancelledAt;
 
+    @Column
+    private Long clientTelegramChatId;
+
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
                        String clientName, String clientLastName, String clientEmail, String clientPhone,
