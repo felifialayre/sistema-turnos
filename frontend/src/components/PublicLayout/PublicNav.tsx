@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { useAuth } from "@/models/auth/AuthContext";
+import { useClientAuth } from "@/models/auth/AuthContext";
 
 interface PublicNavProps {
   authenticated?: boolean;
@@ -8,7 +8,7 @@ interface PublicNavProps {
 }
 
 export default function PublicNav({ authenticated = false, userInitials = "AG" }: PublicNavProps) {
-  const { user, logout } = useAuth();
+  const { user, logout } = useClientAuth();
   const navigate = useNavigate();
   const { slug: paramSlug } = useParams<{ slug?: string }>();
   const storageSlug = (() => {

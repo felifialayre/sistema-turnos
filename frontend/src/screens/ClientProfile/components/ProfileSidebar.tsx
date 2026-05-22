@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useAuth } from "@/models/auth/AuthContext";
+import { useClientAuth as useAuth } from "@/models/auth/AuthContext";
 
 const ITEMS = [
   { icon: "👤", label: "Datos personales", to: "/cliente/perfil", active: true },
@@ -8,16 +8,6 @@ const ITEMS = [
 
 export default function ProfileSidebar() {
   const { user, logout } = useAuth();
-  const slug = (() => {
-    try {
-      const raw = localStorage.getItem("turnosapp_public_booking_provider");
-      return raw ? (JSON.parse(raw) as { slug?: string }).slug ?? "" : "";
-    } catch { return ""; }
-  })();
-
-  const handleLogout = () => {
-    logout();
-  };
   const initials = user?.nombre
     ? user.nombre.split(" ").filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase()
     : "?";
@@ -72,8 +62,8 @@ export default function ProfileSidebar() {
           </Link>
         ))}
         <Link
-          to={slug ? `/p/${slug}` : "/"}
-          onClick={handleLogout}
+          to="/"
+          onClick={logout}
           style={{
             display: "flex",
             alignItems: "center",

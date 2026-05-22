@@ -14,16 +14,11 @@ export default function ClientLoginForm() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user) return;
-    if (user.role === "ADMIN") {
-      logout();
-      setError("Este email está registrado como prestador. Iniciá sesión en el panel del prestador.");
-      return;
-    }
+    if (!user || user.role !== "USER") return;
     const next = searchParams.get("next");
     if (next) navigate(next, { replace: true });
     else navigate("/mis-turnos", { replace: true });
-  }, [navigate, user, searchParams, logout]);
+  }, [navigate, user, searchParams]);
 
   useEffect(() => {
     if (searchParams.get("registered") === "1") {
@@ -41,8 +36,12 @@ export default function ClientLoginForm() {
     if (!emailValid || !passwordValid) return;
 
     try {
-      await login(email, password);
-      // El useEffect maneja la redirección cuando user cambia
+      const loggedUser = await login(email, password);
+      if (loggedUser && loggedUser.role === "ADMIN") {
+        logout();
+        setError("Este email está registrado como prestador. Iniciá sesión en el panel del prestador.");
+        return;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
     }

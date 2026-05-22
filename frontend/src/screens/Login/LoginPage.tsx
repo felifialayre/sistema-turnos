@@ -9,7 +9,7 @@ import { ApiError } from "@/services/apiClient";
 const MAX_ATTEMPTS = 5;
 
 export default function LoginPage() {
-  const { login, loading } = useAuth();
+  const { login, logout, loading } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,7 +29,12 @@ export default function LoginPage() {
     if (!emailValid || !passwordValid || blocked) return;
 
     try {
-      await login(email.trim(), password);
+      const loggedUser = await login(email.trim(), password);
+      if (loggedUser && loggedUser.role === "USER") {
+        logout();
+        setError("Este email está registrado como cliente. Iniciá sesión en la página de tu prestador.");
+        return;
+      }
       navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {

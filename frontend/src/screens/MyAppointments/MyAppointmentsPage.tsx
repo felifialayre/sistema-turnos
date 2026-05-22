@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import PublicShell from "@/components/PublicLayout/PublicShell";
-import { useAuth } from "@/models/auth/AuthContext";
+import { useClientAuth as useAuth } from "@/models/auth/AuthContext";
 import { type Appointment } from "@/services/appointmentsApi";
 
 import AppointmentsTabs, { type AppointmentsTab } from "./components/AppointmentsTabs";
@@ -15,9 +15,7 @@ function formatDate(dateStr: string): string {
 }
 
 function AppointmentCard({ appointment }: { appointment: Appointment }) {
-  const now = new Date();
-  const appointmentEnd = new Date(`${appointment.date}T${appointment.endTime}`);
-  const isPast = appointment.cancelled || appointmentEnd < now;
+  const isPast = appointment.cancelled || appointment.date < new Date().toISOString().slice(0, 10);
 
   return (
     <div

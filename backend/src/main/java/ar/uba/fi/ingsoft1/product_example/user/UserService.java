@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeService;
 import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshToken;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
@@ -31,6 +33,10 @@ class UserService implements UserDetailsService {
     private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final String frontendUrl;
+
+    @Lazy
+    @Autowired
+    private EmployeeService employeeService;
 
     @Autowired
     UserService(
@@ -147,6 +153,12 @@ class UserService implements UserDetailsService {
 
         user.setEnabled(true);
         userRepository.save(user);
+
+        if (user.getRole() == UserRole.ADMIN) {
+            try {
+                employeeService.activateProviderProfile(user);
+            } catch (Exception ignored) {}
+        }
 
         return generateTokens(user);
     }

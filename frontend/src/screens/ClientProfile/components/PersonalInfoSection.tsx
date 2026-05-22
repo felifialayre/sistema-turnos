@@ -1,4 +1,4 @@
-import { useAuth } from "@/models/auth/AuthContext";
+import { useClientAuth as useAuth } from "@/models/auth/AuthContext";
 
 export default function PersonalInfoSection() {
   const { user } = useAuth();

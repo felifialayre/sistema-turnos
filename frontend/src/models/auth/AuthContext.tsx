@@ -25,7 +25,7 @@ interface TokenResponse {
 interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<SessionUser>;
   signup: (data: SignupPayload) => Promise<void>;
   logout: () => void;
   updateUser: (patch: Partial<SessionUser>) => void;
@@ -153,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const tokenResponse = await api.post<TokenResponse>("/sessions", { username, password }, { auth: false });
       const sessionUser = parseToken(tokenResponse.accessToken);
       persist(sessionUser, tokenResponse);
+      return sessionUser;
     } finally {
       setLoading(false);
     }
@@ -215,4 +216,19 @@ export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error("useAuth fuera de AuthProvider");
   return context;
+}
+
+export function useClientAuth() {
+  const { user, logout } = useAuth();
+  const clientUser = (() => {
+    try {
+      const token = localStorage.getItem(LS_CLIENT_ACCESS);
+      if (!token) return null;
+      const payload = decodeJwtPayload(token);
+      if (!payload || typeof payload.exp !== "number" || payload.exp * 1000 <= Date.now()) return null;
+      const raw = localStorage.getItem(LS_CLIENT_USER);
+      return raw ? JSON.parse(raw) as SessionUser : null;
+    } catch { return null; }
+  })();
+  return { user: clientUser ?? (user?.role === "USER" ? user : null), logout };
 }
