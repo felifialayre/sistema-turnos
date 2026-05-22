@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { type AppointmentCreatePayload, appointmentsApi } from "@/services/appointmentsApi";
+import { readPublicBookingDraft, savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
 
 const initial: AppointmentCreatePayload = {
   catalogServiceId: 0,
@@ -58,6 +59,11 @@ export function useAppointmentForm(hasEmployees: boolean, onCreated: () => void)
     if (!form.clientEmail && !form.clientPhone) return setFormError("Completá los campos obligatorios.");
     if (availableSlotsLength === 0) return setFormError("No hay horarios disponibles para este día.");
 
+    const draft = readPublicBookingDraft();
+    const backupChatId = localStorage.getItem("temp_telegram_chat_id");
+    console.log("Debug storage antes de enviar:", { draft, backupChatId });
+    const finalChatId = draft.telegramChatId || (backupChatId ? Number(backupChatId) : undefined);
+
     const payload: AppointmentCreatePayload = {
       ...form,
       startTime: form.startTime.length === 5 ? form.startTime + ":00" : form.startTime,
@@ -65,11 +71,16 @@ export function useAppointmentForm(hasEmployees: boolean, onCreated: () => void)
       clientEmail: form.clientEmail || undefined,
       clientPhone: form.clientPhone || undefined,
       internalNote: form.internalNote || undefined,
+      telegramChatId: finalChatId,
     };
 
     setSaving(true);
     try {
       await appointmentsApi.create(payload);
+
+      localStorage.removeItem("temp_telegram_chat_id");
+      savePublicBookingDraft({ telegramChatId: undefined });
+
       onCreated();
       setShowForm(false);
       reset();

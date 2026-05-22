@@ -50,6 +50,9 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
 
     setSubmitting(true);
     try {
+      const storedChatId = localStorage.getItem("temp_telegram_chat_id");
+      const chatId = storedChatId ? parseInt(storedChatId, 10) : undefined;
+
       await api.post(
         `/public/providers/${provider.slug}/appointments`,
         {
@@ -62,9 +65,15 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
           clientEmail: draft.clientEmail || null,
           clientPhone: draft.clientPhone || null,
           internalNote: "Reserva web - pago al llegar",
+          telegramChatId: chatId,
         },
         { auth: false },
       );
+
+      if (storedChatId) {
+        localStorage.removeItem("temp_telegram_chat_id");
+      }
+      
       navigate("/reserva/confirmada", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo confirmar la reserva.");

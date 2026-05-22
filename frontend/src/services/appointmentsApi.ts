@@ -33,6 +33,7 @@ export interface AppointmentCreatePayload {
   clientEmail?: string;
   clientPhone?: string;
   internalNote?: string;
+  telegramChatId?: number;
 }
 
 export interface BlockDayPreview {
