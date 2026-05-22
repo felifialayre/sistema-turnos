@@ -68,7 +68,10 @@ export function AppointmentDetailModal({
           </div>
           {appointment.clientEmail && <div>📧 <b>Email:</b> {appointment.clientEmail}</div>}
           {appointment.clientPhone && <div>📱 <b>Teléfono:</b> {appointment.clientPhone}</div>}
-          {appointment.internalNote && <div>📝 <b>Nota:</b> {appointment.internalNote}</div>}
+          {appointment.internalNote && (
+            <div>💳 <b>Pago:</b> {appointment.internalNote.replace(/^Reserva web - /i, "")}</div>
+          )}
+
           {appointment.depositRequired && appointment.depositAmount && (
             <div
               style={{
@@ -86,11 +89,11 @@ export function AppointmentDetailModal({
               </span>
             </div>
           )}
-          {appointment.createdManually && (
-            <div>
-              <span className="chip chip-muted" style={{ fontSize: 11 }}>Turno manual</span>
-            </div>
-          )}
+          <div>
+            <span className="chip chip-muted" style={{ fontSize: 11 }}>
+              {appointment.createdManually ? "Turno manual" : "Turno digital"}
+            </span>
+          </div>
         </div>
         <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--gray-100)" }}>
           {cancelConfirm ? (

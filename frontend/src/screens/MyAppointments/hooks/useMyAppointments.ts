@@ -17,14 +17,14 @@ export function useMyAppointments() {
       .finally(() => setLoading(false));
   }, []);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
 
   const upcoming = appointments
-    .filter((a) => a.date >= today && !a.cancelled)
+    .filter((a) => !a.cancelled && new Date(`${a.date}T${a.endTime}`) >= now)
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 
   const past = appointments
-    .filter((a) => a.date < today || a.cancelled)
+    .filter((a) => a.cancelled || new Date(`${a.date}T${a.endTime}`) < now)
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
 
   return { upcoming, past, loading, error };

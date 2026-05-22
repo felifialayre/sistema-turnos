@@ -15,7 +15,9 @@ function formatDate(dateStr: string): string {
 }
 
 function AppointmentCard({ appointment }: { appointment: Appointment }) {
-  const isPast = appointment.cancelled || appointment.date < new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const appointmentEnd = new Date(`${appointment.date}T${appointment.endTime}`);
+  const isPast = appointment.cancelled || appointmentEnd < now;
 
   return (
     <div
@@ -63,13 +65,6 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
 
 export default function MyAppointmentsPage() {
   const { user } = useAuth();
-  const slug = (() => {
-    try {
-      const raw = localStorage.getItem("turnosapp_public_booking_provider");
-      return raw ? (JSON.parse(raw) as { slug?: string }).slug ?? "" : "";
-    } catch { return ""; }
-  })();
-  const backTo = slug ? `/p/${slug}` : "/";
   const [tab, setTab] = useState<AppointmentsTab>("upcoming");
   const { upcoming, past, loading, error } = useMyAppointments();
 
@@ -84,7 +79,6 @@ export default function MyAppointmentsPage() {
       <div className="pt-container">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
           <div>
-            <div style={{ marginBottom: 8 }}><Link to={backTo} style={{ fontSize: 14, color: "var(--pt-gray-500)", textDecoration: "none" }}>← Atrás</Link></div>
             <h1 style={{ fontSize: 28, fontWeight: 700, color: "var(--pt-navy)" }}>Mis turnos</h1>
             <div className="pt-text-muted">{user?.username}</div>
           </div>
