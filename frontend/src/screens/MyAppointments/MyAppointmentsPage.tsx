@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import { useAuth } from "@/models/auth/AuthContext";
 import { type Appointment } from "@/services/appointmentsApi";
-import { api } from "@/services/apiClient";
 
 import AppointmentsTabs, { type AppointmentsTab } from "./components/AppointmentsTabs";
 import { useMyAppointments } from "./hooks/useMyAppointments";
@@ -15,25 +14,10 @@ function formatDate(dateStr: string): string {
   }).format(new Date(`${dateStr}T00:00:00`));
 }
 
-function AppointmentCard({ appointment, onCancelled }: { appointment: Appointment; onCancelled: () => void }) {
-  const [confirming, setConfirming] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+function AppointmentCard({ appointment }: { appointment: Appointment }) {
   const now = new Date();
   const appointmentEnd = new Date(`${appointment.date}T${appointment.endTime}`);
   const isPast = appointment.cancelled || appointmentEnd < now;
-
-  const handleCancel = async () => {
-    setCancelling(true);
-    try {
-      await api.del(`/client/appointments/${appointment.id}`);
-      onCancelled();
-    } catch {
-      alert("No se pudo cancelar el turno.");
-    } finally {
-      setCancelling(false);
-      setConfirming(false);
-    }
-  };
 
   return (
     <div
@@ -64,21 +48,9 @@ function AppointmentCard({ appointment, onCancelled }: { appointment: Appointmen
           )}
         </div>
         {!appointment.cancelled && !isPast && (
-          confirming ? (
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <span style={{ fontSize: 13, color: "var(--pt-gray-600)" }}>¿Cancelar este turno?</span>
-              <button className="pt-btn pt-btn-danger pt-btn-sm" onClick={handleCancel} disabled={cancelling}>
-                {cancelling ? "Cancelando..." : "Sí, cancelar"}
-              </button>
-              <button className="pt-btn pt-btn-ghost pt-btn-sm" onClick={() => setConfirming(false)}>
-                No
-              </button>
-            </div>
-          ) : (
-            <button className="pt-btn pt-btn-danger pt-btn-sm" onClick={() => setConfirming(true)}>
-              Cancelar turno
-            </button>
-          )
+          <Link to={`/turno/cancelar/${appointment.id}`} className="pt-btn pt-btn-danger pt-btn-sm">
+            Cancelar turno
+          </Link>
         )}
       </div>
       <span
@@ -94,7 +66,7 @@ function AppointmentCard({ appointment, onCancelled }: { appointment: Appointmen
 export default function MyAppointmentsPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<AppointmentsTab>("upcoming");
-  const { upcoming, past, loading, error, refetch } = useMyAppointments();
+  const { upcoming, past, loading, error } = useMyAppointments();
 
   const list: Appointment[] = tab === "upcoming" ? upcoming : past;
 
@@ -119,7 +91,7 @@ export default function MyAppointmentsPage() {
         {error && <p style={{ fontSize: 14, color: "#dc3545" }}>{error}</p>}
 
         {!loading && !error && list.map((appt) => (
-          <AppointmentCard key={appt.id} appointment={appt} onCancelled={refetch} />
+          <AppointmentCard key={appt.id} appointment={appt} />
         ))}
 
         {!loading && !error && list.length === 0 && (
