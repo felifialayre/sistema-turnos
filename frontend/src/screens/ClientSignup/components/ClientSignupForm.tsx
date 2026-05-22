@@ -1,16 +1,16 @@
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
 export default function ClientSignupForm() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { signup, loading } = useAuth();
   const [form, setForm] = useState({ nombre: "", apellido: "", email: "", password: "" });
   const [touched, setTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
   const passValid = form.password.length >= 8;
@@ -33,16 +33,36 @@ export default function ClientSignupForm() {
         rubro: "Cliente",
         role: "USER",
       });
-      const next = searchParams.get("next") ?? "";
-      const slug = searchParams.get("slug") ?? "";
-      const params = new URLSearchParams({ registered: "1" });
-      if (next) params.set("next", next);
-      if (slug) params.set("slug", slug);
-      navigate(`/cliente/login?${params.toString()}`, { replace: true });
+      setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear la cuenta.");
     }
   };
+
+  if (success) {
+    const loginQuery = searchParams.toString() ? `?${searchParams.toString()}` : "";
+    return (
+      <div className="w-100 text-center" style={{ maxWidth: 420 }}>
+        <div style={{ fontSize: 56, marginBottom: 16 }}>📬</div>
+        <h2 style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-2">
+          Revisá tu email
+        </h2>
+        <p style={{ fontSize: 14, color: "var(--pt-gray-500)", lineHeight: 1.6 }} className="mb-4">
+          Te enviamos un mail a <strong>{form.email}</strong> con un link para confirmar tu cuenta. Hacé clic en
+          el botón del mail para activarla.
+        </p>
+        <p style={{ fontSize: 13, color: "var(--pt-gray-500)" }}>
+          ¿Ya confirmaste?{" "}
+          <Link
+            to={`/cliente/login${loginQuery}`}
+            style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}
+          >
+            Iniciá sesión
+          </Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={onSubmit} noValidate>

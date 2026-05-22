@@ -20,12 +20,6 @@ export default function ClientLoginForm() {
     else navigate("/mis-turnos", { replace: true });
   }, [navigate, user, searchParams]);
 
-  useEffect(() => {
-    if (searchParams.get("registered") === "1") {
-      setError("Cuenta creada. Revisá tu email para confirmar el acceso.");
-    }
-  }, [searchParams]);
-
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const passwordValid = password.length >= 8;
 
