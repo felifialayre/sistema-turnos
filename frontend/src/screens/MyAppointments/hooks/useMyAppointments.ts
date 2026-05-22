@@ -5,6 +5,8 @@ import { type Appointment } from "@/services/appointmentsApi";
 
 export function useMyAppointments() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [tick, setTick] = useState(0);
+  const refetch = () => setTick((t) => t + 1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -15,7 +17,7 @@ export function useMyAppointments() {
       .then(setAppointments)
       .catch(() => setError("No se pudieron cargar tus turnos."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [tick]);
 
   const now = new Date();
 
@@ -27,5 +29,5 @@ export function useMyAppointments() {
     .filter((a) => a.cancelled || new Date(`${a.date}T${a.endTime}`) < now)
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
 
-  return { upcoming, past, loading, error };
+  return { upcoming, past, loading, error, refetch };
 }
