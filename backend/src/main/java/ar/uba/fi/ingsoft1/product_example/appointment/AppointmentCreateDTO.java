@@ -15,5 +15,6 @@ public record AppointmentCreateDTO(
     String clientLastName,
     String clientEmail,
     String clientPhone,
-    String internalNote
+    String internalNote,
+    Long telegramChatId
 ) {}
