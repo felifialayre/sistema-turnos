@@ -144,8 +144,9 @@ public class AppointmentService {
 
         if (dto.telegramChatId() != null) {
             try {
-                String cancelLink = frontendUrl + "/cancelar/" + savedAppointment.getId();
-                telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, cancelLink);
+                String misTurnosLink = frontendUrl + "/mis-turnos";
+                // String cancelLink = frontendUrl + "/cancelar/" + savedAppointment.getId();
+                telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
             } catch (Exception e) {
                 System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
             }

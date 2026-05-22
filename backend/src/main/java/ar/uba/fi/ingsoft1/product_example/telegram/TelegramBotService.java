@@ -38,7 +38,7 @@ public class TelegramBotService {
                 "*Fecha:* %s\n" +
                 "*Hora:* %s\n" +
                 "*Empleado Asignado:* %s\n\n" +
-                "Para cancelar tu turno, ingresá al siguiente link:\n%s",
+                "Para ver o cancelar tus turnos, ingresá al siguiente link:\n%s",
                 serviceName,
                 appointment.getDate().toString(),
                 appointment.getStartTime().toString(),
