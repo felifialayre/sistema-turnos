@@ -15,6 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.beans.factory.annotation.Value;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
@@ -27,6 +28,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -42,6 +44,10 @@ public class AppointmentService {
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
+
+    private final TelegramBotService telegramBotService;
+    @Value("${app.frontend.url:http://localhost:20000}")
+    private String frontendUrl;
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
@@ -133,7 +139,19 @@ public class AppointmentService {
                 dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), createdManually);
 
-        return AppointmentDTO.from(appointmentRepository.save(appointment));
+        appointment.setClientTelegramChatId(dto.telegramChatId());
+        Appointment savedAppointment = appointmentRepository.save(appointment);
+
+        if (dto.telegramChatId() != null) {
+            try {
+                String cancelLink = frontendUrl + "/cancelar/" + savedAppointment.getId();
+                telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, cancelLink);
+            } catch (Exception e) {
+                System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
+            }
+        }
+
+        return AppointmentDTO.from(savedAppointment);
     }
 
 
