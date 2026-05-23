@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { readPublicBookingDraft, savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
+import { savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
+import { useClientAuth } from "@/models/auth/AuthContext";
 
 function formatPhone(value: string): string {
-  // Solo dígitos
   const digits = value.replace(/\D/g, "");
   if (digits.length <= 2) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 2)} ${digits.slice(2)}`;
@@ -11,11 +11,21 @@ function formatPhone(value: string): string {
 }
 
 export default function PersonalInfoCard() {
-  const draft = readPublicBookingDraft();
-  const [clientName, setClientName] = useState(draft.clientName ?? "");
-  const [clientLastName, setClientLastName] = useState(draft.clientLastName ?? "");
-  const [clientEmail, setClientEmail] = useState(draft.clientEmail ?? "");
-  const [clientPhone, setClientPhone] = useState(draft.clientPhone ?? "");
+  const { user: clientUser } = useClientAuth();
+
+  const nombre = clientUser?.nombre?.split(" ")[0] ?? "";
+  const apellido = clientUser?.nombre?.split(" ").slice(1).join(" ") ?? "";
+  const email = clientUser?.username ?? "";
+
+  const [clientName, setClientName] = useState(nombre);
+  const [clientLastName, setClientLastName] = useState(apellido);
+  const [clientEmail, setClientEmail] = useState(email);
+  const [clientPhone, setClientPhone] = useState("");
+
+  // Limpiar datos personales viejos del draft y cargar los del usuario logueado
+  useEffect(() => {
+    savePublicBookingDraft({ clientName: nombre, clientLastName: apellido, clientEmail: email, clientPhone: "" });
+  }, [nombre, apellido, email]);
 
   return (
     <div className="pt-card" style={{ marginBottom: 24 }}>
