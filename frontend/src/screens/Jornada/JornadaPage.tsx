@@ -1,19 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { Alert } from "react-bootstrap";
-import Flatpickr from "react-flatpickr";
-import { Spanish } from "flatpickr/dist/l10n/es.js";
-import "flatpickr/dist/flatpickr.min.css";
 
 import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
 import { servicesApi, LS_SERVICES_SYNC } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
-import { api } from "@/services/apiClient";
-
-interface ProviderProfile {
-  horarioApertura: string | null;
-  horarioCierre: string | null;
-  diasAtencion: number[] | null;
-}
 
 const DAY_LABELS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
@@ -39,12 +29,6 @@ export default function WorkdayPage() {
   const [loadingServices, setLoadingServices] = useState(true);
   const [errorServices, setErrorServices] = useState<string | null>(null);
 
-  const [profile, setProfile] = useState<ProviderProfile | null>(null);
-
-  const diasHabilitados = profile?.diasAtencion ?? null;
-  const apertura = profile?.horarioApertura ?? null;
-  const cierre = profile?.horarioCierre ?? null;
-
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
 
   const [configs, setConfigs] = useState<ScheduleConfig[]>([]);
@@ -68,7 +52,6 @@ export default function WorkdayPage() {
 
   useEffect(() => {
     loadServices();
-    api.get<ProviderProfile>("/profile").then(setProfile).catch(() => {});
 
     const handleSync = (event: StorageEvent) => {
       if (event.key === LS_SERVICES_SYNC) {
@@ -122,7 +105,8 @@ export default function WorkdayPage() {
     try {
       const valid = configs.every((config) => {
         if (!config.active) return true;
-        return config.endTime > config.startTime;
+        if (config.endTime <= config.startTime) return false;
+        return true;
       });
       if (!valid) throw new Error("La hora de fin debe ser posterior a la de inicio en los días activos.");
 
@@ -225,17 +209,6 @@ export default function WorkdayPage() {
 
                       {error && <Alert variant="danger">{error}</Alert>}
                       {success && <Alert variant="success">¡Jornada guardada con éxito!</Alert>}
-                      {(apertura || diasHabilitados) && (
-                        <div className="alert alert-info d-flex align-items-center gap-2 py-2 small mb-3" style={{ fontSize: 13 }}>
-                          <span>ℹ️</span>
-                          <span>
-                            Horario del local: <strong>{apertura ?? "–"} – {cierre ?? "–"}</strong>
-                            {diasHabilitados && (
-                              <> · Días habilitados: <strong>{diasHabilitados.map(d => ["", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa", "Do"][d]).join(", ")}</strong></>
-                            )}
-                          </span>
-                        </div>
-                      )}
 
                       <div>
                         {configs.map((config) => {
@@ -250,31 +223,21 @@ export default function WorkdayPage() {
                           return (
                             <div key={config.dayOfWeek} className="row align-items-center mb-4 pb-4 border-bottom">
                               <div className="col-12 col-md-2 mb-2 mb-md-0">
-                                {(() => {
-                                  const diaHabilitado = !diasHabilitados || diasHabilitados.includes(config.dayOfWeek);
-                                  return (
-                                    <div className="form-check form-switch d-flex align-items-center gap-2">
-                                      <input
-                                        className="form-check-input mt-0"
-                                        type="checkbox"
-                                        role="switch"
-                                        checked={config.active}
-                                        disabled={!diaHabilitado}
-                                        title={!diaHabilitado ? "Este día no está habilitado en tu perfil del local" : undefined}
-                                        onChange={(event) => handleChange(config.dayOfWeek, "active", event.target.checked)}
-                                      />
-                                      <label
-                                        className="form-check-label fw-medium"
-                                        style={{ opacity: config.active && diaHabilitado ? 1 : 0.4 }}
-                                      >
-                                        {DAY_LABELS[config.dayOfWeek]}
-                                        {!diaHabilitado && (
-                                          <span title="No habilitado en perfil del local" style={{ marginLeft: 4, fontSize: 11, color: "var(--gray-400)" }}>🚫</span>
-                                        )}
-                                      </label>
-                                    </div>
-                                  );
-                                })()}
+                                <div className="form-check form-switch d-flex align-items-center gap-2">
+                                  <input
+                                    className="form-check-input mt-0"
+                                    type="checkbox"
+                                    role="switch"
+                                    checked={config.active}
+                                    onChange={(event) => handleChange(config.dayOfWeek, "active", event.target.checked)}
+                                  />
+                                  <label
+                                    className="form-check-label fw-medium"
+                                    style={{ opacity: config.active ? 1 : 0.5 }}
+                                  >
+                                    {DAY_LABELS[config.dayOfWeek]}
+                                  </label>
+                                </div>
                               </div>
 
                               <div
@@ -287,48 +250,24 @@ export default function WorkdayPage() {
                                 <div className="row g-2 align-items-end">
                                   <div className="col-6 col-sm-auto">
                                     <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio</label>
-                                    <Flatpickr
+                                    <input
+                                      type="time"
                                       className="form-control"
                                       value={config.startTime.slice(0, 5)}
-                                      options={{
-                                        enableTime: true,
-                                        noCalendar: true,
-                                        dateFormat: "H:i",
-                                        time_24hr: true,
-                                        minuteIncrement: 5,
-                                        minTime: apertura ?? "00:00",
-                                        maxTime: cierre ?? "23:59",
-                                        locale: Spanish,
-                                      }}
-                                      onChange={([date]) => {
-                                        if (!date) return;
-                                        const h = date.getHours().toString().padStart(2, "0");
-                                        const m = date.getMinutes().toString().padStart(2, "0");
-                                        handleChange(config.dayOfWeek, "startTime", `${h}:${m}:00`);
-                                      }}
+                                      onChange={(event) =>
+                                        handleChange(config.dayOfWeek, "startTime", event.target.value + ":00")
+                                      }
                                     />
                                   </div>
                                   <div className="col-6 col-sm-auto">
                                     <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin</label>
-                                    <Flatpickr
+                                    <input
+                                      type="time"
                                       className="form-control"
                                       value={config.endTime.slice(0, 5)}
-                                      options={{
-                                        enableTime: true,
-                                        noCalendar: true,
-                                        dateFormat: "H:i",
-                                        time_24hr: true,
-                                        minuteIncrement: 5,
-                                        minTime: config.startTime.slice(0, 5),
-                                        maxTime: cierre ?? "23:59",
-                                        locale: Spanish,
-                                      }}
-                                      onChange={([date]) => {
-                                        if (!date) return;
-                                        const h = date.getHours().toString().padStart(2, "0");
-                                        const m = date.getMinutes().toString().padStart(2, "0");
-                                        handleChange(config.dayOfWeek, "endTime", `${h}:${m}:00`);
-                                      }}
+                                      onChange={(event) =>
+                                        handleChange(config.dayOfWeek, "endTime", event.target.value + ":00")
+                                      }
                                     />
                                   </div>
                                   <div className="col-6 col-sm-auto">
