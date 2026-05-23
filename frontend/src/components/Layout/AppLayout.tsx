@@ -18,7 +18,7 @@ export default function AppLayout() {
     { to: "/clientes", label: "Clientes", icon: "👥", ready: true },
     { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: true },
     { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
-    { to: "/telegram", label: "Telegram", icon: "💬", ready: true },
+    { to: "/telegram", label: "Telegram", icon: "🤖", ready: true },
     { to: "/perfil", label: "Mi perfil", icon: "⚙️", ready: true },
   ];
 
