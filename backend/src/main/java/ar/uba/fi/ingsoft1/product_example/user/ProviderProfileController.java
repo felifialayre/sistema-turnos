@@ -9,6 +9,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.stream.Collectors;
+
 @RestController
 @RequestMapping("/profile")
 @Tag(name = "7 - Provider Profile")
@@ -28,6 +30,11 @@ public class ProviderProfileController {
         user.setNombreLocal(dto.nombreLocal());
         user.setHorarioApertura(dto.horarioApertura());
         user.setHorarioCierre(dto.horarioCierre());
+        if (dto.diasAtencion() != null) {
+            user.setDiasAtencion(dto.diasAtencion().stream()
+                    .map(String::valueOf)
+                    .collect(Collectors.joining(",")));
+        }
         return ProviderProfileDTO.from(userRepository.save(user));
     }
 
