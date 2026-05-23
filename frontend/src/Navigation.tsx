@@ -29,6 +29,7 @@ import MyAppointments from "@/screens/MyAppointments/MyAppointmentsPage";
 import ClientProfile from "@/screens/ClientProfile/ClientProfilePage";
 import CancelAppointmentPage from "@/screens/CancelAppointment/CancelAppointmentPage";
 import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPage";
+import ProviderProfilePage from "@/screens/ProviderProfile/ProviderProfilePage";
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -91,6 +92,7 @@ export default function Navigation() {
         <Route path="/clientes" element={<ClientsPage />} />
         <Route path="/notificaciones" element={<NotificationsPage />} />
         <Route path="/telegram" element={<TelegramPage />} />
+        <Route path="/perfil" element={<ProviderProfilePage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -42,6 +42,15 @@ public class User implements UserDetails, UserCredentials {
     private String apellido;
     private String rubro;
 
+    @Column(length = 150)
+    private String nombreLocal;
+
+    @Column(length = 5)
+    private String horarioApertura;
+
+    @Column(length = 5)
+    private String horarioCierre;
+
     @Column(unique = true)
     private String telegramToken;
 
