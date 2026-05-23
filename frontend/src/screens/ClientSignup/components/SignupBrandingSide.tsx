@@ -11,9 +11,6 @@ export default function SignupBrandingSide() {
         Creá tu cuenta en
       </div>
       <div style={{ fontSize: 28, fontWeight: 700, marginBottom: 8 }}>TurnosApp</div>
-      <div style={{ fontSize: 15, color: "rgba(255,255,255,0.65)", marginBottom: 40 }}>
-        Gratis · Sin tarjeta de crédito
-      </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {benefits.map((b) => (
           <div key={b.title} style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>

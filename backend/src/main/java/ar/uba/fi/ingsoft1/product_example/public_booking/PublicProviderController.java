@@ -79,8 +79,12 @@ class PublicProviderController {
                     .collect(Collectors.toList());
         }
 
+        String displayName = (provider.getNombreLocal() != null && !provider.getNombreLocal().isBlank())
+                ? provider.getNombreLocal()
+                : (provider.getNombre() != null && !provider.getNombre().isBlank() ? provider.getNombre() : provider.getUsername());
+
         return new PublicProviderDTO(
-                provider.getNombre() != null && !provider.getNombre().isBlank() ? provider.getNombre() : provider.getUsername(),
+                displayName,
                 provider.getRubro() != null ? provider.getRubro() : "Sin definir",
                 provider.getPublicBookingUrl(),
                 services.size(),
