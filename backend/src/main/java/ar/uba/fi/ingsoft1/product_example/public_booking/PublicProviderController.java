@@ -28,7 +28,9 @@ import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/public/providers")
@@ -69,12 +71,23 @@ class PublicProviderController {
                 .map(CatalogServiceDTO::new)
                 .toList();
 
+        List<Integer> dias = null;
+        if (provider.getDiasAtencion() != null && !provider.getDiasAtencion().isBlank()) {
+            dias = Arrays.stream(provider.getDiasAtencion().split(","))
+                    .map(String::trim)
+                    .map(Integer::parseInt)
+                    .collect(Collectors.toList());
+        }
+
         return new PublicProviderDTO(
                 provider.getNombre() != null && !provider.getNombre().isBlank() ? provider.getNombre() : provider.getUsername(),
                 provider.getRubro() != null ? provider.getRubro() : "Sin definir",
                 provider.getPublicBookingUrl(),
                 services.size(),
-                services
+                services,
+                provider.getHorarioApertura(),
+                provider.getHorarioCierre(),
+                dias
         );
     }
 

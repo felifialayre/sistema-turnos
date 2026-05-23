@@ -27,6 +27,9 @@ type PublicProvider = {
   publicBookingUrl?: string;
   activeServicesCount: number;
   services: ProviderServiceDTO[];
+  horarioApertura?: string | null;
+  horarioCierre?: string | null;
+  diasAtencion?: number[] | null;
 };
 
 export default function PublicHomePage() {
@@ -114,7 +117,14 @@ export default function PublicHomePage() {
 
   return (
     <PublicShell>
-      <ProviderHero name={provider.name} rubro={provider.rubro} servicesCount={provider.activeServicesCount} />
+      <ProviderHero
+        name={provider.name}
+        rubro={provider.rubro}
+        servicesCount={provider.activeServicesCount}
+        horarioApertura={provider.horarioApertura}
+        horarioCierre={provider.horarioCierre}
+        diasAtencion={provider.diasAtencion}
+      />
       <div className="pt-container">
         <div className="pt-grid-wizard-narrow">
           <div>

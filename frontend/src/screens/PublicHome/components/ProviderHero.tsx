@@ -1,10 +1,36 @@
+const DIA_LABELS: Record<number, string> = {
+  1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves",
+  5: "Viernes", 6: "Sábado", 7: "Domingo",
+};
+
+function rangeLabel(start: number, end: number): string {
+  if (start === end) return DIA_LABELS[start];
+  if (end - start === 1) return `${DIA_LABELS[start]} y ${DIA_LABELS[end]}`;
+  return `${DIA_LABELS[start]} a ${DIA_LABELS[end]}`;
+}
+
+function diasGroups(dias: number[]): string[] {
+  const sorted = [...dias].sort((a, b) => a - b);
+  const groups: string[] = [];
+  let start = sorted[0], end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === end + 1) { end = sorted[i]; }
+    else { groups.push(rangeLabel(start, end)); start = sorted[i]; end = sorted[i]; }
+  }
+  groups.push(rangeLabel(start, end));
+  return groups;
+}
+
 type ProviderHeroProps = {
   name: string;
   rubro: string;
   servicesCount: number;
+  horarioApertura?: string | null;
+  horarioCierre?: string | null;
+  diasAtencion?: number[] | null;
 };
 
-export default function ProviderHero({ name, rubro, servicesCount }: ProviderHeroProps) {
+export default function ProviderHero({ name, rubro, servicesCount, horarioApertura, horarioCierre, diasAtencion }: ProviderHeroProps) {
   const initials = name
     .split(" ")
     .filter(Boolean)
@@ -66,24 +92,34 @@ export default function ProviderHero({ name, rubro, servicesCount }: ProviderHer
             </div>
           </div>
         </div>
-        <div style={{ background: "rgba(255,255,255,0.07)", borderRadius: 16, padding: 24 }}>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,0.7)", marginBottom: 6 }}>Horarios de atención</div>
-          <div style={{ display: "grid", gap: 8 }}>
-            {[
-              ["Lunes a Viernes", "09:00 – 18:00"],
-              ["Sábados", "09:00 – 14:00"],
-            ].map(([k, v]) => (
-              <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-                <span style={{ color: "rgba(255,255,255,0.65)" }}>{k}</span>
-                <strong>{v}</strong>
-              </div>
-            ))}
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-              <span style={{ color: "rgba(255,255,255,0.65)" }}>Domingos</span>
-              <strong style={{ color: "rgba(255,255,255,0.4)" }}>Cerrado</strong>
+        {(horarioApertura || diasAtencion) && (
+          <div style={{ background: "rgba(255,255,255,0.07)", borderRadius: 16, padding: 24 }}>
+            <div style={{ fontSize: 14, color: "rgba(255,255,255,0.7)", marginBottom: 10 }}>Horarios de atención</div>
+            <div style={{ display: "grid", gap: 8 }}>
+              {diasAtencion && diasAtencion.length > 0 ? (
+                <>
+                  {diasGroups(diasAtencion).map((label) => (
+                    <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                      <span style={{ color: "rgba(255,255,255,0.65)" }}>{label}</span>
+                      <strong>{horarioApertura && horarioCierre ? `${horarioApertura} – ${horarioCierre}` : "—"}</strong>
+                    </div>
+                  ))}
+                  {[1,2,3,4,5,6,7].filter(d => !diasAtencion.includes(d)).map(d => (
+                    <div key={d} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                      <span style={{ color: "rgba(255,255,255,0.65)" }}>{DIA_LABELS[d]}</span>
+                      <strong style={{ color: "rgba(255,255,255,0.4)" }}>Cerrado</strong>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                  <span style={{ color: "rgba(255,255,255,0.65)" }}>Horario</span>
+                  <strong>{horarioApertura} – {horarioCierre}</strong>
+                </div>
+              )}
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

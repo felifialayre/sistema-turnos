@@ -9,6 +9,9 @@ record PublicProviderDTO(
         String rubro,
         String publicBookingUrl,
         int activeServicesCount,
-        List<CatalogServiceDTO> services
+        List<CatalogServiceDTO> services,
+        String horarioApertura,
+        String horarioCierre,
+        List<Integer> diasAtencion
 ) {
 }
