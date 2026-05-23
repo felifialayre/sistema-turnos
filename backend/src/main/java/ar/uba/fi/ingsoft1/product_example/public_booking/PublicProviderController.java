@@ -3,6 +3,9 @@ package ar.uba.fi.ingsoft1.product_example.public_booking;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,6 +45,7 @@ class PublicProviderController {
     private final UserRepository userRepository;
     private final CatalogServiceRepository catalogServiceRepository;
     private final AppointmentService appointmentService;
+    private final SlotHoldService slotHoldService;
     private final EmployeeRepository employeeRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
 
@@ -115,19 +120,41 @@ class PublicProviderController {
             @PathVariable String slug,
             @RequestParam Long serviceId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Long employeeId
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(required = false) String holdToken
     ) {
         User provider = findProviderBySlug(slug);
-        return appointmentService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId);
+        return appointmentService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId, holdToken);
     }
 
     @PostMapping("/{slug}/appointments")
     @ResponseStatus(HttpStatus.CREATED)
     AppointmentDTO createAppointment(
             @PathVariable String slug,
-            @Valid @RequestBody AppointmentCreateDTO data
+            @Valid @RequestBody AppointmentCreateDTO data,
+            @RequestParam(required = false) String holdToken
     ) {
-        return appointmentService.createAppointmentForProvider(findProviderBySlug(slug), data);
+        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, holdToken);
+    }
+
+    @PostMapping("/{slug}/slot-holds")
+    @ResponseStatus(HttpStatus.CREATED)
+    SlotHoldDTO createSlotHold(
+            @PathVariable String slug,
+            @Valid @RequestBody SlotHoldCreateDTO data
+    ) {
+        return slotHoldService.createHold(findProviderBySlug(slug), data);
+    }
+
+    @GetMapping("/{slug}/slot-holds/{token}")
+    SlotHoldDTO getSlotHold(@PathVariable String slug, @PathVariable String token) {
+        return slotHoldService.getActiveHold(token);
+    }
+
+    @DeleteMapping("/{slug}/slot-holds/{token}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void releaseSlotHold(@PathVariable String slug, @PathVariable String token) {
+        slotHoldService.releaseHold(token);
     }
 
     private User findProviderBySlug(String slug) {
