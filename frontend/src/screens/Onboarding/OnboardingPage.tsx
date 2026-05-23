@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { api } from "@/services/apiClient";
+import { LS_ONBOARDING_DONE } from "@/config";
 const DIAS = [
   { num: 1, label: "Lunes" },
   { num: 2, label: "Martes" },
@@ -32,6 +33,7 @@ export default function OnboardingPage() {
     setSaving(true);
     try {
       await api.put("/profile", { nombreLocal, horarioApertura, horarioCierre, diasAtencion });
+        localStorage.setItem(LS_ONBOARDING_DONE, "1");
         setStep(3);
     } catch {
       alert("No se pudo guardar. Intentá de nuevo.");
@@ -41,10 +43,12 @@ export default function OnboardingPage() {
   };
 
   const handleSkip = () => {
+    localStorage.setItem(LS_ONBOARDING_DONE, "1");
     navigate("/?setup=skip", { replace: true });
   };
 
   const handleFinish = () => {
+    localStorage.setItem(LS_ONBOARDING_DONE, "1");
     navigate("/?setup=done", { replace: true });
   };
 

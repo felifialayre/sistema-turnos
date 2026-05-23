@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Alert } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "@/services/apiClient";
+import { LS_ONBOARDING_DONE } from "@/config";
 
 import SplitBranding from "@/components/Branding/SplitBranding";
 import { useAuth } from "@/models/auth/AuthContext";
@@ -38,7 +39,7 @@ export default function LoginPage() {
       }
       api.get<{ nombreLocal: string | null }>("/profile")
         .then((p) => {
-          navigate(p.nombreLocal ? "/" : "/onboarding", { replace: true });
+          navigate(p.nombreLocal || localStorage.getItem(LS_ONBOARDING_DONE) ? "/" : "/onboarding", { replace: true });
         })
         .catch(() => navigate("/", { replace: true }));
     } catch (err) {
