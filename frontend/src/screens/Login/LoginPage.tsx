@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Alert } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
+import { api } from "@/services/apiClient";
 
 import SplitBranding from "@/components/Branding/SplitBranding";
 import { useAuth } from "@/models/auth/AuthContext";
@@ -35,7 +36,11 @@ export default function LoginPage() {
         setError("Este email está registrado como cliente. Iniciá sesión en la página de tu prestador.");
         return;
       }
-      navigate("/", { replace: true });
+      api.get<{ nombreLocal: string | null }>("/profile")
+        .then((p) => {
+          navigate(p.nombreLocal ? "/" : "/onboarding", { replace: true });
+        })
+        .catch(() => navigate("/", { replace: true }));
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 423) {

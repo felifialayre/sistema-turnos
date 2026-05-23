@@ -29,6 +29,7 @@ import MyAppointments from "@/screens/MyAppointments/MyAppointmentsPage";
 import ClientProfile from "@/screens/ClientProfile/ClientProfilePage";
 import CancelAppointmentPage from "@/screens/CancelAppointment/CancelAppointmentPage";
 import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPage";
+import OnboardingPage from "@/screens/Onboarding/OnboardingPage";
 import ProviderProfilePage from "@/screens/ProviderProfile/ProviderProfilePage";
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
@@ -94,6 +95,15 @@ export default function Navigation() {
         <Route path="/telegram" element={<TelegramPage />} />
         <Route path="/perfil" element={<ProviderProfilePage />} />
       </Route>
+      
+      <Route
+        path="/onboarding"
+        element={
+          <ProtectedRoute>
+            <OnboardingPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

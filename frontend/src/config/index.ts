@@ -12,3 +12,4 @@ export const LS_USER = "ta_user";
 export const LS_CLIENT_ACCESS = "ta_client_access_token";
 export const LS_CLIENT_REFRESH = "ta_client_refresh_token";
 export const LS_CLIENT_USER = "ta_client_user";
+export const LS_ONBOARDING_DONE = "ta_onboarding_done";

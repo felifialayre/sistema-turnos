@@ -87,7 +87,7 @@ export default function ProviderProfilePage() {
 
       <div className="row g-4">
 
-        {/* Datos de la cuenta */}
+        {/* Account details */}
         <div className="col-12 col-md-6">
           <div className="card border-0 shadow-sm h-100">
             <div className="card-header bg-white border-bottom d-flex align-items-center gap-2 py-3">
@@ -136,7 +136,7 @@ export default function ProviderProfilePage() {
           </div>
         </div>
 
-        {/* Datos del local */}
+        {/* Local details */}
         <div className="col-12 col-md-6">
           <div className="card border-0 shadow-sm h-100">
             <div className="card-header bg-white border-bottom d-flex align-items-center gap-2 py-3">
@@ -152,7 +152,7 @@ export default function ProviderProfilePage() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ej: Peluquería Mailen"
+                  placeholder="Ej: Peluquería Ana García"
                   value={form.nombreLocal}
                   onChange={(e) => setForm({ ...form, nombreLocal: e.target.value })}
                   style={{ fontSize: 14 }}
@@ -218,7 +218,7 @@ export default function ProviderProfilePage() {
                 </div>
               </div>
 
-              {/* Vista previa */}
+              {/* Preview */}
               <div style={{
                 background: "#f8f9fa",
                 border: "1px dashed #dee2e6",

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { api } from "@/services/apiClient";
 
 export default function EmailConfirmedPage() {
   const [searchParams] = useSearchParams();
@@ -15,7 +16,13 @@ export default function EmailConfirmedPage() {
 
     if (access && refresh) {
       const user = loginWithTokens(access, refresh);
-      navigate(user.role === "ADMIN" ? "/?verified=true" : "/reservar/servicio?verified=true", { replace: true });
+      if (user.role === "ADMIN") {
+        api.get<{ nombreLocal: string | null }>("/profile")
+          .then((p) => navigate(p.nombreLocal ? "/?verified=true" : "/onboarding", { replace: true }))
+          .catch(() => navigate("/onboarding", { replace: true }));
+      } else {
+        navigate("/reservar/servicio?verified=true", { replace: true });
+      }
     } else {
       setError(true);
     }
