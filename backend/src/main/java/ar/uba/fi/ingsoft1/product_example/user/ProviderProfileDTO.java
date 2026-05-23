@@ -1,7 +1,10 @@
 package ar.uba.fi.ingsoft1.product_example.user;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public record ProviderProfileDTO(
@@ -11,8 +14,11 @@ public record ProviderProfileDTO(
     String nombreLocal,
     String horarioApertura,
     String horarioCierre,
-    List<Integer> diasAtencion
+    List<Integer> diasAtencion,
+    Map<Integer, DayScheduleDTO> horariosPorDia
 ) {
+    public record DayScheduleDTO(String apertura, String cierre) {}
+
     public static ProviderProfileDTO from(User user) {
         List<Integer> dias = null;
         if (user.getDiasAtencion() != null && !user.getDiasAtencion().isBlank()) {
@@ -21,6 +27,26 @@ public record ProviderProfileDTO(
                     .map(Integer::parseInt)
                     .collect(Collectors.toList());
         }
+
+        Map<Integer, DayScheduleDTO> horariosPorDia = null;
+        if (user.getHorariosPorDia() != null && !user.getHorariosPorDia().isBlank()) {
+            try {
+                ObjectMapper mapper = new ObjectMapper();
+                Map<String, String> raw = mapper.readValue(
+                    user.getHorariosPorDia(),
+                    new TypeReference<Map<String, String>>() {}
+                );
+                horariosPorDia = raw.entrySet().stream()
+                    .collect(Collectors.toMap(
+                        e -> Integer.parseInt(e.getKey()),
+                        e -> {
+                            String[] parts = e.getValue().split("-");
+                            return new DayScheduleDTO(parts[0], parts[1]);
+                        }
+                    ));
+            } catch (Exception ignored) {}
+        }
+
         return new ProviderProfileDTO(
             user.getNombre(),
             user.getUsername(),
@@ -28,7 +54,8 @@ public record ProviderProfileDTO(
             user.getNombreLocal(),
             user.getHorarioApertura(),
             user.getHorarioCierre(),
-            dias
+            dias,
+            horariosPorDia
         );
     }
 }

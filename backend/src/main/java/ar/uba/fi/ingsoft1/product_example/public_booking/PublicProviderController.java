@@ -25,11 +25,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.Valid;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
@@ -83,6 +86,25 @@ class PublicProviderController {
                 ? provider.getNombreLocal()
                 : (provider.getNombre() != null && !provider.getNombre().isBlank() ? provider.getNombre() : provider.getUsername());
 
+        Map<Integer, PublicProviderDTO.DayScheduleDTO> horariosPorDia = null;
+        if (provider.getHorariosPorDia() != null && !provider.getHorariosPorDia().isBlank()) {
+            try {
+                ObjectMapper mapper = new ObjectMapper();
+                Map<String, String> raw = mapper.readValue(
+                    provider.getHorariosPorDia(),
+                    new TypeReference<Map<String, String>>() {}
+                );
+                horariosPorDia = raw.entrySet().stream()
+                    .collect(Collectors.toMap(
+                        e -> Integer.parseInt(e.getKey()),
+                        e -> {
+                            String[] parts = e.getValue().split("-");
+                            return new PublicProviderDTO.DayScheduleDTO(parts[0], parts[1]);
+                        }
+                    ));
+            } catch (Exception ignored) {}
+        }
+
         return new PublicProviderDTO(
                 displayName,
                 provider.getRubro() != null ? provider.getRubro() : "Sin definir",
@@ -91,7 +113,8 @@ class PublicProviderController {
                 services,
                 provider.getHorarioApertura(),
                 provider.getHorarioCierre(),
-                dias
+                dias,
+                horariosPorDia
         );
     }
 

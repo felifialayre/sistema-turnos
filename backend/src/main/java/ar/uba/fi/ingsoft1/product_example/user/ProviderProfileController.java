@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.user;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,16 @@ public class ProviderProfileController {
             user.setDiasAtencion(dto.diasAtencion().stream()
                     .map(String::valueOf)
                     .collect(Collectors.joining(",")));
+        }
+        if (dto.horariosPorDia() != null) {
+            try {
+                var raw = dto.horariosPorDia().entrySet().stream()
+                        .collect(Collectors.toMap(
+                                e -> String.valueOf(e.getKey()),
+                                e -> e.getValue().apertura() + "-" + e.getValue().cierre()
+                        ));
+                user.setHorariosPorDia(new ObjectMapper().writeValueAsString(raw));
+            } catch (Exception ignored) {}
         }
         return ProviderProfileDTO.from(userRepository.save(user));
     }

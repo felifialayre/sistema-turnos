@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.user;
 
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
+import java.util.Map;
 
 public record ProviderProfileUpdateDTO(
     String nombreLocal,
@@ -9,5 +10,8 @@ public record ProviderProfileUpdateDTO(
     String horarioApertura,
     @Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d$", message = "Formato HH:mm")
     String horarioCierre,
-    List<Integer> diasAtencion
-) {}
+    List<Integer> diasAtencion,
+    Map<Integer, DayScheduleInput> horariosPorDia
+) {
+    public record DayScheduleInput(String apertura, String cierre) {}
+}

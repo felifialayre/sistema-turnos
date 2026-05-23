@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 
 import { api } from "@/services/apiClient";
 import { LS_ONBOARDING_DONE } from "@/config";
+
+interface DaySchedule { apertura: string; cierre: string; }
+
 const DIAS = [
   { num: 1, label: "Lunes" },
   { num: 2, label: "Martes" },
@@ -13,30 +16,64 @@ const DIAS = [
   { num: 7, label: "Domingo" },
 ];
 
+const DEFAULT_APERTURA = "09:00";
+const DEFAULT_CIERRE   = "18:00";
+
+function buildDefaultSchedule(dias: number[]): Record<number, DaySchedule> {
+  return Object.fromEntries(dias.map((d) => [d, { apertura: DEFAULT_APERTURA, cierre: DEFAULT_CIERRE }]));
+}
+
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 
   const [nombreLocal, setNombreLocal] = useState("");
-  const [horarioApertura, setHorarioApertura] = useState("09:00");
-  const [horarioCierre, setHorarioCierre] = useState("18:00");
   const [diasAtencion, setDiasAtencion] = useState([1, 2, 3, 4, 5]);
+  const [horariosPorDia, setHorariosPorDia] = useState<Record<number, DaySchedule>>(
+    buildDefaultSchedule([1, 2, 3, 4, 5])
+  );
+  const [horarioError, setHorarioError] = useState<string | null>(null);
 
   const toggleDia = (num: number) => {
-    setDiasAtencion((prev) =>
-      prev.includes(num) ? prev.filter((d) => d !== num) : [...prev, num].sort()
-    );
+    setDiasAtencion((prev) => {
+      const activo = prev.includes(num);
+      const nuevos = activo ? prev.filter((d) => d !== num) : [...prev, num].sort((a, b) => a - b);
+      if (!activo) {
+        setHorariosPorDia((h) => ({ ...h, [num]: h[num] ?? { apertura: DEFAULT_APERTURA, cierre: DEFAULT_CIERRE } }));
+      }
+      return nuevos;
+    });
+  };
+
+  const setDaySchedule = (dia: number, field: keyof DaySchedule, value: string) => {
+    setHorariosPorDia((prev) => ({
+      ...prev,
+      [dia]: { ...prev[dia], [field]: value },
+    }));
   };
 
   const handleSave = async () => {
+    setHorarioError(null);
+    for (const d of diasAtencion) {
+      const h = horariosPorDia[d];
+      if (h && h.cierre <= h.apertura) {
+        const nombre = DIAS.find((x) => x.num === d)?.label ?? d;
+        setHorarioError(`El horario de cierre del ${nombre} debe ser posterior al de apertura.`);
+        return;
+      }
+    }
+
     setSaving(true);
     try {
-      await api.put("/profile", { nombreLocal, horarioApertura, horarioCierre, diasAtencion });
-        localStorage.setItem(LS_ONBOARDING_DONE, "1");
-        setStep(3);
+      const horariosFiltrados = Object.fromEntries(
+        diasAtencion.filter((d) => horariosPorDia[d]).map((d) => [d, horariosPorDia[d]])
+      );
+      await api.put("/profile", { nombreLocal, diasAtencion, horariosPorDia: horariosFiltrados });
+      localStorage.setItem(LS_ONBOARDING_DONE, "1");
+      setStep(3);
     } catch {
-      alert("No se pudo guardar. Intentá de nuevo.");
+      setHorarioError("No se pudo guardar. Intentá de nuevo.");
     } finally {
       setSaving(false);
     }
@@ -48,7 +85,6 @@ export default function OnboardingPage() {
   };
 
   const handleFinish = () => {
-    localStorage.setItem(LS_ONBOARDING_DONE, "1");
     navigate("/?setup=done", { replace: true });
   };
 
@@ -65,7 +101,7 @@ export default function OnboardingPage() {
         <span style={{ fontSize: 18, fontWeight: 700, color: "#1a3a4a" }}>TurnosApp</span>
       </div>
 
-      <div style={{ width: "100%", maxWidth: 480 }}>
+      <div style={{ width: "100%", maxWidth: 520 }}>
 
         {/* Step indicator */}
         {step < 3 && (
@@ -92,6 +128,7 @@ export default function OnboardingPage() {
           padding: "36px 36px 28px",
         }}>
 
+          {/* Step 1 */}
           {step === 1 && (
             <>
               <div style={{ fontSize: 11, fontWeight: 600, color: "#9ba3ac", textTransform: "uppercase", letterSpacing: ".8px", marginBottom: 8 }}>Paso 1 de 2</div>
@@ -99,8 +136,7 @@ export default function OnboardingPage() {
               <div style={{ fontSize: 14, color: "#5c6470", marginBottom: 28, lineHeight: 1.6 }}>
                 Contanos cómo se llama tu local para que tus clientes te encuentren fácilmente.
               </div>
-
-              <div style={{ marginBottom: 24 }}>
+              <div className="mb-4">
                 <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#5c6470", textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 6 }}>
                   Nombre del local
                 </label>
@@ -114,7 +150,6 @@ export default function OnboardingPage() {
                   autoFocus
                 />
               </div>
-
               <button
                 className="btn btn-primary w-100"
                 style={{ background: "#2a9d8f", borderColor: "#2a9d8f", padding: "11px", fontSize: 15, fontWeight: 600 }}
@@ -123,41 +158,23 @@ export default function OnboardingPage() {
               >
                 Continuar →
               </button>
-              <button
-                className="btn btn-link w-100 mt-2"
-                style={{ color: "#9ba3ac", fontSize: 13 }}
-                onClick={handleSkip}
-              >
+              <button className="btn btn-link w-100 mt-2" style={{ color: "#9ba3ac", fontSize: 13 }} onClick={handleSkip}>
                 Completar después
               </button>
             </>
           )}
 
+          {/* Step 2 */}
           {step === 2 && (
             <>
               <div style={{ fontSize: 11, fontWeight: 600, color: "#9ba3ac", textTransform: "uppercase", letterSpacing: ".8px", marginBottom: 8 }}>Paso 2 de 2</div>
               <div style={{ fontSize: 22, fontWeight: 700, color: "#1a3a4a", marginBottom: 8 }}>Horario del local</div>
               <div style={{ fontSize: 14, color: "#5c6470", marginBottom: 24, lineHeight: 1.6 }}>
-                ¿Cuándo atendés? Esto aparecerá en tu página pública.
+                Seleccioná los días que atendés y configurá el horario de cada uno.
               </div>
 
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#5c6470", textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 8 }}>
-                  Horario de atención
-                </label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <div>
-                    <label style={{ fontSize: 12, color: "#9ba3ac", display: "block", marginBottom: 4 }}>Apertura</label>
-                    <input type="time" className="form-control" value={horarioApertura} onChange={(e) => setHorarioApertura(e.target.value)} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: 12, color: "#9ba3ac", display: "block", marginBottom: 4 }}>Cierre</label>
-                    <input type="time" className="form-control" value={horarioCierre} onChange={(e) => setHorarioCierre(e.target.value)} />
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ marginBottom: 28 }}>
+              {/* Días */}
+              <div className="mb-3">
                 <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#5c6470", textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 10 }}>
                   Días de atención
                 </label>
@@ -185,7 +202,56 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: 10 }}>
+              {/* Daily Schedule */}
+              {diasAtencion.length > 0 && (
+                <div className="mb-3">
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#5c6470", textTransform: "uppercase", letterSpacing: ".5px", marginBottom: 10 }}>
+                    Horarios por día
+                  </label>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {diasAtencion.map((num) => {
+                      const dia = DIAS.find((d) => d.num === num)!;
+                      const h = horariosPorDia[num] ?? { apertura: DEFAULT_APERTURA, cierre: DEFAULT_CIERRE };
+                      const invalido = h.cierre <= h.apertura;
+                      return (
+                        <div key={num} style={{
+                          display: "flex", alignItems: "center", gap: 10,
+                          background: "#f8f9fa", borderRadius: 8, padding: "8px 12px",
+                          border: invalido ? "1px solid #dc3545" : "1px solid #e9ecef",
+                        }}>
+                          <span style={{ width: 82, fontSize: 13, fontWeight: 500, color: "#1a3a4a", flexShrink: 0 }}>
+                            {dia.label}
+                          </span>
+                          <input
+                            type="time"
+                            className="form-control form-control-sm"
+                            value={h.apertura}
+                            onChange={(e) => setDaySchedule(num, "apertura", e.target.value)}
+                            style={{ maxWidth: 110 }}
+                          />
+                          <span style={{ fontSize: 12, color: "#9ba3ac" }}>–</span>
+                          <input
+                            type="time"
+                            className="form-control form-control-sm"
+                            value={h.cierre}
+                            onChange={(e) => setDaySchedule(num, "cierre", e.target.value)}
+                            style={{ maxWidth: 110 }}
+                          />
+                          {invalido && (
+                            <span style={{ fontSize: 11, color: "#dc3545", flexShrink: 0 }}>Cierre &gt; apertura</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {horarioError && (
+                <div className="alert alert-danger py-2 mb-3" style={{ fontSize: 13 }}>{horarioError}</div>
+              )}
+
+              <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
                 <button
                   className="btn btn-outline-secondary"
                   style={{ flex: 1, fontSize: 14 }}
@@ -202,16 +268,13 @@ export default function OnboardingPage() {
                   {saving ? "Guardando..." : "Guardar y continuar →"}
                 </button>
               </div>
-              <button
-                className="btn btn-link w-100 mt-2"
-                style={{ color: "#9ba3ac", fontSize: 13 }}
-                onClick={handleSkip}
-              >
+              <button className="btn btn-link w-100" style={{ color: "#9ba3ac", fontSize: 13 }} onClick={handleSkip}>
                 Completar después
               </button>
             </>
           )}
 
+          {/* Step 3 */}
           {step === 3 && (
             <div style={{ textAlign: "center", padding: "8px 0" }}>
               <div style={{
