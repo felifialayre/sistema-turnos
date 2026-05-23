@@ -44,6 +44,7 @@ public class AppointmentService {
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
+    private final SlotHoldRepository slotHoldRepository;
 
     private final TelegramBotService telegramBotService;
     @Value("${app.frontend.url:http://localhost:20000}")
@@ -56,6 +57,50 @@ public class AppointmentService {
 
     public AppointmentDTO createAppointmentForProvider(User provider, AppointmentCreateDTO dto) {
         return createAppointmentForProvider(provider, dto, false);
+    }
+
+
+    public AppointmentDTO createPublicAppointment(User provider, AppointmentCreateDTO dto, String holdToken) {
+        SlotHold hold = validateHold(provider, holdToken, dto);
+        AppointmentDTO appointment = createAppointmentForProvider(provider, dto, false);
+        if (hold != null) {
+            slotHoldRepository.delete(hold);
+        }
+        return appointment;
+    }
+
+    private SlotHold validateHold(User provider, String holdToken, AppointmentCreateDTO dto) {
+        if (holdToken == null || holdToken.isBlank()) {
+            return null;
+        }
+        SlotHold hold = slotHoldRepository.findByToken(holdToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE,
+                        "Tu reserva temporal venció. Elegí otro horario."));
+        if (!hold.isActive(LocalDateTime.now())) {
+            slotHoldRepository.delete(hold);
+            throw new ResponseStatusException(HttpStatus.GONE, "Tu reserva temporal venció. Elegí otro horario.");
+        }
+        boolean matchesSlot = hold.getProvider().getId().equals(provider.getId())
+                && hold.getCatalogService().getId().equals(dto.catalogServiceId())
+                && hold.getDate().equals(dto.date())
+                && hold.getStartTime().equals(dto.startTime());
+        if (!matchesSlot) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La reserva temporal no coincide con el turno solicitado.");
+        }
+        return hold;
+    }
+
+    public Employee resolveEmployeeForHold(User provider, CatalogService service, LocalDate date, LocalTime startTime) {
+        if (!hasActiveEmployees(provider)) {
+            return null;
+        }
+        LocalTime endTime = startTime.plusMinutes(service.getDurationMinutes());
+        Employee employee = autoAssignEmployee(provider, service, date, startTime, endTime);
+        if (employee == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario seleccionado ya no está disponible.");
+        }
+        return employee;
     }
 
     public AppointmentDTO createAppointmentForProvider(User provider, AppointmentCreateDTO dto, boolean createdManually) {
@@ -372,6 +417,11 @@ public class AppointmentService {
     }
 
     public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date, Long employeeId) {
+        return getAvailableSlotsForProvider(provider, catalogServiceId, date, employeeId, null);
+    }
+
+    public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date,
+            Long employeeId, String excludeHoldToken) {
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
 
@@ -379,7 +429,7 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found.");
         }
 
-        return getAvailableSlotsInternal(provider, service, date, employeeId);
+        return getAvailableSlotsInternal(provider, service, date, employeeId, excludeHoldToken);
     }
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
@@ -392,10 +442,13 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only query your own services.");
         }
 
-        return getAvailableSlotsInternal(provider, service, date, employeeId);
+        return getAvailableSlotsInternal(provider, service, date, employeeId, null);
     }
 
-    private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date, Long employeeId) {
+    private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date,
+            Long employeeId, String excludeHoldToken) {
+        List<SlotHold> activeHolds = activeHolds(provider, date, excludeHoldToken);
+
         int dayOfWeek = date.getDayOfWeek().getValue();
 
         List<ScheduleConfig> configs = scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service);
@@ -453,6 +506,7 @@ public class AppointmentService {
                     .toList();
 
             List<BlockedTimeRange> blockedRanges = findApplicableTimeRanges(provider, date, employee);
+            List<SlotHold> employeeHolds = holdsForEmployee(activeHolds, employeeId);
 
             return filterPastSlots(slots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
@@ -469,7 +523,9 @@ public class AppointmentService {
                     int bEnd = toMinutes(b.getEndTime());
                     return bStart < slotEnd && bEnd > slotStart;
                 });
-                return !clashesRange;
+                if (clashesRange)
+                    return false;
+                return !overlapsAnyHold(employeeHolds, LocalTime.parse(slot), duration);
             }).toList(), date);
 
         } else {
@@ -492,6 +548,7 @@ public class AppointmentService {
                 List<BlockedTimeRange> globalRanges = allRanges.stream()
                         .filter(b -> b.getEmployee() == null)
                         .toList();
+                List<SlotHold> globalHolds = holdsForEmployee(activeHolds, null);
 
                 int startMin = toMinutes(scheduleConfig.getStartTime());
                 int endMin = toMinutes(scheduleConfig.getEndTime());
@@ -508,11 +565,14 @@ public class AppointmentService {
                     });
                     if (clashesAppt)
                         return false;
-                    return globalRanges.stream().noneMatch(b -> {
+                    boolean clashesRange = globalRanges.stream().anyMatch(b -> {
                         int bStart = toMinutes(b.getStartTime());
                         int bEnd = toMinutes(b.getEndTime());
                         return bStart < slotEnd && bEnd > slotStart;
                     });
+                    if (clashesRange)
+                        return false;
+                    return !overlapsAnyHold(globalHolds, LocalTime.parse(slot), duration);
                 }).toList(), date);
             }
 
@@ -552,10 +612,33 @@ public class AppointmentService {
                             .filter(b -> b.getEmployee() != null && b.getEmployee().getId().equals(candidate.getId()))
                             .anyMatch(b -> toMinutes(b.getStartTime()) < slotEnd
                                     && toMinutes(b.getEndTime()) > slotStart);
-                    return !blockedForCandidate;
+                    if (blockedForCandidate)
+                        return false;
+                    return !overlapsAnyHold(holdsForEmployee(activeHolds, candidate.getId()),
+                            LocalTime.parse(slot), duration);
                 });
             }).toList(), date);
         }
+    }
+
+    private List<SlotHold> activeHolds(User provider, LocalDate date, String excludeHoldToken) {
+        return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(provider, date, LocalDateTime.now())
+                .stream()
+                .filter(h -> excludeHoldToken == null || !excludeHoldToken.equals(h.getToken()))
+                .toList();
+    }
+
+    private List<SlotHold> holdsForEmployee(List<SlotHold> holds, Long employeeId) {
+        return holds.stream()
+                .filter(h -> employeeId == null
+                        ? h.getEmployee() == null
+                        : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
+                .toList();
+    }
+
+    private boolean overlapsAnyHold(List<SlotHold> holds, LocalTime slotStart, int durationMinutes) {
+        LocalTime slotEnd = slotStart.plusMinutes(durationMinutes);
+        return holds.stream().anyMatch(h -> h.overlaps(slotStart, slotEnd));
     }
 
     public void cancelAppointment(Long appointmentId) {
@@ -640,6 +723,8 @@ public class AppointmentService {
         LocalDate weekEnd = date.with(java.time.DayOfWeek.SUNDAY);
         List<Appointment> allThatWeek = appointmentRepository.findByProviderAndDateBetween(provider, weekStart, weekEnd);
 
+        List<SlotHold> activeHolds = activeHolds(provider, date, null);
+
         List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
@@ -677,6 +762,11 @@ public class AppointmentService {
             boolean blockedByRange = findApplicableTimeRanges(provider, date, candidate).stream()
                     .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(startTime));
             if (blockedByRange)
+                continue;
+
+            boolean heldByOtherClient = holdsForEmployee(activeHolds, candidate.getId()).stream()
+                    .anyMatch(h -> h.overlaps(startTime, endTime));
+            if (heldByOtherClient)
                 continue;
 
             boolean overlaps = appointmentRepository.existsOverlappingEmployeeSlot(provider, candidate, date, startTime,
