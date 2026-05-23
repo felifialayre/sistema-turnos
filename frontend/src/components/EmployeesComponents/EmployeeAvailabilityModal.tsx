@@ -15,6 +15,8 @@ interface Props {
   onClose: () => void;
   onUpdate: (dayOfWeek: number, patch: Partial<EmployeeAvailabilityConfig>) => void;
   onSave: () => void;
+  apertura?: string | null;
+  cierre?: string | null;
 }
 
 export function EmployeeAvailabilityModal({
@@ -28,6 +30,8 @@ export function EmployeeAvailabilityModal({
   onClose,
   onUpdate,
   onSave,
+  apertura,
+  cierre,
 }: Props) {
   const disabled = saving || checkingImpact;
 
@@ -68,6 +72,13 @@ export function EmployeeAvailabilityModal({
           </Alert>
         )}
 
+        {(apertura || cierre) && (
+          <div className="alert alert-info d-flex align-items-center gap-2 py-2 mb-3" style={{ fontSize: 13 }}>
+            <span>ℹ️</span>
+            <span>Horario del local: <strong>{apertura ?? "–"} – {cierre ?? "–"}</strong></span>
+          </div>
+        )}
+
         {loading ? (
           <p className="mb-0" style={{ color: "var(--gray-600)", fontSize: 14 }}>
             Cargando disponibilidad...
@@ -101,8 +112,15 @@ export function EmployeeAvailabilityModal({
                       className="form-control"
                       value={config.startTime.slice(0, 5)}
                       disabled={!config.active || disabled}
+                      style={{
+                        borderColor: apertura && config.startTime.slice(0, 5) < apertura ? "#dc3545" : undefined,
+                        boxShadow: apertura && config.startTime.slice(0, 5) < apertura ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
+                      }}
                       onChange={(event) => onUpdate(config.dayOfWeek, { startTime: `${event.target.value}:00` })}
                     />
+                    <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
+                      {apertura && config.startTime.slice(0, 5) < apertura ? `Mínimo ${apertura}` : ""}
+                    </div>
                   </div>
                   <div className="col-6 col-md-3">
                     <label className="form-label mb-1" style={{ fontSize: 11 }}>
@@ -113,8 +131,19 @@ export function EmployeeAvailabilityModal({
                       className="form-control"
                       value={config.endTime.slice(0, 5)}
                       disabled={!config.active || disabled}
+                      style={{
+                        borderColor: (cierre && config.endTime.slice(0, 5) > cierre) || config.endTime.slice(0, 5) <= config.startTime.slice(0, 5) ? "#dc3545" : undefined,
+                        boxShadow: (cierre && config.endTime.slice(0, 5) > cierre) || config.endTime.slice(0, 5) <= config.startTime.slice(0, 5) ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
+                      }}
                       onChange={(event) => onUpdate(config.dayOfWeek, { endTime: `${event.target.value}:00` })}
                     />
+                    <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
+                      {cierre && config.endTime.slice(0, 5) > cierre
+                        ? `Máximo ${cierre}`
+                        : config.endTime.slice(0, 5) <= config.startTime.slice(0, 5)
+                        ? "Debe ser posterior al inicio"
+                        : ""}
+                    </div>
                   </div>
                 </div>
                 {/* lunch */}
