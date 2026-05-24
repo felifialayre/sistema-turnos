@@ -3,24 +3,6 @@ const DIA_LABELS: Record<number, string> = {
   5: "Viernes", 6: "Sábado", 7: "Domingo",
 };
 
-function rangeLabel(start: number, end: number): string {
-  if (start === end) return DIA_LABELS[start];
-  if (end - start === 1) return `${DIA_LABELS[start]} y ${DIA_LABELS[end]}`;
-  return `${DIA_LABELS[start]} a ${DIA_LABELS[end]}`;
-}
-
-function diasGroups(dias: number[]): string[] {
-  const sorted = [...dias].sort((a, b) => a - b);
-  const groups: string[] = [];
-  let start = sorted[0], end = sorted[0];
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === end + 1) { end = sorted[i]; }
-    else { groups.push(rangeLabel(start, end)); start = sorted[i]; end = sorted[i]; }
-  }
-  groups.push(rangeLabel(start, end));
-  return groups;
-}
-
 type ProviderHeroProps = {
   name: string;
   rubro: string;
@@ -28,9 +10,10 @@ type ProviderHeroProps = {
   horarioApertura?: string | null;
   horarioCierre?: string | null;
   diasAtencion?: number[] | null;
+  horariosPorDia?: Record<number, { apertura: string; cierre: string }> | null;
 };
 
-export default function ProviderHero({ name, rubro, servicesCount, horarioApertura, horarioCierre, diasAtencion }: ProviderHeroProps) {
+export default function ProviderHero({ name, rubro, servicesCount, horarioApertura, horarioCierre, diasAtencion, horariosPorDia }: ProviderHeroProps) {
   const initials = name
     .split(" ")
     .filter(Boolean)
@@ -98,18 +81,21 @@ export default function ProviderHero({ name, rubro, servicesCount, horarioApertu
             <div style={{ display: "grid", gap: 8 }}>
               {diasAtencion && diasAtencion.length > 0 ? (
                 <>
-                  {diasGroups(diasAtencion).map((label) => (
-                    <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-                      <span style={{ color: "rgba(255,255,255,0.65)" }}>{label}</span>
-                      <strong>{horarioApertura && horarioCierre ? `${horarioApertura} – ${horarioCierre}` : "—"}</strong>
-                    </div>
-                  ))}
-                  {[1,2,3,4,5,6,7].filter(d => !diasAtencion.includes(d)).map(d => (
-                    <div key={d} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-                      <span style={{ color: "rgba(255,255,255,0.65)" }}>{DIA_LABELS[d]}</span>
-                      <strong style={{ color: "rgba(255,255,255,0.4)" }}>Cerrado</strong>
-                    </div>
-                  ))}
+                  {[1,2,3,4,5,6,7].map(d => {
+                    const activo = diasAtencion.includes(d);
+                    const h = horariosPorDia?.[d];
+                    const apertura = h?.apertura ?? horarioApertura;
+                    const cierre   = h?.cierre   ?? horarioCierre;
+                    return (
+                      <div key={d} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                        <span style={{ color: "rgba(255,255,255,0.65)" }}>{DIA_LABELS[d]}</span>
+                        {activo
+                          ? <strong>{apertura && cierre ? `${apertura} – ${cierre}` : "—"}</strong>
+                          : <strong style={{ color: "rgba(255,255,255,0.4)" }}>Cerrado</strong>
+                        }
+                      </div>
+                    );
+                  })}
                 </>
               ) : (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>

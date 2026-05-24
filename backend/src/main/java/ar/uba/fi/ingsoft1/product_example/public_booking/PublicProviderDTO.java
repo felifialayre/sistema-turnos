@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.public_booking;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
 
 import java.util.List;
+import java.util.Map;
 
 record PublicProviderDTO(
         String name,
@@ -12,6 +13,8 @@ record PublicProviderDTO(
         List<CatalogServiceDTO> services,
         String horarioApertura,
         String horarioCierre,
-        List<Integer> diasAtencion
+        List<Integer> diasAtencion,
+        Map<Integer, DayScheduleDTO> horariosPorDia
 ) {
+    record DayScheduleDTO(String apertura, String cierre) {}
 }

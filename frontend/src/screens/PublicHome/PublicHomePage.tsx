@@ -30,6 +30,7 @@ type PublicProvider = {
   horarioApertura?: string | null;
   horarioCierre?: string | null;
   diasAtencion?: number[] | null;
+  horariosPorDia?: Record<number, { apertura: string; cierre: string }> | null;
 };
 
 export default function PublicHomePage() {
@@ -124,6 +125,7 @@ export default function PublicHomePage() {
         horarioApertura={provider.horarioApertura}
         horarioCierre={provider.horarioCierre}
         diasAtencion={provider.diasAtencion}
+        horariosPorDia={provider.horariosPorDia}
       />
       <div className="pt-container">
         <div className="pt-grid-wizard-narrow">

@@ -4,6 +4,8 @@ import { Alert } from "react-bootstrap";
 import { useAuth } from "@/models/auth/AuthContext";
 import { api } from "@/services/apiClient";
 
+interface DaySchedule { apertura: string; cierre: string; }
+
 interface ProviderProfile {
   nombre: string;
   username: string;
@@ -12,49 +14,81 @@ interface ProviderProfile {
   horarioApertura: string | null;
   horarioCierre: string | null;
   diasAtencion: number[] | null;
+  horariosPorDia: Record<number, DaySchedule> | null;
 }
 
 const DIAS = [
-  { num: 1, label: "Lunes", short: "Lu" },
-  { num: 2, label: "Martes", short: "Ma" },
+  { num: 1, label: "Lunes",     short: "Lu" },
+  { num: 2, label: "Martes",    short: "Ma" },
   { num: 3, label: "Miércoles", short: "Mi" },
-  { num: 4, label: "Jueves", short: "Ju" },
-  { num: 5, label: "Viernes", short: "Vi" },
-  { num: 6, label: "Sábado", short: "Sa" },
-  { num: 7, label: "Domingo", short: "Do" },
+  { num: 4, label: "Jueves",    short: "Ju" },
+  { num: 5, label: "Viernes",   short: "Vi" },
+  { num: 6, label: "Sábado",    short: "Sa" },
+  { num: 7, label: "Domingo",   short: "Do" },
 ];
+
+const DEFAULT_APERTURA = "09:00";
+const DEFAULT_CIERRE   = "18:00";
+
+function buildDefaultSchedule(dias: number[]): Record<number, DaySchedule> {
+  return Object.fromEntries(dias.map((d) => [d, { apertura: DEFAULT_APERTURA, cierre: DEFAULT_CIERRE }]));
+}
 
 export default function ProviderProfilePage() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [form, setForm] = useState({
     nombreLocal: "",
-    horarioApertura: "",
-    horarioCierre: "",
     diasAtencion: [1, 2, 3, 4, 5] as number[],
+    horariosPorDia: buildDefaultSchedule([1, 2, 3, 4, 5]) as Record<number, DaySchedule>,
   });
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
+  const [saved,  setSaved]  = useState(false);
+  const [error,  setError]  = useState("");
 
   useEffect(() => {
     api.get<ProviderProfile>("/profile").then((data) => {
       setProfile(data);
-      setForm({
-        nombreLocal: data.nombreLocal ?? "",
-        horarioApertura: data.horarioApertura ?? "09:00",
-        horarioCierre: data.horarioCierre ?? "18:00",
-        diasAtencion: data.diasAtencion ?? [1, 2, 3, 4, 5],
+      const dias = data.diasAtencion ?? [1, 2, 3, 4, 5];
+      const horariosPorDia: Record<number, DaySchedule> =
+        data.horariosPorDia
+          ? Object.fromEntries(
+              Object.entries(data.horariosPorDia).map(([k, v]) => [Number(k), v])
+            )
+          : buildDefaultSchedule(dias);
+      dias.forEach((d) => {
+        if (!horariosPorDia[d]) {
+          horariosPorDia[d] = {
+            apertura: data.horarioApertura ?? DEFAULT_APERTURA,
+            cierre:   data.horarioCierre   ?? DEFAULT_CIERRE,
+          };
+        }
       });
+      setForm({ nombreLocal: data.nombreLocal ?? "", diasAtencion: dias, horariosPorDia });
     });
   }, []);
 
   const toggleDia = (num: number) => {
+    setForm((prev) => {
+      const activo = prev.diasAtencion.includes(num);
+      const nuevasDias = activo
+        ? prev.diasAtencion.filter((d) => d !== num)
+        : [...prev.diasAtencion, num].sort((a, b) => a - b);
+      const nuevosHorarios = { ...prev.horariosPorDia };
+      if (!activo && !nuevosHorarios[num]) {
+        nuevosHorarios[num] = { apertura: DEFAULT_APERTURA, cierre: DEFAULT_CIERRE };
+      }
+      return { ...prev, diasAtencion: nuevasDias, horariosPorDia: nuevosHorarios };
+    });
+  };
+
+  const setDaySchedule = (dia: number, field: keyof DaySchedule, value: string) => {
     setForm((prev) => ({
       ...prev,
-      diasAtencion: prev.diasAtencion.includes(num)
-        ? prev.diasAtencion.filter((d) => d !== num)
-        : [...prev.diasAtencion, num].sort(),
+      horariosPorDia: {
+        ...prev.horariosPorDia,
+        [dia]: { ...prev.horariosPorDia[dia], [field]: value },
+      },
     }));
   };
 
@@ -62,8 +96,27 @@ export default function ProviderProfilePage() {
     setSaving(true);
     setError("");
     setSaved(false);
+
+    for (const d of form.diasAtencion) {
+      const h = form.horariosPorDia[d];
+      if (h && h.cierre <= h.apertura) {
+        setError(`El horario de cierre del ${DIAS.find((x) => x.num === d)?.label} debe ser posterior al de apertura.`);
+        setSaving(false);
+        return;
+      }
+    }
+
     try {
-      const updated = await api.put<ProviderProfile>("/profile", form);
+      const horariosFiltrados = Object.fromEntries(
+        form.diasAtencion
+          .filter((d) => form.horariosPorDia[d])
+          .map((d) => [d, form.horariosPorDia[d]])
+      );
+      const updated = await api.put<ProviderProfile>("/profile", {
+        nombreLocal: form.nombreLocal,
+        diasAtencion: form.diasAtencion,
+        horariosPorDia: horariosFiltrados,
+      });
       setProfile(updated);
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -76,8 +129,7 @@ export default function ProviderProfilePage() {
 
   const diasLabel = () => {
     if (form.diasAtencion.length === 0) return "Sin días configurados";
-    const nombres = form.diasAtencion.map((d) => DIAS.find((x) => x.num === d)?.short ?? "");
-    return nombres.join(" · ");
+    return form.diasAtencion.map((d) => DIAS.find((x) => x.num === d)?.short ?? "").join(" · ");
   };
 
   return (
@@ -88,7 +140,7 @@ export default function ProviderProfilePage() {
       <div className="row g-4">
 
         {/* Account details */}
-        <div className="col-12 col-md-6">
+        <div className="col-12 col-md-5">
           <div className="card border-0 shadow-sm h-100">
             <div className="card-header bg-white border-bottom d-flex align-items-center gap-2 py-3">
               <span style={{ fontSize: 18 }}>👤</span>
@@ -111,24 +163,18 @@ export default function ProviderProfilePage() {
                     display: "inline-flex", alignItems: "center", gap: 4,
                     fontSize: 11, fontWeight: 500, color: "#0f6e56",
                     background: "#e1f5ee", borderRadius: 20, padding: "2px 9px", marginTop: 4,
-                  }}>
-                    ✓ Cuenta verificada
-                  </span>
+                  }}>✓ Cuenta verificada</span>
                 </div>
               </div>
-
               {[
                 { label: "Nombre", value: user?.nombre ?? "", icon: "👤" },
-                { label: "Email", value: user?.username ?? "", icon: "✉️" },
-                { label: "Rubro", value: user?.rubro ?? "", icon: "🏷️" },
+                { label: "Email",  value: user?.username ?? "", icon: "✉️" },
+                { label: "Rubro",  value: user?.rubro ?? "", icon: "🏷️" },
               ].map(({ label, value, icon }) => (
                 <div className="mb-3" key={label}>
-                  <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
-                    {label}
-                  </label>
+                  <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>{label}</label>
                   <div className="form-control bg-light border d-flex align-items-center gap-2" style={{ fontSize: 14, color: "#2d3340" }}>
-                    <span style={{ fontSize: 14 }}>{icon}</span>
-                    {value}
+                    <span style={{ fontSize: 14 }}>{icon}</span>{value}
                   </div>
                 </div>
               ))}
@@ -136,8 +182,8 @@ export default function ProviderProfilePage() {
           </div>
         </div>
 
-        {/* Local details */}
-        <div className="col-12 col-md-6">
+        {/* Store details */}
+        <div className="col-12 col-md-7">
           <div className="card border-0 shadow-sm h-100">
             <div className="card-header bg-white border-bottom d-flex align-items-center gap-2 py-3">
               <span style={{ fontSize: 18 }}>🏪</span>
@@ -145,6 +191,7 @@ export default function ProviderProfilePage() {
             </div>
             <div className="card-body d-flex flex-column">
 
+              {/* Name of the store */}
               <div className="mb-3">
                 <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
                   Nombre del local
@@ -159,39 +206,12 @@ export default function ProviderProfilePage() {
                 />
               </div>
 
+              {/* Days and times per day */}
               <div className="mb-3">
                 <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
-                  Horario de atención
+                  Días y horarios de atención
                 </label>
-                <div className="row g-2">
-                  <div className="col-6">
-                    <label className="form-label small text-muted" style={{ fontSize: 12 }}>Apertura</label>
-                    <input
-                      type="time"
-                      className="form-control"
-                      value={form.horarioApertura}
-                      onChange={(e) => setForm({ ...form, horarioApertura: e.target.value })}
-                      style={{ fontSize: 14 }}
-                    />
-                  </div>
-                  <div className="col-6">
-                    <label className="form-label small text-muted" style={{ fontSize: 12 }}>Cierre</label>
-                    <input
-                      type="time"
-                      className="form-control"
-                      value={form.horarioCierre}
-                      onChange={(e) => setForm({ ...form, horarioCierre: e.target.value })}
-                      style={{ fontSize: 14 }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
-                  Días de atención
-                </label>
-                <div className="d-flex flex-wrap gap-2">
+                <div className="d-flex flex-wrap gap-2 mb-3">
                   {DIAS.map(({ num, label }) => {
                     const selected = form.diasAtencion.includes(num);
                     return (
@@ -200,15 +220,12 @@ export default function ProviderProfilePage() {
                         type="button"
                         onClick={() => toggleDia(num)}
                         style={{
-                          padding: "5px 12px",
-                          borderRadius: 20,
-                          fontSize: 13,
+                          padding: "5px 12px", borderRadius: 20, fontSize: 13,
                           fontWeight: selected ? 500 : 400,
                           border: selected ? "1.5px solid #2a9d8f" : "1.5px solid #dee2e6",
                           background: selected ? "#e1f5ee" : "white",
                           color: selected ? "#0f6e56" : "#6c757d",
-                          cursor: "pointer",
-                          transition: "all .15s",
+                          cursor: "pointer", transition: "all .15s",
                         }}
                       >
                         {label}
@@ -216,15 +233,48 @@ export default function ProviderProfilePage() {
                     );
                   })}
                 </div>
+
+                {/* Schedule of active days */}
+                {form.diasAtencion.length > 0 && (
+                  <div className="d-flex flex-column gap-2">
+                    {form.diasAtencion.map((num) => {
+                      const dia = DIAS.find((d) => d.num === num)!;
+                      const h = form.horariosPorDia[num] ?? { apertura: DEFAULT_APERTURA, cierre: DEFAULT_CIERRE };
+                      const invalido = h.cierre <= h.apertura;
+                      return (
+                        <div key={num} className="d-flex align-items-center gap-2 p-2 rounded" style={{ background: "#f8f9fa", border: "1px solid #e9ecef" }}>
+                          <span style={{ width: 80, fontSize: 13, fontWeight: 500, color: "#1a3a4a", flexShrink: 0 }}>
+                            {dia.label}
+                          </span>
+                          <input
+                            type="time"
+                            className="form-control form-control-sm"
+                            value={h.apertura}
+                            onChange={(e) => setDaySchedule(num, "apertura", e.target.value)}
+                            style={{ maxWidth: 110, borderColor: invalido ? "#dc3545" : undefined }}
+                          />
+                          <span style={{ fontSize: 12, color: "#9ba3ac" }}>–</span>
+                          <input
+                            type="time"
+                            className="form-control form-control-sm"
+                            value={h.cierre}
+                            onChange={(e) => setDaySchedule(num, "cierre", e.target.value)}
+                            style={{ maxWidth: 110, borderColor: invalido ? "#dc3545" : undefined }}
+                          />
+                          {invalido && (
+                            <span style={{ fontSize: 11, color: "#dc3545", flexShrink: 0 }}>Cierre &gt; apertura</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Preview */}
               <div style={{
-                background: "#f8f9fa",
-                border: "1px dashed #dee2e6",
-                borderRadius: 8,
-                padding: "12px 14px",
-                marginBottom: 16,
+                background: "#f8f9fa", border: "1px dashed #dee2e6",
+                borderRadius: 8, padding: "12px 14px", marginBottom: 16,
               }}>
                 <div style={{ fontSize: 11, fontWeight: 500, color: "#9ba3ac", textTransform: "uppercase", letterSpacing: ".6px", marginBottom: 8 }}>
                   Vista previa en página pública
@@ -237,25 +287,25 @@ export default function ProviderProfilePage() {
                   </span>
                 </div>
                 <div className="d-flex align-items-center gap-2 mb-1" style={{ fontSize: 13, color: "#5c6470" }}>
-                  <span>🕒</span>
-                  <span style={{ color: "#9ba3ac" }}>Horario:</span>
-                  <span className="fw-medium" style={{ color: "#1a3a4a" }}>
-                    {form.horarioApertura && form.horarioCierre
-                      ? `${form.horarioApertura} – ${form.horarioCierre} hs`
-                      : <span style={{ color: "#ccc", fontStyle: "italic" }}>sin horario</span>}
-                  </span>
-                </div>
-                <div className="d-flex align-items-start gap-2" style={{ fontSize: 13, color: "#5c6470" }}>
                   <span>📅</span>
                   <span style={{ color: "#9ba3ac" }}>Días:</span>
-                  <span className="fw-medium" style={{ color: "#1a3a4a" }}>
-                    {diasLabel()}
-                  </span>
+                  <span className="fw-medium" style={{ color: "#1a3a4a" }}>{diasLabel()}</span>
                 </div>
+                {form.diasAtencion.length > 0 && (
+                  <div style={{ fontSize: 12, color: "#5c6470", marginTop: 4, paddingLeft: 20 }}>
+                    {form.diasAtencion.map((num) => {
+                      const dia = DIAS.find((d) => d.num === num)!;
+                      const h = form.horariosPorDia[num];
+                      return h ? (
+                        <div key={num}>{dia.short}: {h.apertura} – {h.cierre} hs</div>
+                      ) : null;
+                    })}
+                  </div>
+                )}
               </div>
 
-              {error && <Alert variant="danger" className="py-2 small">{error}</Alert>}
-              {saved && <Alert variant="success" className="py-2 small">✓ Perfil guardado correctamente.</Alert>}
+              {error  && <Alert variant="danger"  className="py-2 small">{error}</Alert>}
+              {saved  && <Alert variant="success" className="py-2 small">✓ Perfil guardado correctamente.</Alert>}
 
               <button
                 className="btn btn-primary w-100 mt-auto"

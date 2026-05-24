@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import EmailSentNotice from "@/components/EmailSentNotice/EmailSentNotice";
 import { useAuth } from "@/models/auth/AuthContext";
 
 export default function ClientSignupForm() {
@@ -41,27 +42,7 @@ export default function ClientSignupForm() {
 
   if (success) {
     const loginQuery = searchParams.toString() ? `?${searchParams.toString()}` : "";
-    return (
-      <div className="w-100 text-center" style={{ maxWidth: 420 }}>
-        <div style={{ fontSize: 56, marginBottom: 16 }}>📬</div>
-        <h2 style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-2">
-          Revisá tu email
-        </h2>
-        <p style={{ fontSize: 14, color: "var(--pt-gray-500)", lineHeight: 1.6 }} className="mb-4">
-          Te enviamos un mail a <strong>{form.email}</strong> con un link para confirmar tu cuenta. Hacé clic en
-          el botón del mail para activarla.
-        </p>
-        <p style={{ fontSize: 13, color: "var(--pt-gray-500)" }}>
-          ¿Ya confirmaste?{" "}
-          <Link
-            to={`/cliente/login${loginQuery}`}
-            style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}
-          >
-            Iniciá sesión
-          </Link>
-        </p>
-      </div>
-    );
+    return <EmailSentNotice email={form.email} loginTo={`/cliente/login${loginQuery}`} />;
   }
 
   return (

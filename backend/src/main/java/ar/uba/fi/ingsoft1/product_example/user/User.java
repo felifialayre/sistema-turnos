@@ -54,6 +54,9 @@ public class User implements UserDetails, UserCredentials {
     @Column(length = 20)
     private String diasAtencion;
 
+    @Column(length = 500)
+    private String horariosPorDia;
+
     @Column(unique = true)
     private String telegramToken;
 
