@@ -64,6 +64,7 @@ public class SecurityConfig {
                         .requestMatchers("/products/**").authenticated()
                         .requestMatchers("/catalog-services", "/catalog-services/**").authenticated()
                         .requestMatchers("/employees", "/employees/**").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers("/clients", "/clients/**").hasRole(UserRole.ADMIN.toString())
                         .anyRequest().denyAll())
                 .sessionManagement(sessionManager -> sessionManager
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
