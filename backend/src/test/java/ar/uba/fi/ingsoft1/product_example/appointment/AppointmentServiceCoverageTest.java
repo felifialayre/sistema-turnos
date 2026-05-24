@@ -54,6 +54,9 @@ public class AppointmentServiceCoverageTest {
     @Mock
     private BlockedTimeRangeRepository blockedTimeRangeRepository;
 
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 

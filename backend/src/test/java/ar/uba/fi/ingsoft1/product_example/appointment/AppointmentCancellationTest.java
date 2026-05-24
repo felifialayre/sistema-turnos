@@ -35,6 +35,9 @@ public class AppointmentCancellationTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 

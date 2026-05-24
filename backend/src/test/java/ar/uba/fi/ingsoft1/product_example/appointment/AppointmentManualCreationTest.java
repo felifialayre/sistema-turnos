@@ -57,6 +57,9 @@ public class AppointmentManualCreationTest {
     @Mock
     private BlockedTimeRangeRepository blockedTimeRangeRepository;
 
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 

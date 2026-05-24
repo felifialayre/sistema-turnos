@@ -1,0 +1,156 @@
+package ar.uba.fi.ingsoft1.product_example.appointment;
+
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AppointmentServiceHoldTest {
+
+    @Mock private AppointmentRepository appointmentRepository;
+    @Mock private CatalogServiceRepository catalogServiceRepository;
+    @Mock private EmployeeRepository employeeRepository;
+    @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
+    @Mock private ScheduleConfigRepository scheduleConfigRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private BlockedDayRepository blockedDayRepository;
+    @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    @Mock private SlotHoldRepository slotHoldRepository;
+
+    private AppointmentService appointmentService;
+
+    private User provider;
+    private CatalogService service;
+    private Employee employee;
+    private LocalDate date;
+    private int dayOfWeek;
+
+    @BeforeEach
+    void setUp() {
+        appointmentService = new AppointmentService(
+                appointmentRepository, blockedDayRepository, blockedTimeRangeRepository,
+                catalogServiceRepository, scheduleConfigRepository, userRepository,
+                employeeRepository, availabilityRepository, slotHoldRepository, null);
+
+        date = LocalDate.now().plusDays(3);
+        dayOfWeek = date.getDayOfWeek().getValue();
+
+        provider = new User();
+        provider.setId(1L);
+
+        service = new CatalogService();
+        service.setId(10L);
+        service.setDurationMinutes(30);
+        service.setActive(true);
+        service.setUser(provider);
+
+        employee = new Employee();
+        employee.setId(100L);
+        employee.setUser(provider);
+        employee.setActive(true);
+        employee.setDeleted(false);
+        HashSet<CatalogService> assigned = new HashSet<>();
+        assigned.add(service);
+        employee.setAssignedServices(assigned);
+
+        lenient().when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        lenient().when(employeeRepository.findById(100L)).thenReturn(Optional.of(employee));
+        lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee))
+                .thenReturn(List.of(new EmployeeAvailabilityConfig(
+                        1L, employee, dayOfWeek, true, LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null)));
+        lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(List.of(new ScheduleConfig(
+                        1L, service, dayOfWeek, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0)));
+    }
+
+    @Test
+    void availableSlotsHideSlotHeldByAnotherClient() {
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
+                .thenReturn(List.of(hold("other", LocalTime.of(10, 0), LocalTime.of(10, 30))));
+
+        List<String> slots = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L);
+
+        assertTrue(slots.contains("09:00"));
+        assertFalse(slots.contains("10:00"), "A held slot must not be offered to other clients");
+    }
+
+    @Test
+    void ownHoldStaysAvailableWhenExcludedByToken() {
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
+                .thenReturn(List.of(hold("mine", LocalTime.of(10, 0), LocalTime.of(10, 30))));
+
+        List<String> slots = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L, "mine");
+
+        assertTrue(slots.contains("10:00"), "The client's own held slot stays selectable when going back");
+    }
+
+    @Test
+    void createPublicAppointmentConsumesValidHold() {
+        SlotHold hold = hold("tok", LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(slotHoldRepository.findByToken("tok")).thenReturn(Optional.of(hold));
+        when(appointmentRepository.existsOverlappingEmployeeSlot(any(), any(), any(), any(), any()))
+                .thenReturn(false);
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> {
+            Appointment saved = i.getArgument(0);
+            saved.setId(500L);
+            return saved;
+        });
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null);
+
+        AppointmentDTO result = appointmentService.createPublicAppointment(provider, dto, "tok");
+
+        assertNotNull(result);
+        verify(appointmentRepository).save(any(Appointment.class));
+        verify(slotHoldRepository).delete(hold);
+    }
+
+    @Test
+    void createPublicAppointmentRejectsExpiredHold() {
+        SlotHold expired = hold("tok", LocalTime.of(10, 0), LocalTime.of(10, 30));
+        expired.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        when(slotHoldRepository.findByToken("tok")).thenReturn(Optional.of(expired));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
+
+        assertEquals(HttpStatus.GONE, ex.getStatusCode());
+        verify(slotHoldRepository).delete(expired);
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    private SlotHold hold(String token, LocalTime start, LocalTime end) {
+        LocalDateTime now = LocalDateTime.now();
+        return new SlotHold(provider, employee, service, date, start, end, token, now.plusMinutes(10), now);
+    }
+}
