@@ -17,6 +17,26 @@ export default function ClientSignupForm() {
   const passValid = form.password.length >= 8;
   const nombreValid = form.nombre.trim().length > 0;
 
+  const calculateStrength = (pass: string) => {
+    let score = 0;
+    if (!pass) return 0;
+    if (pass.length >= 8) score += 25;
+    if (pass.match(/[A-Z]/)) score += 25;
+    if (pass.match(/[0-9]/)) score += 25;
+    if (pass.match(/[^A-Za-z0-9]/)) score += 25;
+    return score;
+  };
+
+  const strengthScore = calculateStrength(form.password);
+  let strengthColor = "var(--gray-200)";
+  let strengthLabel = "";
+  if (form.password.length > 0) {
+    if (strengthScore <= 25) { strengthColor = "var(--error)"; strengthLabel = "Débil"; }
+    else if (strengthScore <= 50) { strengthColor = "#f59e0b"; strengthLabel = "Regular"; }
+    else if (strengthScore <= 75) { strengthColor = "var(--pt-teal)"; strengthLabel = "Buena"; }
+    else { strengthColor = "#0f6e56"; strengthLabel = "Fuerte"; }
+  }
+
   const setField = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const onSubmit = async (event: FormEvent) => {
@@ -118,6 +138,25 @@ export default function ClientSignupForm() {
         {touched && !passValid && (
           <div className="text-danger mt-1" style={{ fontSize: "0.875em" }}>
             La contraseña debe tener al menos 8 caracteres.
+          </div>
+        )}
+        {form.password.length > 0 && (
+          <div className="mt-2">
+            <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: 11, color: "var(--pt-gray-500)" }}>
+              <span>Seguridad de la contraseña</span>
+              <span style={{ color: strengthColor, fontWeight: 600 }}>{strengthLabel}</span>
+            </div>
+            <div className="progress" style={{ height: 6, backgroundColor: "var(--pt-gray-200)" }}>
+              <div
+                className="progress-bar"
+                role="progressbar"
+                style={{
+                  width: `${strengthScore}%`,
+                  backgroundColor: strengthColor,
+                  transition: "width 0.3s ease, background-color 0.3s ease"
+                }}
+              />
+            </div>
           </div>
         )}
       </div>
