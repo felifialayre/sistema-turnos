@@ -47,6 +47,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByClientEmailOrderByDateDescStartTimeDesc(String clientEmail);
 
+    List<Appointment> findByProvider(User provider);
+
     @Query("""
         SELECT COUNT(a) > 0 FROM Appointment a
         WHERE a.provider = :provider
