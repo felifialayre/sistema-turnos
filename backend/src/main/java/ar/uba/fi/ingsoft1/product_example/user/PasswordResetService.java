@@ -59,6 +59,10 @@ public class PasswordResetService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Usuario no encontrado."));
 
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La nueva contraseña no puede ser igual a la actual.");
+        }
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setFailedAttempts(0);
         user.setLockUntil(null);

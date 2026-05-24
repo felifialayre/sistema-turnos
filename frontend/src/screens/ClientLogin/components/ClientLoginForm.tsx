@@ -132,9 +132,9 @@ export default function ClientLoginForm() {
       </div>
 
       <div style={{ textAlign: "right", marginBottom: 24 }}>
-        <a href="#" style={{ fontSize: 13, color: "var(--pt-teal)", textDecoration: "none" }}>
+        <Link to="/cliente/forgot-password" style={{ fontSize: 13, color: "var(--pt-teal)", textDecoration: "none" }}>
           ¿Olvidaste tu contraseña?
-        </a>
+        </Link>
       </div>
 
       <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" disabled={loading || blocked}>
