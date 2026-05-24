@@ -2,6 +2,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { ApiError } from "@/services/apiClient";
+
+const MAX_ATTEMPTS = 5;
 
 export default function ClientLoginForm() {
   const navigate = useNavigate();
@@ -12,6 +15,7 @@ export default function ClientLoginForm() {
   const [touched, setTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [attempts, setAttempts] = useState(0);
 
   useEffect(() => {
     if (!user || user.role !== "USER") return;
@@ -22,12 +26,13 @@ export default function ClientLoginForm() {
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const passwordValid = password.length >= 8;
+  const blocked = attempts >= MAX_ATTEMPTS;
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
     setError("");
-    if (!emailValid || !passwordValid) return;
+    if (!emailValid || !passwordValid || blocked) return;
 
     try {
       const loggedUser = await login(email, password);
@@ -37,7 +42,25 @@ export default function ClientLoginForm() {
         return;
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
+      if (err instanceof ApiError) {
+        if (err.status === 423) {
+          setError("La cuenta se encuentra bloqueada por varios intentos fallidos. Intentá más tarde.");
+          setAttempts(MAX_ATTEMPTS);
+        } else if (err.status === 401) {
+          const match = err.message?.match(/Intento (\d+) de 5/);
+          const realAttempts = match ? parseInt(match[1]) : attempts + 1;
+          setAttempts(realAttempts);
+          if (realAttempts >= MAX_ATTEMPTS) {
+            setError("Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar.");
+          } else {
+            setError("Email o contraseña incorrectos.");
+          }
+        } else {
+          setError(err.message ?? "Email o contraseña incorrectos.");
+        }
+      } else {
+        setError("Email o contraseña incorrectos.");
+      }
     }
   };
 
@@ -55,6 +78,12 @@ export default function ClientLoginForm() {
           Registrate gratis
         </Link>
       </p>
+
+      {error && (
+        <div className="alert alert-danger py-2 mb-3" role="alert" style={{ fontSize: 13 }}>
+          {error}
+        </div>
+      )}
 
       <div className="mb-3">
         <label className="form-label fw-medium" style={{ fontSize: 12 }}>Email</label>
@@ -103,20 +132,20 @@ export default function ClientLoginForm() {
       </div>
 
       <div style={{ textAlign: "right", marginBottom: 24 }}>
-        <Link to="/cliente/forgot-password" style={{ fontSize: 13, color: "var(--pt-teal)", textDecoration: "none" }}>
+        <a href="#" style={{ fontSize: 13, color: "var(--pt-teal)", textDecoration: "none" }}>
           ¿Olvidaste tu contraseña?
-        </Link>
+        </a>
       </div>
 
-      {error && (
-        <div className="alert alert-danger py-2" role="alert" style={{ fontSize: 13 }}>
-          {error}
-        </div>
-      )}
-
-      <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" disabled={loading}>
+      <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" disabled={loading || blocked}>
         {loading ? "Ingresando..." : "Iniciar sesión"}
       </button>
+
+      {attempts > 0 && !blocked && (
+        <p className="mt-3 mb-0" style={{ fontSize: 12, color: "var(--pt-gray-500)" }}>
+          Intentos fallidos: {attempts}/{MAX_ATTEMPTS}
+        </p>
+      )}
     </form>
   );
 }
