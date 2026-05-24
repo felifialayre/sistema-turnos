@@ -29,6 +29,8 @@ export interface PublicBookingDraft {
   clientEmail?: string;
   clientPhone?: string;
   telegramChatId?: number;
+  holdToken?: string;
+  holdExpiresAt?: string;
 }
 
 const KEY = "turnosapp_public_booking_provider";
@@ -59,4 +61,11 @@ export function readPublicBookingDraft(): PublicBookingDraft {
   } catch {
     return {};
   }
+}
+
+export function clearPublicBookingHold() {
+  const draft = readPublicBookingDraft();
+  delete draft.holdToken;
+  delete draft.holdExpiresAt;
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 }

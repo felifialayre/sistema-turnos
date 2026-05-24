@@ -7,9 +7,10 @@ interface Args {
   serviceId: number | undefined;
   date: string;
   employeeId: number | null | undefined;
+  holdToken?: string;
 }
 
-export function usePublicAvailableSlots({ slug, serviceId, date, employeeId }: Args) {
+export function usePublicAvailableSlots({ slug, serviceId, date, employeeId, holdToken }: Args) {
   const [slots, setSlots] = useState<string[]>([]);
   const [activeDays, setActiveDays] = useState<number[]>([]); // 0=dom, 1=lun ... 6=sab
   const [loading, setLoading] = useState(false);
@@ -28,6 +29,7 @@ export function usePublicAvailableSlots({ slug, serviceId, date, employeeId }: A
 
     const params = new URLSearchParams({ serviceId: String(serviceId), date });
     if (employeeId) params.set("employeeId", String(employeeId));
+    if (holdToken) params.set("holdToken", holdToken);
 
     setLoading(true);
     setError(null);
@@ -41,7 +43,7 @@ export function usePublicAvailableSlots({ slug, serviceId, date, employeeId }: A
         setError(`Error al cargar horarios: ${msg}`);
       })
       .finally(() => setLoading(false));
-  }, [slug, serviceId, date, employeeId]);
+  }, [slug, serviceId, date, employeeId, holdToken]);
 
   return { slots, activeDays, loading, error };
 }

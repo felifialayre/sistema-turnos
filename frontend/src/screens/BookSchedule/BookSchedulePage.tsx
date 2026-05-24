@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import BookingSelectionSidebar from "@/components/PublicLayout/BookingSelectionSidebar";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import StepBar from "@/components/PublicLayout/StepBar";
 import WizardHeader from "@/components/PublicLayout/WizardHeader";
 import { readPublicBookingDraft, readPublicBookingProvider, savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
+import { publicBookingApi } from "@/services/publicBookingApi";
 
 import { usePublicAvailableSlots } from "./hooks/usePublicAvailableSlots";
 import MonthCalendar from "./components/MonthCalendar";
@@ -19,8 +20,12 @@ function toLocalIso(date: Date): string {
 }
 
 export default function BookSchedulePage() {
+  const navigate = useNavigate();
   const provider = readPublicBookingProvider();
   const draft = readPublicBookingDraft();
+
+  const [holding, setHolding] = useState(false);
+  const [holdError, setHoldError] = useState("");
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -66,6 +71,7 @@ export default function BookSchedulePage() {
     serviceId: draft.serviceId,
     date: selectedDateIso,
     employeeId: draft.employeeId,
+    holdToken: draft.holdToken,
   });
 
   const isDateActive = (day: number): boolean => {
@@ -86,8 +92,39 @@ export default function BookSchedulePage() {
   const servicePrice = draft.servicePrice ?? (provider?.services[0] ? `$${provider.services[0].price}` : undefined);
   const employeeName = draft.employeeName ?? "Cualquier disponible";
 
-  const onContinue = () => {
-    savePublicBookingDraft({ date: selectedDateIso, dateLabel: selectedDateLabel, time });
+  const onContinue = async () => {
+    if (!time || !provider?.slug || !draft.serviceId || holding) return;
+
+    setHolding(true);
+    setHoldError("");
+    try {
+      if (draft.holdToken) {
+        await publicBookingApi.releaseHold(provider.slug, draft.holdToken).catch(() => {});
+      }
+
+      const hold = await publicBookingApi.createHold(provider.slug, {
+        catalogServiceId: draft.serviceId,
+        employeeId: draft.employeeId ?? null,
+        date: selectedDateIso,
+        startTime: time,
+      });
+
+      const holdExpiresAt = new Date(Date.now() + hold.expiresInSeconds * 1000).toISOString();
+      savePublicBookingDraft({
+        date: selectedDateIso,
+        dateLabel: selectedDateLabel,
+        time,
+        employeeId: hold.employeeId ?? draft.employeeId ?? null,
+        holdToken: hold.token,
+        holdExpiresAt,
+      });
+      navigate("/reservar/datos");
+    } catch (err) {
+      setTime("");
+      setHoldError(err instanceof Error ? err.message : "Ese horario ya no está disponible. Elegí otro.");
+    } finally {
+      setHolding(false);
+    }
   };
 
   return (
@@ -132,14 +169,21 @@ export default function BookSchedulePage() {
               <TimeSlots slots={slotsForDisplay} selected={time} onSelect={setTime} />
             )}
 
-            <Link
-              to="/reservar/datos"
+            {holdError && (
+              <div className="alert alert-danger py-2" role="alert" style={{ fontSize: 13, marginTop: 16 }}>
+                {holdError}
+              </div>
+            )}
+
+            <button
+              type="button"
               onClick={onContinue}
+              disabled={!time || holding}
               className="pt-btn pt-btn-primary pt-btn-lg"
-              style={{ marginTop: 20, width: "100%", pointerEvents: time ? "auto" : "none", opacity: time ? 1 : 0.5 }}
+              style={{ marginTop: 20, width: "100%", opacity: time && !holding ? 1 : 0.5 }}
             >
-              Continuar →
-            </Link>
+              {holding ? "Reservando horario..." : "Continuar →"}
+            </button>
           </div>
 
           <BookingSelectionSidebar

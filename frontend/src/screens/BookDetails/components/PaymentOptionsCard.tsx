@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { readPublicBookingDraft, readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
-import { api } from "@/services/apiClient";
+import { clearPublicBookingHold, readPublicBookingDraft, readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
+import { api, ApiError } from "@/services/apiClient";
 
 export type PaymentMode = "deposit" | "full" | "onsite";
 
@@ -53,8 +53,9 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
       const storedChatId = localStorage.getItem("temp_telegram_chat_id");
       const chatId = storedChatId ? parseInt(storedChatId, 10) : undefined;
 
+      const holdQuery = draft.holdToken ? `?holdToken=${encodeURIComponent(draft.holdToken)}` : "";
       await api.post(
-        `/public/providers/${provider.slug}/appointments`,
+        `/public/providers/${provider.slug}/appointments${holdQuery}`,
         {
           catalogServiceId: draft.serviceId,
           employeeId: draft.employeeId ?? null,
@@ -73,9 +74,15 @@ export default function PaymentOptionsCard({ selected: _selected, onSelect: _onS
       if (storedChatId) {
         localStorage.removeItem("temp_telegram_chat_id");
       }
-      
+
+      clearPublicBookingHold();
       navigate("/reserva/confirmada", { replace: true });
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 410 || err.status === 409)) {
+        clearPublicBookingHold();
+        navigate("/reservar/horario", { replace: true });
+        return;
+      }
       setError(err instanceof Error ? err.message : "No se pudo confirmar la reserva.");
     } finally {
       setSubmitting(false);
