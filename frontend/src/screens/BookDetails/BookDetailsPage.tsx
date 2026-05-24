@@ -30,10 +30,10 @@ export default function BookDetailsPage() {
   const remaining = useSlotHoldCountdown(draft.holdExpiresAt, handleExpire);
 
   useEffect(() => {
-    if (!draft.holdToken || !draft.holdExpiresAt) {
+    if (!expired && (!draft.holdToken || !draft.holdExpiresAt)) {
       navigate("/reservar/horario", { replace: true });
     }
-  }, [draft.holdToken, draft.holdExpiresAt, navigate]);
+  }, [expired, draft.holdToken, draft.holdExpiresAt, navigate]);
 
   useEffect(() => {
     if (!provider?.slug || !draft.holdToken) return;
