@@ -31,6 +31,10 @@ import CancelAppointmentPage from "@/screens/CancelAppointment/CancelAppointment
 import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPage";
 import OnboardingPage from "@/screens/Onboarding/OnboardingPage";
 import ProviderProfilePage from "@/screens/ProviderProfile/ProviderProfilePage";
+import ForgotPasswordPage from "@/screens/ForgotPassword/ForgotPasswordPage";
+import ResetPasswordPage from "@/screens/ResetPassword/ResetPasswordPage";
+import ClientForgotPasswordPage from "@/screens/ClientForgotPassword/ClientForgotPasswordPage";
+import ClientResetPasswordPage from "@/screens/ClientResetPassword/ClientResetPasswordPage";
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -67,6 +71,10 @@ export default function Navigation() {
       <Route path="/cliente/login" element={<ClientLogin />} />
       <Route path="/cliente/registro" element={<ClientSignup />} />
       <Route path="/cliente/perfil" element={<ClientProfile />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/cliente/forgot-password" element={<ClientForgotPasswordPage />} />
+      <Route path="/cliente/reset-password" element={<ClientResetPasswordPage />} />
       <Route path="/reservar/servicio" element={<BookService />} />
       <Route path="/reservar/empleado" element={<BookEmployee />} />
       <Route path="/reservar/horario" element={<BookSchedule />} />

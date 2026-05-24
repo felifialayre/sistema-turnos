@@ -48,6 +48,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/confirm").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/forgot-password").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/brands").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.POST, "/products").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.DELETE, "/products").hasRole(UserRole.ADMIN.toString())

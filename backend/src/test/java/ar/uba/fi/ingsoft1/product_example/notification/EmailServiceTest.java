@@ -25,10 +25,11 @@ class EmailServiceTest {
     private EmailService emailService;
 
     private final String testApiUrl = "http://localhost:8080";
+    private final String testFrontendUrl = "http://localhost:5173";
 
     @BeforeEach
     void setUp() {
-        emailService = new EmailService(mailSender, testApiUrl);
+        emailService = new EmailService(mailSender, testApiUrl, testFrontendUrl);
         when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
     }
 

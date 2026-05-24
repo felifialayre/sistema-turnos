@@ -148,6 +148,11 @@ export default function LoginPage() {
                     La contraseña debe tener al menos 8 caracteres.
                   </div>
                 )}
+                <div className="text-end mt-1">
+                  <Link to="/forgot-password" style={{ fontSize: 13, color: "var(--gray-400)", textDecoration: "none" }}>
+                    ¿Olvidaste tu contraseña?
+                  </Link>
+                </div>
               </div>
 
               <button type="submit" className="btn-teal" disabled={loading || blocked}>
