@@ -42,7 +42,7 @@ export default function ClientsPage() {
         />
       </div>
 
-      <div className="card-soft p-0">
+      <div className="card-soft p-0 overflow-hidden border">
         <div className="table-responsive">
           <table className="table align-middle mb-0">
             <thead>
