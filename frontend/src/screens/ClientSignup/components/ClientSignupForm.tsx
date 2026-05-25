@@ -33,8 +33,8 @@ export default function ClientSignupForm() {
   if (form.password.length > 0) {
     if (strengthScore <= 25) { strengthColor = "var(--error)"; strengthLabel = "Débil"; }
     else if (strengthScore <= 50) { strengthColor = "#f59e0b"; strengthLabel = "Regular"; }
-    else if (strengthScore <= 75) { strengthColor = "var(--pt-teal)"; strengthLabel = "Buena"; }
-    else { strengthColor = "#0f6e56"; strengthLabel = "Fuerte"; }
+    else if (strengthScore <= 75) { strengthColor = "var(--teal-400)"; strengthLabel = "Buena"; }
+    else { strengthColor = "var(--teal-600)"; strengthLabel = "Fuerte"; }
   }
 
   const setField = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -70,15 +70,21 @@ export default function ClientSignupForm() {
       <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
         Crear cuenta
       </h2>
-      <p style={{ fontSize: 14, color: "var(--pt-gray-500)" }} className="mb-4">
+      <p style={{ fontSize: 14, color: "var(--gray-400)" }} className="mb-4">
         ¿Ya tenés cuenta?{" "}
         <Link
           to={`/cliente/login${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}
-          style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}
+          style={{ color: "var(--teal-400)", textDecoration: "none", fontWeight: 500 }}
         >
           Iniciá sesión
         </Link>
       </p>
+
+      {error && (
+        <div className="alert alert-danger py-2 mb-3" role="alert" style={{ fontSize: 13 }}>
+          {error}
+        </div>
+      )}
 
       <div className="row g-2 mb-3">
         <div className="col-6">
@@ -103,11 +109,11 @@ export default function ClientSignupForm() {
       </div>
 
       <div className="mb-3">
-        <label className="form-label fw-medium" style={{ fontSize: 12 }}>Email</label>
+        <label className="form-label fw-medium" style={{ fontSize: 12 }}>Correo electrónico</label>
         <input
           type="email"
           className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
-          placeholder="tu@email.com"
+          placeholder="usuario@mail.com"
           value={form.email}
           onChange={(e) => setField("email", e.target.value)}
         />
@@ -128,7 +134,7 @@ export default function ClientSignupForm() {
           <button
             type="button"
             className="btn btn-outline-secondary"
-            style={{ borderColor: "var(--pt-gray-200)", background: "#fff", color: "var(--pt-gray-600)", borderLeft: "none" }}
+            style={{ borderColor: "var(--gray-200)", background: "#fff", color: "var(--gray-400)", borderLeft: "none" }}
             onClick={() => setShowPassword(!showPassword)}
             tabIndex={-1}
           >
@@ -142,33 +148,23 @@ export default function ClientSignupForm() {
         )}
         {form.password.length > 0 && (
           <div className="mt-2">
-            <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: 11, color: "var(--pt-gray-500)" }}>
+            <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: 11, color: "var(--gray-400)" }}>
               <span>Seguridad de la contraseña</span>
               <span style={{ color: strengthColor, fontWeight: 600 }}>{strengthLabel}</span>
             </div>
-            <div className="progress" style={{ height: 6, backgroundColor: "var(--pt-gray-200)" }}>
+            <div className="progress" style={{ height: 6, backgroundColor: "var(--gray-200)" }}>
               <div
                 className="progress-bar"
                 role="progressbar"
-                style={{
-                  width: `${strengthScore}%`,
-                  backgroundColor: strengthColor,
-                  transition: "width 0.3s ease, background-color 0.3s ease"
-                }}
+                style={{ width: `${strengthScore}%`, backgroundColor: strengthColor, transition: "width 0.3s ease, background-color 0.3s ease" }}
               />
             </div>
           </div>
         )}
       </div>
 
-      {error && (
-        <div className="alert alert-danger py-2" role="alert" style={{ fontSize: 13 }}>
-          {error}
-        </div>
-      )}
-
-      <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" disabled={loading}>
-        {loading ? "Creando cuenta..." : "Crear cuenta y continuar"}
+      <button type="submit" className="btn-teal w-100" disabled={loading}>
+        {loading ? "Creando cuenta..." : "Crear cuenta"}
       </button>
     </form>
   );
