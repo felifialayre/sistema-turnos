@@ -66,7 +66,7 @@ class PublicProviderController {
         return scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service)
                 .stream()
                 .filter(c -> Boolean.TRUE.equals(c.getActive()))
-                .map(c -> c.getDayOfWeek() == 7 ? 0 : c.getDayOfWeek()) 
+                .map(c -> c.getDayOfWeek() == 7 ? 0 : c.getDayOfWeek())
                 .toList();
     }
 
@@ -119,7 +119,8 @@ class PublicProviderController {
                 provider.getHorarioApertura(),
                 provider.getHorarioCierre(),
                 dias,
-                horariosPorDia
+                horariosPorDia,
+                provider.getTransferAlias()
         );
     }
 
@@ -130,7 +131,7 @@ class PublicProviderController {
             @RequestParam Long serviceId
     ) {
         User provider = findProviderBySlug(slug);
-        
+
         return employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(emp -> emp.getAssignedServices().stream().anyMatch(s -> s.getId().equals(serviceId)))

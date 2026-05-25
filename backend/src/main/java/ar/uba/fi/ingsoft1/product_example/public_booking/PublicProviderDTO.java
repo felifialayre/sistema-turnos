@@ -14,7 +14,8 @@ record PublicProviderDTO(
         String horarioApertura,
         String horarioCierre,
         List<Integer> diasAtencion,
-        Map<Integer, DayScheduleDTO> horariosPorDia
+        Map<Integer, DayScheduleDTO> horariosPorDia,
+        String transferAlias
 ) {
     record DayScheduleDTO(String apertura, String cierre) {}
 }
