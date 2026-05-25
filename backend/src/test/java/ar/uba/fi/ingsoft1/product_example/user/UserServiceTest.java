@@ -1,24 +1,35 @@
 package ar.uba.fi.ingsoft1.product_example.user;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
-import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
-import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeService;
+import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
+import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 
 class UserServiceTest {
 
@@ -26,6 +37,7 @@ class UserServiceTest {
     private UserRepository userRepository;
     private BCryptPasswordEncoder passwordEncoder;
     private EmailService emailService;
+    private EmployeeService employeeService;
 
     private static final String USERNAME = "prestador@mail.com";
     private static final String PASSWORD = "password123";
@@ -34,27 +46,27 @@ class UserServiceTest {
 
     private String passwordHash;
 
-   @BeforeEach
+    @BeforeEach
     void setup() {
         passwordEncoder = new BCryptPasswordEncoder();
         passwordHash = passwordEncoder.encode(PASSWORD);
 
         userRepository = mock(UserRepository.class);
         emailService = mock(EmailService.class);
+        employeeService = mock(EmployeeService.class);
 
         when(userRepository.findByUsername(anyString())).thenReturn(Optional.empty());
-
         when(userRepository.findByUsername(USERNAME))
                 .thenReturn(Optional.of(new User(USERNAME, passwordHash, UserRole.USER)));
 
-        var key = "0".repeat(64);
         userService = new UserService(
-                new JwtService(key, 1L),
+                new JwtService("0".repeat(64), 3_600_000L),
                 passwordEncoder,
                 userRepository,
                 new RefreshTokenService(1L, 20, mock()),
                 emailService
         );
+        ReflectionTestUtils.setField(userService, "employeeService", employeeService);
     }
 
     @Test
@@ -227,10 +239,10 @@ class UserServiceTest {
     @Test
     void registrationGeneratesTelegramBotLinkAndToken() {
         var dto = new UserCreateDTO("telegram-test@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.ADMIN);
-        
+
         userService.createUser(dto);
 
-        verify(userRepository).save(argThat(user -> 
+        verify(userRepository).save(argThat(user ->
             user.getTelegramToken() != null &&
             user.getTelegramToken().length() == 8 &&
             user.getTelegramBotLink() != null &&
@@ -241,21 +253,135 @@ class UserServiceTest {
     @Test
     void registrationGeneratesPublicBookingUrl() {
         var dto = new UserCreateDTO("nuevo.prestador@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.ADMIN);
-        
+
         userService.createUser(dto);
 
-        verify(userRepository).save(argThat(user -> 
+        verify(userRepository).save(argThat(user ->
             user.getPublicBookingUrl() != null &&
             user.getPublicBookingUrl().endsWith("/p/nuevo.prestador")
         ));
     }
-    
+
     @Test
     void generatedLinksAreIncludedInConfirmationEmailToken() {
         var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.ADMIN);
-        
+
         userService.createUser(dto);
 
         verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString(), anyBoolean(), any());
+    }
+
+    @Test
+    void registerClientSendsConfirmationEmailWithIsClientTrue() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, "Juan", "P", "Cliente", UserRole.USER);
+        userService.createUser(dto);
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString(), eq(true), eq("Juan"));
+    }
+
+    @Test
+    void registerProviderSendsConfirmationEmailWithIsClientFalse() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, "Pedro", "G", "Peluquería", UserRole.ADMIN);
+        userService.createUser(dto);
+        verify(emailService).sendConfirmationEmail(eq("nuevo@mail.com"), anyString(), eq(false), eq("Pedro"));
+    }
+
+    @Test
+    void confirmUser_withRoleUser_doesNotActivateProviderProfile() {
+        User user = new User("nuevo@mail.com", passwordEncoder.encode(PASSWORD), UserRole.USER, "Juan", null, "Cliente");
+        user.setEnabled(false);
+        when(userRepository.findByUsername("nuevo@mail.com")).thenReturn(Optional.of(user));
+        JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
+        String token = jwt.createToken(new JwtUserDetails("nuevo@mail.com", UserRole.USER, "Cliente", "Juan"));
+
+        userService.confirmUser(token);
+
+        verify(employeeService, never()).activateProviderProfile(any(User.class));
+    }
+
+    @Test
+    void confirmUser_withRoleAdmin_callsActivateProviderProfile() {
+        User user = new User("nuevo@mail.com", passwordEncoder.encode(PASSWORD), UserRole.ADMIN, "Pedro", null, "Peluquería");
+        user.setEnabled(false);
+        when(userRepository.findByUsername("nuevo@mail.com")).thenReturn(Optional.of(user));
+        JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
+        String token = jwt.createToken(new JwtUserDetails("nuevo@mail.com", UserRole.ADMIN, "Peluquería", "Pedro"));
+
+        userService.confirmUser(token);
+
+        verify(employeeService).activateProviderProfile(user);
+    }
+
+    @Test
+    void login_accountNotConfirmedReturns403() {
+        User user = new User(USERNAME, passwordEncoder.encode(PASSWORD), UserRole.USER);
+        user.setEnabled(false);
+        when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    void login_lockedAccountReturns423() {
+        User user = new User(USERNAME, passwordEncoder.encode(PASSWORD), UserRole.USER);
+        user.setEnabled(true);
+        user.setLockUntil(LocalDateTime.now().plusMinutes(10));
+        when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
+        assertEquals(HttpStatus.LOCKED, ex.getStatusCode());
+    }
+
+    @Test
+    void login_fiveFailedAttemptsLocksAccount15Minutes() {
+        User user = new User(USERNAME, passwordEncoder.encode(PASSWORD), UserRole.USER);
+        user.setEnabled(true);
+        user.setFailedAttempts(4);
+        when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.loginUser(new UserLoginDTO(USERNAME, "wrongPassword")));
+        assertEquals(HttpStatus.LOCKED, ex.getStatusCode());
+        assertNotNull(user.getLockUntil());
+        assertTrue(user.getLockUntil().isAfter(LocalDateTime.now().plusMinutes(14)));
+        verify(userRepository, atLeastOnce()).save(user);
+    }
+
+    @Test
+    void login_successResetsFailedAttemptsAndLockUntil() {
+        User user = new User(USERNAME, passwordEncoder.encode(PASSWORD), UserRole.USER);
+        user.setEnabled(true);
+        user.setFailedAttempts(3);
+        user.setLockUntil(null);
+        when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+
+        userService.loginUser(new UserLoginDTO(USERNAME, PASSWORD));
+
+        assertEquals(0, user.getFailedAttempts());
+        assertNull(user.getLockUntil());
+    }
+
+    @Test
+    void createUser_setsPublicBookingUrlAndTelegramBotLink() {
+        var dto = new UserCreateDTO("nuevo@mail.com", PASSWORD, "Juan", "P", "Cliente", UserRole.USER);
+        userService.createUser(dto);
+
+        verify(userRepository).save(argThat(u ->
+                u.getPublicBookingUrl() != null
+                && u.getPublicBookingUrl().endsWith("/p/nuevo")
+                && u.getTelegramBotLink() != null
+                && u.getTelegramBotLink().startsWith("https://t.me/SistemaTurnosG12Bot?start=")
+                && u.getTelegramToken() != null
+        ));
+    }
+
+    @Test
+    void createUser_duplicateEmailReturns400WithMessage() {
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.createUser(new UserCreateDTO(USERNAME, PASSWORD, "Juan", "P", "Cliente", UserRole.USER)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("ya se encuentra registrado"));
     }
 }
