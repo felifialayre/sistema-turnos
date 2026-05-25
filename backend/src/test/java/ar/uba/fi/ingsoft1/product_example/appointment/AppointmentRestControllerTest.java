@@ -1,9 +1,14 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
-import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -11,17 +16,15 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.List;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
+import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = AppointmentRestController.class)
 @Import({SecurityConfig.class, JwtService.class})
@@ -159,7 +162,7 @@ class AppointmentRestControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void blockDayReturns204() throws Exception {
         doNothing().when(appointmentService).blockDay(any(BlockDayDTO.class), eq(true));
 
@@ -175,7 +178,7 @@ class AppointmentRestControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void blockDayWithoutDateReturns400() throws Exception {
         mockMvc.perform(post("/appointments/block-day")
                         .content("{\"reason\": \"Missing date\"}")
