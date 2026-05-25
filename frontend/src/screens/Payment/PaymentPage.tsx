@@ -40,7 +40,7 @@ export default function PaymentPage() {
     publicBookingApi.getHold(provider.slug, draft.holdToken).catch(() => handleExpire());
   }, [provider?.slug, draft.holdToken, handleExpire]);
 
-  // ── Lógica de confirmación de reserva ──────────────────────────────────────
+  // ── Reservation confirmation logic ──────────────────────────────────────
   const handlePay = async () => {
     if (!provider?.slug || !draft.serviceId || !draft.date || !draft.time || !draft.clientName) {
       alert("Faltan datos obligatorios para confirmar la reserva.");
@@ -49,7 +49,6 @@ export default function PaymentPage() {
 
     setIsSubmitting(true);
     try {
-      // Ignoramos la pasarela de pagos temporalmente y confirmamos directo al backend
       await publicBookingApi.createAppointment(provider.slug, {
         catalogServiceId: draft.serviceId,
         employeeId: draft.employeeId ?? null,
@@ -64,7 +63,7 @@ export default function PaymentPage() {
       });
 
       clearPublicBookingHold();
-      navigate("/reservar/confirmacion");
+      navigate("/reserva/confirmada");
     } catch (error) {
       console.error("Error al crear la reserva", error);
       alert("Hubo un error al confirmar la reserva. Por favor, intentá nuevamente o el horario ya no está disponible.");
@@ -119,7 +118,7 @@ export default function PaymentPage() {
       ? `Pagar $${amountToPay.toLocaleString("es-AR")} con Mercado Pago →`
       : `Confirmar pago por transferencia →`);
 
-return (
+  return (
     <PublicShell authenticated>
       <div className="pt-container">
 
@@ -145,21 +144,34 @@ return (
             <div className="pt-card" style={{ marginBottom: 20 }}>
               <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>Elegí cómo pagar</div>
 
+              {/* Mercado Pago option */}
               <div onClick={() => setMethod("mp")} style={{ display: "flex", alignItems: "flex-start", gap: 14, 
                 padding: 16, border: `1.5px solid ${method === "mp" ? "var(--pt-mp-blue)" : "var(--pt-gray-200)"}`, 
                 background: method === "mp" ? "#f0f9ff" : "white", borderRadius: "var(--pt-radius-sm)", cursor: "pointer", 
                 marginBottom: 10 }}>
                 <input type="radio" name="metodo" checked={method === "mp"} readOnly style={{ accentColor: "var(--pt-mp-blue)", marginTop: 2 }} />
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                   <div style={{ background: "var(--pt-mp-blue)", color: "white", fontSize: 12, fontWeight: 700, padding: "4px 10px", 
-                    borderRadius: 6, whiteSpace: "nowrap" }}>Mercado Pago</div>
+                    borderRadius: 6, whiteSpace: "nowrap", marginTop: 2 }}>Mercado Pago</div>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>Mercado Pago</div>
                     <div className="pt-text-muted" style={{ fontSize: 13 }}>Tarjeta de crédito/débito, dinero en cuenta, cuotas</div>
+                    
+                    {transferAlias && method === "mp" && (
+                      <div className="pt-text-muted" style={{ fontSize: 13, marginTop: 8 }}>
+                        Alias para envío de dinero:{" "}
+                        <span style={{ fontWeight: 700, color: "var(--pt-mp-blue)", background: "white", 
+                          border: "1px solid var(--pt-mp-blue)", padding: "2px 8px", borderRadius: 4, letterSpacing: "0.5px" }}>
+                          {transferAlias}
+                        </span>
+                        <div style={{ marginTop: 6 }}>Realizá el pago para confirmar tu turno</div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
 
+              {/* Bank Transfer Option */}
               {transferAlias && (
                 <div onClick={() => setMethod("transfer")} style={{ display: "flex", alignItems: "flex-start", gap: 14, padding: 16, 
                 border: `1.5px solid ${method === "transfer" ? "var(--pt-teal)" : "var(--pt-gray-200)"}`, 
