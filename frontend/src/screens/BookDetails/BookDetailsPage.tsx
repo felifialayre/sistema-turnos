@@ -21,6 +21,15 @@ export default function BookDetailsPage() {
   const draft = readPublicBookingDraft();
 
   const [expired, setExpired] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const [isConfirmed, setIsConfirmed] = useState(false);
+
+  const service =
+    provider?.services.find((s) => s.id === draft.serviceId) ??
+    provider?.services[0];
+
+  const isDepositRequired = service?.depositRequired === true;
 
   const handleExpire = useCallback(() => {
     clearPublicBookingHold();
@@ -30,15 +39,56 @@ export default function BookDetailsPage() {
   const remaining = useSlotHoldCountdown(draft.holdExpiresAt, handleExpire);
 
   useEffect(() => {
+    if (isConfirmed) return;
+
     if (!expired && (!draft.holdToken || !draft.holdExpiresAt)) {
       navigate("/reservar/horario", { replace: true });
     }
-  }, [expired, draft.holdToken, draft.holdExpiresAt, navigate]);
+  }, [expired, draft.holdToken, draft.holdExpiresAt, navigate, isConfirmed]);
 
   useEffect(() => {
     if (!provider?.slug || !draft.holdToken) return;
     publicBookingApi.getHold(provider.slug, draft.holdToken).catch(() => handleExpire());
   }, [provider?.slug, draft.holdToken, handleExpire]);
+
+  const handleContinue = async () => {
+    if (isDepositRequired) {
+      navigate("/pago");
+    } else {
+      const freshDraft = readPublicBookingDraft();
+
+      if (!provider?.slug || !freshDraft.serviceId || !freshDraft.date || !freshDraft.time || !freshDraft.clientName) {
+        alert("Faltan datos obligatorios para confirmar la reserva. Por favor, completá tus datos.");
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        await publicBookingApi.createAppointment(provider.slug, {
+          catalogServiceId: freshDraft.serviceId,
+          employeeId: freshDraft.employeeId ?? null,
+          date: freshDraft.date,
+          startTime: freshDraft.time,
+          clientName: freshDraft.clientName,
+          clientLastName: freshDraft.clientLastName,
+          clientEmail: freshDraft.clientEmail,
+          clientPhone: freshDraft.clientPhone,
+          telegramChatId: freshDraft.telegramChatId,
+          holdToken: freshDraft.holdToken,
+        });
+
+        setIsConfirmed(true);
+        clearPublicBookingHold();
+        
+        navigate("/reserva/confirmada");
+      } catch (error) {
+        console.error("Error al crear la reserva", error);
+        alert("Hubo un error al confirmar la reserva. Por favor, intentá nuevamente o el horario ya no está disponible.");
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+  };
 
   if (expired) {
     return (
@@ -68,7 +118,7 @@ export default function BookDetailsPage() {
         <WizardHeader
           backTo="/reservar/horario"
           breadcrumb={`${provider?.name ?? "Prestador"} › Reservar`}
-          title="Tus datos y pago"
+          title={isDepositRequired ? "Tus datos y pago" : "Tus datos y confirmación"}
         />
         <StepBar total={4} current={4} />
 
@@ -81,18 +131,24 @@ export default function BookDetailsPage() {
         <div className="pt-grid-wizard">
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <p className="pt-text-muted" style={{ marginBottom: 4 }}>
-              Paso 4 de 4 · Completá tus datos para confirmar
+              Paso 4 de 4 · {isDepositRequired ? "Completá tus datos para continuar" : "Completá tus datos para confirmar"}
             </p>
+            
             <PersonalInfoCard />
-            <PaymentOptionsCard />
+            
+            {isDepositRequired && <PaymentOptionsCard />}
             
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
               <button 
                 className="pt-btn pt-btn-primary pt-btn-lg" 
                 style={{ width: "100%" }}
-                onClick={() => navigate("/pago")}
+                onClick={handleContinue}
+                disabled={isSubmitting}
               >
-                Continuar al pago →
+                {isSubmitting 
+                  ? "Procesando reserva..." 
+                  : (isDepositRequired ? "Continuar al pago →" : "Confirmar reserva ✓")
+                }
               </button>
             </div>
           </div>
