@@ -7,11 +7,15 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -21,6 +25,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
@@ -35,6 +42,7 @@ class AppointmentRestControllerTest {
 
     @MockitoBean
     private AppointmentService appointmentService;
+    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
@@ -222,7 +230,7 @@ class AppointmentRestControllerTest {
     @WithMockUser
     void getBlockedTimeRangesReturns200() throws Exception {
         BlockedTimeRangeDTO resultDto = new BlockedTimeRangeDTO(1L, LocalDate.of(2025, 10, 10), LocalTime.of(13, 0), LocalTime.of(14, 0), null, null, "Lunch");
-        
+
         when(appointmentService.getBlockedTimeRangesInRange(LocalDate.of(2025, 10, 10), LocalDate.of(2025, 10, 15), null))
                 .thenReturn(List.of(resultDto));
 
@@ -233,5 +241,104 @@ class AppointmentRestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].reason").value("Lunch"));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getBlockedDaysReturnsListOfDates() throws Exception {
+        when(appointmentService.getBlockedDaysInRange(any(), any(), isNull()))
+                .thenReturn(List.of("2026-05-25", "2026-05-26"));
+
+        mockMvc.perform(get("/appointments/blocked-days")
+                        .param("from", "2026-05-01").param("to", "2026-05-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getBlockedDaysWithEmployeeIdFiltersByEmployee() throws Exception {
+        when(appointmentService.getBlockedDaysInRange(any(), any(), eq(5L)))
+                .thenReturn(List.of("2026-05-25"));
+
+        mockMvc.perform(get("/appointments/blocked-days")
+                        .param("from", "2026-05-01").param("to", "2026-05-30")
+                        .param("employeeId", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        verify(appointmentService).getBlockedDaysInRange(any(), any(), eq(5L));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getBlockedDayDetailsReturns200WithList() throws Exception {
+        when(appointmentService.getBlockedDayDetailsInRange(any(), any()))
+                .thenReturn(List.of(new BlockedDayDetailDTO(LocalDate.now(), null, null, "vacaciones")));
+
+        mockMvc.perform(get("/appointments/blocked-days/details")
+                        .param("from", "2026-05-01").param("to", "2026-05-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].reason").value("vacaciones"));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void unblockDayReturns204() throws Exception {
+        doNothing().when(appointmentService).unblockDay(any(LocalDate.class), isNull());
+
+        mockMvc.perform(delete("/appointments/block-day").param("date", "2026-05-25"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void unblockDayWithEmployeeIdReturns204AndForwardsParam() throws Exception {
+        doNothing().when(appointmentService).unblockDay(any(LocalDate.class), eq(5L));
+
+        mockMvc.perform(delete("/appointments/block-day")
+                        .param("date", "2026-05-25")
+                        .param("employeeId", "5"))
+                .andExpect(status().isNoContent());
+        verify(appointmentService).unblockDay(any(LocalDate.class), eq(5L));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getBlockedTimeRangeWithoutFromAndToReturns400() throws Exception {
+        mockMvc.perform(get("/appointments/block-time-range"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.USER})
+    void deleteBlockTimeRangeAsUserReturns403() throws Exception {
+        mockMvc.perform(delete("/appointments/block-time-range/{id}", 1L))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.USER})
+    void blockDayAsUserReturns403() throws Exception {
+        mockMvc.perform(post("/appointments/block-day")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new BlockDayDTO(LocalDate.now().plusDays(1), "x", null))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getAppointmentsWithoutDateReturns400() throws Exception {
+        mockMvc.perform(get("/appointments"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void deleteNonExistentAppointmentReturns404() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND))
+                .when(appointmentService).cancelAppointment(99L);
+
+        mockMvc.perform(delete("/appointments/{id}", 99L))
+                .andExpect(status().isNotFound());
     }
 }
