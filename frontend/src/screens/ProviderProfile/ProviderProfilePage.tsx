@@ -65,7 +65,6 @@ export default function ProviderProfilePage() {
             cierre:   data.horarioCierre   ?? DEFAULT_CIERRE,
           };
         }
-      
       });
       setForm({ 
         nombreLocal: data.nombreLocal ?? "", 
@@ -107,6 +106,19 @@ export default function ProviderProfilePage() {
 
     if (!form.transferAlias || form.transferAlias.trim() === "") {
       setError("El Alias de transferencia es obligatorio.");
+      setSaving(false);
+      return;
+    }
+
+    if (form.transferAlias.length > 20) {
+      setError("El Alias no puede exceder los 20 caracteres.");
+      setSaving(false);
+      return;
+    }
+
+    const aliasRegex = /^[a-zA-Z0-9.\-]+$/;
+    if (!aliasRegex.test(form.transferAlias)) {
+      setError("El Alias tiene un formato inválido. Solo puede contener letras, números, puntos y guiones.");
       setSaving(false);
       return;
     }
@@ -220,6 +232,7 @@ export default function ProviderProfilePage() {
                   style={{ fontSize: 14 }}
                 />
               </div>
+
               {/* Alias */}
               <div className="mb-3">
                 <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
@@ -230,10 +243,18 @@ export default function ProviderProfilePage() {
                   className="form-control"
                   placeholder="Ej: mi.alias.mp"
                   value={form.transferAlias}
-                  onChange={(e) => setForm({ ...form, transferAlias: e.target.value })}
+                  maxLength={20}
+                  onChange={(e) => {
+                    const validValue = e.target.value.replace(/[^a-zA-Z0-9.\-]/g, "");
+                    setForm({ ...form, transferAlias: validValue });
+                  }}
                   style={{ fontSize: 14 }}
                 />
+                <div className="form-text text-muted mt-1" style={{ fontSize: 11 }}>
+                  Máximo 20 caracteres. Solo letras, números, puntos y guiones.
+                </div>
               </div>
+
               {/* Days and times per day */}
               <div className="mb-3">
                 <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
