@@ -16,6 +16,19 @@ export interface CreateSlotHoldPayload {
   startTime: string;
 }
 
+export interface PublicAppointmentCreatePayload {
+  catalogServiceId: number;
+  employeeId?: number | null;
+  date: string;
+  startTime: string;
+  clientName: string;
+  clientLastName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+  telegramChatId?: number;
+  holdToken?: string;
+}
+
 export const publicBookingApi = {
   createHold: (slug: string, payload: CreateSlotHoldPayload) =>
     api.post<SlotHold>(`/public/providers/${slug}/slot-holds`, payload, { auth: false }),
@@ -25,4 +38,7 @@ export const publicBookingApi = {
 
   releaseHold: (slug: string, token: string) =>
     api.del<void>(`/public/providers/${slug}/slot-holds/${token}`, { auth: false }),
+
+  createAppointment: (slug: string, payload: PublicAppointmentCreatePayload) =>
+    api.post<void>(`/public/providers/${slug}/appointments`, payload, { auth: false }),
 };

@@ -31,11 +31,13 @@ public class ProviderProfileController {
         user.setNombreLocal(dto.nombreLocal());
         user.setHorarioApertura(dto.horarioApertura());
         user.setHorarioCierre(dto.horarioCierre());
+
         if (dto.diasAtencion() != null) {
             user.setDiasAtencion(dto.diasAtencion().stream()
                     .map(String::valueOf)
                     .collect(Collectors.joining(",")));
         }
+
         if (dto.horariosPorDia() != null) {
             try {
                 var raw = dto.horariosPorDia().entrySet().stream()
@@ -46,6 +48,9 @@ public class ProviderProfileController {
                 user.setHorariosPorDia(new ObjectMapper().writeValueAsString(raw));
             } catch (Exception ignored) {}
         }
+
+        user.setTransferAlias(dto.transferAlias());
+
         return ProviderProfileDTO.from(userRepository.save(user));
     }
 

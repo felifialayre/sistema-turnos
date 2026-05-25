@@ -63,6 +63,8 @@ public class User implements UserDetails, UserCredentials {
     private String telegramBotLink;
     private String publicBookingUrl;
 
+    @Column(length = 100)
+    private String transferAlias;
 
     @Column(nullable = false)
     private int failedAttempts = 0;

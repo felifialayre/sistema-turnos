@@ -15,7 +15,8 @@ public record ProviderProfileDTO(
     String horarioApertura,
     String horarioCierre,
     List<Integer> diasAtencion,
-    Map<Integer, DayScheduleDTO> horariosPorDia
+    Map<Integer, DayScheduleDTO> horariosPorDia,
+    String transferAlias
 ) {
     public record DayScheduleDTO(String apertura, String cierre) {}
 
@@ -55,7 +56,8 @@ public record ProviderProfileDTO(
             user.getHorarioApertura(),
             user.getHorarioCierre(),
             dias,
-            horariosPorDia
+            horariosPorDia,
+            user.getTransferAlias()
         );
     }
 }
