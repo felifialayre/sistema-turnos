@@ -67,13 +67,13 @@ export default function ClientLoginForm() {
   return (
     <form onSubmit={onSubmit} noValidate>
       <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
-        Bienvenido de nuevo
+        Bienvenido de vuelta
       </h2>
-      <p style={{ fontSize: 14, color: "var(--pt-gray-500)" }} className="mb-4">
+      <p style={{ fontSize: 14, color: "var(--gray-400)" }} className="mb-4">
         ¿No tenés cuenta?{" "}
         <Link
           to={`/cliente/registro${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}
-          style={{ color: "var(--pt-teal)", textDecoration: "none", fontWeight: 500 }}
+          style={{ color: "var(--teal-400)", textDecoration: "none", fontWeight: 500 }}
         >
           Registrate gratis
         </Link>
@@ -86,19 +86,19 @@ export default function ClientLoginForm() {
       )}
 
       <div className="mb-3">
-        <label className="form-label fw-medium" style={{ fontSize: 12 }}>Email</label>
+        <label className="form-label fw-medium" style={{ fontSize: 12 }}>Correo electrónico</label>
         <input
           type="email"
           autoComplete="email"
           className={`form-control ${touched && !emailValid ? "is-invalid" : ""}`}
-          placeholder="tu@email.com"
+          placeholder="usuario@mail.com"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => { setEmail(e.target.value); setAttempts(0); setError(""); }}
         />
         {touched && !emailValid && <div className="invalid-feedback d-block">Ingresá un email válido.</div>}
       </div>
 
-      <div className="mb-2">
+      <div className="mb-4">
         <label className="form-label fw-medium" style={{ fontSize: 12 }}>Contraseña</label>
         <div className="input-group">
           <input
@@ -113,9 +113,9 @@ export default function ClientLoginForm() {
             type="button"
             className="btn btn-outline-secondary"
             style={{
-              borderColor: touched && !passwordValid ? "var(--bs-danger)" : "var(--pt-gray-200)",
+              borderColor: touched && !passwordValid ? "var(--bs-danger)" : "var(--gray-200)",
               background: "#fff",
-              color: "var(--pt-gray-600)",
+              color: "var(--gray-400)",
               borderLeft: "none",
             }}
             onClick={() => setShowPassword(!showPassword)}
@@ -129,20 +129,19 @@ export default function ClientLoginForm() {
             La contraseña debe tener al menos 8 caracteres.
           </div>
         )}
+        <div className="text-end mt-1">
+          <Link to="/cliente/forgot-password" style={{ fontSize: 13, color: "var(--gray-400)", textDecoration: "none" }}>
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
       </div>
 
-      <div style={{ textAlign: "right", marginBottom: 24 }}>
-        <Link to="/cliente/forgot-password" style={{ fontSize: 13, color: "var(--pt-gray-500)", textDecoration: "none" }}>
-          ¿Olvidaste tu contraseña?
-        </Link>
-      </div>
-
-      <button type="submit" className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg" disabled={loading || blocked}>
-        {loading ? "Ingresando..." : "Iniciar sesión"}
+      <button type="submit" className="btn-teal w-100" disabled={loading || blocked}>
+        {loading ? "Ingresando…" : "Iniciar sesión"}
       </button>
 
       {attempts > 0 && !blocked && (
-        <p className="mt-3 mb-0" style={{ fontSize: 12, color: "var(--pt-gray-500)" }}>
+        <p className="mt-3 mb-0" style={{ fontSize: 12, color: "var(--gray-400)" }}>
           Intentos fallidos: {attempts}/{MAX_ATTEMPTS}
         </p>
       )}
