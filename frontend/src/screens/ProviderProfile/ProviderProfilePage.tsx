@@ -116,7 +116,7 @@ export default function ProviderProfilePage() {
       return;
     }
 
-    const aliasRegex = /^[a-zA-Z0-9.\-]+$/;
+    const aliasRegex = /^[a-zA-Z0-9.-]+$/;
     if (!aliasRegex.test(form.transferAlias)) {
       setError("El Alias tiene un formato inválido. Solo puede contener letras, números, puntos y guiones.");
       setSaving(false);
@@ -245,7 +245,7 @@ export default function ProviderProfilePage() {
                   value={form.transferAlias}
                   maxLength={20}
                   onChange={(e) => {
-                    const validValue = e.target.value.replace(/[^a-zA-Z0-9.\-]/g, "");
+                    const validValue = e.target.value.replace(/[^a-zA-Z0-9.-]/g, "");
                     setForm({ ...form, transferAlias: validValue });
                   }}
                   style={{ fontSize: 14 }}
