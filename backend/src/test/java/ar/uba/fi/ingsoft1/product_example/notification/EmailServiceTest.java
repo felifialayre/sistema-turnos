@@ -1,17 +1,20 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
-import jakarta.mail.internet.MimeMessage;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import jakarta.mail.internet.MimeMessage;
 
 @ExtendWith(MockitoExtension.class)
 class EmailServiceTest {
@@ -45,6 +48,32 @@ class EmailServiceTest {
                 .when(mailSender).send(any(MimeMessage.class));
 
         assertDoesNotThrow(() -> emailService.sendConfirmationEmail("cliente@test.com", "token"));
+        verify(mailSender, times(1)).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void sendPasswordResetEmailForProviderSendsMessage() {
+        emailService.sendPasswordResetEmail("prestador@test.com", "TOK", false, "Pedro");
+        verify(mailSender, times(1)).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void sendPasswordResetEmailForClientSendsMessage() {
+        emailService.sendPasswordResetEmail("cliente@test.com", "TOK", true, "Ana");
+        verify(mailSender, times(1)).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void sendPasswordResetEmailSwallowsMailException() {
+        doThrow(new MailSendException("SMTP down")).when(mailSender).send(any(MimeMessage.class));
+
+        assertDoesNotThrow(() ->
+                emailService.sendPasswordResetEmail("cliente@test.com", "TOK", true, "Ana"));
+    }
+
+    @Test
+    void sendConfirmationEmailForClientSendsMessage() {
+        emailService.sendConfirmationEmail("cliente@test.com", "TOK", true, "Ana");
         verify(mailSender, times(1)).send(any(MimeMessage.class));
     }
 }
