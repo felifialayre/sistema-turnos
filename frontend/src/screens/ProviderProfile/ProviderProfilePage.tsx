@@ -15,6 +15,7 @@ interface ProviderProfile {
   horarioCierre: string | null;
   diasAtencion: number[] | null;
   horariosPorDia: Record<number, DaySchedule> | null;
+  transferAlias: string | null;
 }
 
 const DIAS = [
@@ -39,6 +40,7 @@ export default function ProviderProfilePage() {
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [form, setForm] = useState({
     nombreLocal: "",
+    transferAlias: "",
     diasAtencion: [1, 2, 3, 4, 5] as number[],
     horariosPorDia: buildDefaultSchedule([1, 2, 3, 4, 5]) as Record<number, DaySchedule>,
   });
@@ -63,8 +65,14 @@ export default function ProviderProfilePage() {
             cierre:   data.horarioCierre   ?? DEFAULT_CIERRE,
           };
         }
+      
       });
-      setForm({ nombreLocal: data.nombreLocal ?? "", diasAtencion: dias, horariosPorDia });
+      setForm({ 
+        nombreLocal: data.nombreLocal ?? "", 
+        transferAlias: data.transferAlias ?? "",
+        diasAtencion: dias, 
+        horariosPorDia 
+      });
     });
   }, []);
 
@@ -97,6 +105,12 @@ export default function ProviderProfilePage() {
     setError("");
     setSaved(false);
 
+    if (!form.transferAlias || form.transferAlias.trim() === "") {
+      setError("El Alias de transferencia es obligatorio.");
+      setSaving(false);
+      return;
+    }
+
     for (const d of form.diasAtencion) {
       const h = form.horariosPorDia[d];
       if (h && h.cierre <= h.apertura) {
@@ -114,6 +128,7 @@ export default function ProviderProfilePage() {
       );
       const updated = await api.put<ProviderProfile>("/profile", {
         nombreLocal: form.nombreLocal,
+        transferAlias: form.transferAlias.trim(),
         diasAtencion: form.diasAtencion,
         horariosPorDia: horariosFiltrados,
       });
@@ -205,7 +220,20 @@ export default function ProviderProfilePage() {
                   style={{ fontSize: 14 }}
                 />
               </div>
-
+              {/* Alias */}
+              <div className="mb-3">
+                <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>
+                  Alias de Transferencia (Obligatorio)
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej: mi.alias.mp"
+                  value={form.transferAlias}
+                  onChange={(e) => setForm({ ...form, transferAlias: e.target.value })}
+                  style={{ fontSize: 14 }}
+                />
+              </div>
               {/* Days and times per day */}
               <div className="mb-3">
                 <label className="form-label small fw-medium text-uppercase text-muted" style={{ letterSpacing: ".5px", fontSize: 11 }}>

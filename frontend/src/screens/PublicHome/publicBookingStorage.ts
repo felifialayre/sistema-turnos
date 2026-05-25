@@ -4,6 +4,7 @@ export interface PublicBookingProvider {
   rubro: string;
   publicBookingUrl?: string;
   activeServicesCount: number;
+  transferAlias?: string | null;
   services: Array<{
     id: number;
     name: string;
@@ -31,6 +32,7 @@ export interface PublicBookingDraft {
   telegramChatId?: number;
   holdToken?: string;
   holdExpiresAt?: string;
+  payOption?: "deposit" | "full";
 }
 
 const KEY = "turnosapp_public_booking_provider";

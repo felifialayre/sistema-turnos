@@ -85,6 +85,16 @@ export default function BookDetailsPage() {
             </p>
             <PersonalInfoCard />
             <PaymentOptionsCard />
+            
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
+              <button 
+                className="pt-btn pt-btn-primary pt-btn-lg" 
+                style={{ width: "100%" }}
+                onClick={() => navigate("/pago")}
+              >
+                Continuar al pago →
+              </button>
+            </div>
           </div>
           <ReservationSummary />
         </div>
