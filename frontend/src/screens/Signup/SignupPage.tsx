@@ -207,7 +207,7 @@ export default function SignupPage() {
                 )}                
               </div>
 
-              <button type="submit" className="btn-teal" disabled={loading}>
+              <button type="submit" className="btn-teal w-100" disabled={loading}>
                 {loading ? "Creando cuenta…" : "Crear cuenta"}
               </button>
             </form>

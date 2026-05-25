@@ -155,7 +155,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <button type="submit" className="btn-teal" disabled={loading || blocked}>
+              <button type="submit" className="btn-teal w-100" disabled={loading || blocked}>
                 {loading ? "Ingresando…" : "Iniciar sesión"}
               </button>
 
