@@ -1,30 +1,35 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 
 @ExtendWith(MockitoExtension.class)
 class SlotHoldServiceTest {
@@ -37,6 +42,7 @@ class SlotHoldServiceTest {
     private SlotHoldService slotHoldService;
 
     private User provider;
+    private User otherProvider;
     private CatalogService service;
     private Employee employee;
     private LocalDate date;
@@ -50,6 +56,9 @@ class SlotHoldServiceTest {
         provider = new User();
         provider.setId(1L);
 
+        otherProvider = new User();
+        otherProvider.setId(99L);
+
         service = new CatalogService();
         service.setId(10L);
         service.setDurationMinutes(30);
@@ -62,7 +71,6 @@ class SlotHoldServiceTest {
         date = LocalDate.now().plusDays(3);
     }
 
-    @Test
     void createHold_reservesAvailableSlotForTenMinutes() {
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
@@ -155,6 +163,71 @@ class SlotHoldServiceTest {
         slotHoldService.purgeExpiredHolds();
         verify(slotHoldRepository).deleteByExpiresAtBefore(any(LocalDateTime.class));
     }
+
+    @Test
+    void createHold_serviceFromAnotherProviderReturns404() {
+        service.setUser(otherProvider);
+        SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> slotHoldService.createHold(provider, dto));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void createHold_employeeFromAnotherProviderReturns404() {
+        Employee foreignEmployee = new Employee();
+        foreignEmployee.setId(100L);
+        foreignEmployee.setUser(otherProvider);
+
+        SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, 100L, date, LocalTime.of(9, 0));
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L))
+                .thenReturn(List.of("09:00"));
+        when(employeeRepository.findById(100L)).thenReturn(Optional.of(foreignEmployee));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> slotHoldService.createHold(provider, dto));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void getActiveHold_tokenDoesNotExistReturns410() {
+        when(slotHoldRepository.findByToken("missing")).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> slotHoldService.getActiveHold("missing"));
+        assertEquals(HttpStatus.GONE, ex.getStatusCode());
+    }
+
+    @Test
+    void releaseHold_nonExistentTokenDoesNotThrow() {
+        when(slotHoldRepository.findByToken("missing")).thenReturn(Optional.empty());
+
+        assertDoesNotThrow(() -> slotHoldService.releaseHold("missing"));
+        verify(slotHoldRepository, never()).delete(any());
+    }
+
+    @Test
+    void createHold_withoutEmployeeIdAutoAssignsViaService() {
+        Employee assigned = new Employee();
+        assigned.setId(55L);
+        assigned.setUser(provider);
+
+        SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null))
+                .thenReturn(List.of("10:00"));
+        when(appointmentService.resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0)))
+                .thenReturn(assigned);
+        when(slotHoldRepository.save(any(SlotHold.class))).thenAnswer(i -> i.getArgument(0));
+
+        SlotHoldDTO result = slotHoldService.createHold(provider, dto);
+        assertEquals(55L, result.employeeId());
+        verify(appointmentService).resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0));
+    }
+
 
     private SlotHold liveHold() {
         LocalDateTime now = LocalDateTime.now();
