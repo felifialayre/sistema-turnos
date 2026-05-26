@@ -194,7 +194,7 @@ export default function AgendaPage() {
         alert("Turno cancelado correctamente (sin notificar).");
       }
 
-    } catch (error) {
+    } catch {
       alert("No se pudo cancelar el turno.");
     } finally {
       setCancelling(false);
