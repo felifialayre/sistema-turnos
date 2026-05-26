@@ -71,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers("/catalog-services", "/catalog-services/**").authenticated()
                         .requestMatchers("/employees", "/employees/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers("/clients", "/clients/**").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers("/notifications", "/notifications/**").hasRole(UserRole.ADMIN.toString())
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) ->

@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,6 +35,8 @@ import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
+import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = ClientAppointmentController.class)
@@ -41,8 +45,10 @@ class ClientAppointmentControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private AppointmentRepository appointmentRepository;
+    @MockitoBean private NotificationService notificationService;
 
     private static final String CLIENT_EMAIL = "cliente@test.com";
+    private static final Long PROVIDER_ID = 100L;
 
         private RequestPostProcessor jwtUser() {
         JwtUserDetails details = new JwtUserDetails(CLIENT_EMAIL, UserRole.USER, "", "Cliente");
@@ -57,8 +63,12 @@ class ClientAppointmentControllerTest {
         svc.setPrice(new BigDecimal("1000"));
         svc.setDepositRequired(false);
 
+        User provider = new User();
+        provider.setId(PROVIDER_ID);
+
         Appointment a = new Appointment();
         a.setId(id);
+        a.setProvider(provider);
         a.setCatalogService(svc);
         a.setDate(LocalDate.now().plusDays(1));
         a.setStartTime(LocalTime.of(10, 0));
@@ -165,6 +175,40 @@ class ClientAppointmentControllerTest {
         verify(appointmentRepository, times(1)).save(argThat(saved ->
                 Boolean.TRUE.equals(saved.getCancelled())
                 && "Cancelado por el cliente".equals(saved.getCancellationReason())
+        ));
+    }
+
+    @Test
+    void clientCancellationNotifiesProviderWithAppointmentData() throws Exception {
+        Appointment a = buildAppointment(8L, CLIENT_EMAIL, false);
+        when(appointmentRepository.findById(8L)).thenReturn(Optional.of(a));
+
+        mockMvc.perform(delete("/client/appointments/{id}", 8L).with(jwtUser()))
+                .andExpect(status().isNoContent());
+
+        verify(notificationService, times(1)).notifyAppointmentCancelledByClient(
+                eq(PROVIDER_ID),
+                eq("Cliente"),
+                eq("Test"),
+                eq("Corte"),
+                eq(a.getDate()),
+                eq(a.getStartTime())
+        );
+    }
+
+    @Test
+    void cancellationIsPersistedEvenIfNotificationFails() throws Exception {
+        Appointment a = buildAppointment(9L, CLIENT_EMAIL, false);
+        when(appointmentRepository.findById(9L)).thenReturn(Optional.of(a));
+        doThrow(new RuntimeException("notification failed"))
+                .when(notificationService).notifyAppointmentCancelledByClient(
+                        any(), any(), any(), any(), any(), any());
+
+        mockMvc.perform(delete("/client/appointments/{id}", 9L).with(jwtUser()))
+                .andExpect(status().isNoContent());
+
+        verify(appointmentRepository, times(1)).save(argThat(saved ->
+                Boolean.TRUE.equals(saved.getCancelled())
         ));
     }
 }
