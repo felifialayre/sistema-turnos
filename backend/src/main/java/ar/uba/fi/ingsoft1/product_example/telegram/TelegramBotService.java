@@ -121,4 +121,23 @@ public class TelegramBotService {
             System.err.println("Failed to send Telegram message: " + e.getMessage());
         }
     }
+
+    public void sendCancellationNotice(Long chatId, Appointment appointment, String bookingUrl) {
+        if (chatId == null) return;
+
+        String serviceName = appointment.getCatalogService() != null ? appointment.getCatalogService().getName() : "Servicio";
+        
+        String message = String.format(
+                "⚠️ *Turno Cancelado*\n\n" +
+                "Hola %s, te informamos que tu turno para *%s* del día %s a las %s ha sido cancelado por el prestador.\n\n" +
+                "Podés volver a reservar un nuevo turno ingresando a este link:\n%s",
+                appointment.getClientName(),
+                serviceName,
+                appointment.getDate().toString(),
+                appointment.getStartTime().toString(),
+                bookingUrl
+        );
+
+        sendMessage(chatId, message);
+    }
 }
