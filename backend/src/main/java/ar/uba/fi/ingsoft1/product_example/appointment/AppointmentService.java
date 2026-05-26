@@ -641,7 +641,7 @@ public class AppointmentService {
         return holds.stream().anyMatch(h -> h.overlaps(slotStart, slotEnd));
     }
 
-    public void cancelAppointment(Long appointmentId) {
+    public boolean cancelAppointment(Long appointmentId, boolean notifyClient) {
         User provider = getCurrentUser();
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
@@ -668,6 +668,20 @@ public class AppointmentService {
         appointment.setCancellationReason("cancelación del prestador");
         appointment.setCancelledAt(LocalDateTime.now());
         appointmentRepository.save(appointment);
+
+        boolean notified = false;
+        
+        if (notifyClient && appointment.getClientTelegramChatId() != null) {
+            try {
+                String bookingUrl = provider.getPublicBookingUrl();
+                telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
+                notified = true;
+            } catch (Exception e) {
+                System.err.println("Error al enviar notificación de cancelación: " + e.getMessage());
+            }
+        }
+        
+        return notified;
     }
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {

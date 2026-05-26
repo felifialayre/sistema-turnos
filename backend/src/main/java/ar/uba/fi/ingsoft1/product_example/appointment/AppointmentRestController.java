@@ -78,9 +78,12 @@ class AppointmentRestController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Cancel an appointment")
-    ResponseEntity<Void> cancel(@PathVariable Long id) {
-        appointmentService.cancelAppointment(id);
-        return ResponseEntity.noContent().build();
+    ResponseEntity<java.util.Map<String, Object>> cancel(
+            @PathVariable Long id, 
+            @RequestParam(defaultValue = "false") boolean notifyClient) {
+        
+        boolean notified = appointmentService.cancelAppointment(id, notifyClient);
+        return ResponseEntity.ok(java.util.Map.of("notified", notified));
     }
 
     @GetMapping("/block-day/preview")
