@@ -84,7 +84,8 @@ export const appointmentsApi = {
 
   getAvailableSlots: (params: string) => api.get<string[]>(`/appointments/available-slots?${params}`),
 
-  cancel: (id: number) => api.del<void>(`/appointments/${id}`),
+  cancel: (id: number, notifyClient: boolean = false) => 
+      api.del<{ notified: boolean }>(`/appointments/${id}?notifyClient=${notifyClient}`),
 
   previewBlockDay: (date: string, employeeId?: number | null) =>
     api.get<BlockDayPreview>(

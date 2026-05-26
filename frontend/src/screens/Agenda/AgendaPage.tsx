@@ -172,17 +172,29 @@ export default function AgendaPage() {
     return false;
   };
 
-  const handleCancel = async () => {
+  const handleCancel = async (notifyClient: boolean) => {
     if (!selectedAppointment) return;
     setCancelling(true);
     try {
-      await appointmentsApi.cancel(selectedAppointment.id);
+      const response = await appointmentsApi.cancel(selectedAppointment.id, notifyClient);
+      
       setSelectedAppointment(null);
       setCancelConfirm(false);
       setAppointments((previousAppointments) =>
         previousAppointments.filter((appointment) => appointment.id !== selectedAppointment.id),
       );
-    } catch {
+
+      if (notifyClient) {
+        if (response.notified) {
+          alert("Turno cancelado y cliente notificado por Telegram.");
+        } else {
+          alert("Turno cancelado, pero no se pudo notificar al cliente (no tiene Telegram vinculado o hubo un error).");
+        }
+      } else {
+        alert("Turno cancelado correctamente (sin notificar).");
+      }
+
+    } catch (error) {
       alert("No se pudo cancelar el turno.");
     } finally {
       setCancelling(false);

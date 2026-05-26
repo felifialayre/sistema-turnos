@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Appointment } from "@/services/appointmentsApi";
 
 interface Props {
@@ -7,7 +8,7 @@ interface Props {
   cancelling: boolean;
   setCancelConfirm: (v: boolean) => void;
   onClose: () => void;
-  onCancel: () => void;
+  onCancel: (notifyClient: boolean) => void; 
 }
 
 export function AppointmentDetailModal({
@@ -19,6 +20,9 @@ export function AppointmentDetailModal({
   onClose,
   onCancel,
 }: Props) {
+
+  const [notifyClient, setNotifyClient] = useState(true);
+
   if (!appointment) return null;
   const appointmentDate = new Date(appointment.date + "T" + appointment.startTime);
   const isPast = appointmentDate < new Date();
@@ -101,8 +105,22 @@ export function AppointmentDetailModal({
               <p style={{ fontSize: 13, color: "var(--gray-600)", marginBottom: 8 }}>
                 ¿Confirmás la cancelación del turno de <b>{appointment.clientName}{appointment.clientLastName ? ` ${appointment.clientLastName}` : ""}</b>?
               </p>
+              
+              {/* Notification Checkbox */}
+              <div style={{ marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+                <input
+                  type="checkbox"
+                  id="notifyClient"
+                  checked={notifyClient}
+                  onChange={(e) => setNotifyClient(e.target.checked)}
+                />
+                <label htmlFor="notifyClient" style={{ fontSize: 13, color: "var(--gray-700)", margin: 0, cursor: "pointer" }}>
+                  Notificar al cliente por Telegram
+                </label>
+              </div>
+
               <div className="d-flex gap-2">
-                <button className="btn btn-danger btn-sm" onClick={onCancel} disabled={cancelling}>
+                <button className="btn btn-danger btn-sm" onClick={() => onCancel(notifyClient)} disabled={cancelling}>
                   {cancelling ? "Cancelando..." : "Sí, cancelar"}
                 </button>
                 <button
