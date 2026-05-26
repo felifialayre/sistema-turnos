@@ -78,7 +78,7 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(futureAppointment));
 
-        appointmentService.cancelAppointment(10L);
+        appointmentService.cancelAppointment(10L, false);
 
         verify(appointmentRepository).save(appointmentCaptor.capture());
         Appointment savedAppointment = appointmentCaptor.getValue();
@@ -100,7 +100,7 @@ public class AppointmentCancellationTest {
         when(appointmentRepository.findById(20L)).thenReturn(Optional.of(pastAppointment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.cancelAppointment(20L);
+            appointmentService.cancelAppointment(20L, false);
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
@@ -121,7 +121,7 @@ public class AppointmentCancellationTest {
         when(appointmentRepository.findById(30L)).thenReturn(Optional.of(cancelledAppointment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.cancelAppointment(30L);
+            appointmentService.cancelAppointment(30L, false);
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
@@ -142,7 +142,7 @@ public class AppointmentCancellationTest {
         when(appointmentRepository.findById(40L)).thenReturn(Optional.of(otherProviderAppointment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.cancelAppointment(40L);
+            appointmentService.cancelAppointment(40L, false);
         });
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());

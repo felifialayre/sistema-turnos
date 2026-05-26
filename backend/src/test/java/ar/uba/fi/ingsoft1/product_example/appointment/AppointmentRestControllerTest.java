@@ -148,7 +148,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void cancelAppointmentReturns204() throws Exception {
-        doNothing().when(appointmentService).cancelAppointment(1L);
+        doNothing().when(appointmentService).cancelAppointment(1L, false);
 
         mockMvc.perform(delete("/appointments/1")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -336,7 +336,7 @@ class AppointmentRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deleteNonExistentAppointmentReturns404() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND))
-                .when(appointmentService).cancelAppointment(99L);
+                .when(appointmentService).cancelAppointment(99L, false);
 
         mockMvc.perform(delete("/appointments/{id}", 99L))
                 .andExpect(status().isNotFound());
