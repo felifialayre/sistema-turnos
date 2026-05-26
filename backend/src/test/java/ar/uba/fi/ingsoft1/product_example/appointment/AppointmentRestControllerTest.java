@@ -147,12 +147,14 @@ class AppointmentRestControllerTest {
 
     @Test
     @WithMockUser
-    void cancelAppointmentReturns204() throws Exception {
-        doNothing().when(appointmentService).cancelAppointment(1L, false);
+    void cancelAppointmentReturns200AndNotifiedStatus() throws Exception {
+        when(appointmentService.cancelAppointment(1L, true)).thenReturn(true);
 
         mockMvc.perform(delete("/appointments/1")
+                        .param("notifyClient", "true")
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notified").value(true));
     }
 
     @Test
