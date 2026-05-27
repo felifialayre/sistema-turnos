@@ -1,11 +1,14 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,12 +18,15 @@ import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -93,6 +99,62 @@ class NotificationServiceTest {
     }
 
     @Test
+    void notifyAppointmentCancelledByClientWithBlankLastNameUsesOnlyName() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyAppointmentCancelledByClient(
+                1L, "María", "   ", "Manicura",
+                LocalDate.of(2026, 6, 15), LocalTime.of(11, 0));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody())
+                .contains("María canceló")
+                .doesNotContain("   ");
+    }
+
+    @Test
+    void notifyAppointmentCancelledByClientWithNullServiceUsesDefaultText() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyAppointmentCancelledByClient(
+                1L, "Pedro", "López", null,
+                LocalDate.of(2026, 7, 20), LocalTime.of(16, 45));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody()).contains("un servicio");
+    }
+
+    @Test
+    void notifyAppointmentCancelledByClientSetsCorrectTitle() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyAppointmentCancelledByClient(
+                1L, "Ana", "García", "Pedicura",
+                LocalDate.of(2026, 8, 10), LocalTime.of(9, 30));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getTitle()).isEqualTo("Turno cancelado por el cliente");
+    }
+
+    @Test
+    void notifyAppointmentCancelledByClientFormatsDateCorrectly() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyAppointmentCancelledByClient(
+                1L, "Luis", "Martínez", "Depilación",
+                LocalDate.of(2026, 12, 25), LocalTime.of(8, 0));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody())
+                .contains("25/12/2026")
+                .contains("08:00");
+    }
+
+    @Test
     void listForCurrentUserReturnsMappedNotifications() {
         mockCurrentUser();
         Notification notification = new Notification();
@@ -114,6 +176,51 @@ class NotificationServiceTest {
     }
 
     @Test
+    void listForCurrentUserReturnsEmptyListWhenNoNotifications() {
+        mockCurrentUser();
+        when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
+                .thenReturn(Collections.emptyList());
+
+        List<NotificationDTO> result = notificationService.listForCurrentUser();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void listForCurrentUserReturnsMultipleNotificationsSorted() {
+        mockCurrentUser();
+        Notification notification1 = createNotification(1L, "Título 1", "Cuerpo 1", false);
+        Notification notification2 = createNotification(2L, "Título 2", "Cuerpo 2", true);
+        Notification notification3 = createNotification(3L, "Título 3", "Cuerpo 3", false);
+        
+        when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
+                .thenReturn(List.of(notification3, notification2, notification1));
+
+        List<NotificationDTO> result = notificationService.listForCurrentUser();
+
+        assertThat(result).hasSize(3);
+        assertThat(result.get(0).id()).isEqualTo("3");
+        assertThat(result.get(1).id()).isEqualTo("2");
+        assertThat(result.get(2).id()).isEqualTo("1");
+    }
+
+    @Test
+    void listForCurrentUserThrowsUnauthorizedWhenUserNotFound() {
+        JwtUserDetails details = new JwtUserDetails("unknown@test.com", UserRole.ADMIN, "x", "Unknown");
+        Authentication auth = mock(Authentication.class);
+        lenient().when(auth.getPrincipal()).thenReturn(details);
+        SecurityContext ctx = mock(SecurityContext.class);
+        lenient().when(ctx.getAuthentication()).thenReturn(auth);
+        SecurityContextHolder.setContext(ctx);
+        when(userRepository.findByUsername("unknown@test.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> notificationService.listForCurrentUser())
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void markAllReadMarksUnreadNotifications() {
         mockCurrentUser();
         Notification unread = new Notification();
@@ -127,6 +234,85 @@ class NotificationServiceTest {
         verify(notificationRepository).saveAll(List.of(unread));
     }
 
+    @Test
+    void markAllReadHandlesEmptyList() {
+        mockCurrentUser();
+        when(notificationRepository.findByProviderAndReadFalse(provider))
+                .thenReturn(Collections.emptyList());
+
+        notificationService.markAllRead();
+
+        verify(notificationRepository).saveAll(Collections.emptyList());
+    }
+
+    @Test
+    void markAllReadMarksMultipleNotifications() {
+        mockCurrentUser();
+        Notification unread1 = new Notification();
+        unread1.setId(1L);
+        unread1.setRead(false);
+        Notification unread2 = new Notification();
+        unread2.setId(2L);
+        unread2.setRead(false);
+        Notification unread3 = new Notification();
+        unread3.setId(3L);
+        unread3.setRead(false);
+
+        when(notificationRepository.findByProviderAndReadFalse(provider))
+                .thenReturn(List.of(unread1, unread2, unread3));
+
+        notificationService.markAllRead();
+
+        assertThat(unread1.isRead()).isTrue();
+        assertThat(unread2.isRead()).isTrue();
+        assertThat(unread3.isRead()).isTrue();
+        verify(notificationRepository, times(1)).saveAll(List.of(unread1, unread2, unread3));
+    }
+
+    @Test
+    void markAllReadThrowsUnauthorizedWhenUserNotFound() {
+        JwtUserDetails details = new JwtUserDetails("unknown@test.com", UserRole.ADMIN, "x", "Unknown");
+        Authentication auth = mock(Authentication.class);
+        lenient().when(auth.getPrincipal()).thenReturn(details);
+        SecurityContext ctx = mock(SecurityContext.class);
+        lenient().when(ctx.getAuthentication()).thenReturn(auth);
+        SecurityContextHolder.setContext(ctx);
+        when(userRepository.findByUsername("unknown@test.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> notificationService.markAllRead())
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void notificationDTOMapsAllFieldsCorrectly() {
+        mockCurrentUser();
+        LocalDateTime createdAt = LocalDateTime.of(2026, 5, 26, 14, 30, 0);
+        Notification notification = new Notification();
+        notification.setId(99L);
+        notification.setProvider(provider);
+        notification.setTitle("Test Title");
+        notification.setBody("Test Body");
+        notification.setType("custom_type");
+        notification.setRead(true);
+        notification.setCreatedAt(createdAt);
+
+        when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
+                .thenReturn(List.of(notification));
+
+        List<NotificationDTO> result = notificationService.listForCurrentUser();
+
+        assertThat(result).hasSize(1);
+        NotificationDTO dto = result.get(0);
+        assertThat(dto.id()).isEqualTo("99");
+        assertThat(dto.title()).isEqualTo("Test Title");
+        assertThat(dto.body()).isEqualTo("Test Body");
+        assertThat(dto.type()).isEqualTo("custom_type");
+        assertThat(dto.read()).isTrue();
+        assertThat(dto.date()).isEqualTo(createdAt);
+    }
+
     private void mockCurrentUser() {
         JwtUserDetails details = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "x", "Pedro");
         Authentication auth = mock(Authentication.class);
@@ -135,5 +321,17 @@ class NotificationServiceTest {
         lenient().when(ctx.getAuthentication()).thenReturn(auth);
         SecurityContextHolder.setContext(ctx);
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
+    }
+
+    private Notification createNotification(Long id, String title, String body, boolean read) {
+        Notification notification = new Notification();
+        notification.setId(id);
+        notification.setProvider(provider);
+        notification.setTitle(title);
+        notification.setBody(body);
+        notification.setType("turno");
+        notification.setRead(read);
+        notification.setCreatedAt(LocalDateTime.now());
+        return notification;
     }
 }
