@@ -109,7 +109,7 @@ export default function BookSchedulePage() {
         startTime: time,
       });
 
-      const holdExpiresAt = new Date(Date.now() + hold.expiresInSeconds * 1000).toISOString();
+      const holdExpiresAt = new Date(Date.now() + 30 * 1000).toISOString();
       savePublicBookingDraft({
         date: selectedDateIso,
         dateLabel: selectedDateLabel,
