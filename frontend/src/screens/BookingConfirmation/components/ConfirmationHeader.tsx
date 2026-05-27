@@ -1,8 +1,7 @@
-import { readPublicBookingDraft, readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
+import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 
 export default function ConfirmationHeader() {
   const provider = readPublicBookingProvider();
-  const draft = readPublicBookingDraft();
 
   return (
     <div style={{ textAlign: "center", marginBottom: 32 }}>
@@ -35,9 +34,8 @@ export default function ConfirmationHeader() {
         ¡Turno confirmado!
       </div>
       <div style={{ fontSize: 14, color: "var(--pt-gray-600)", lineHeight: 1.6 }}>
-        {draft.clientEmail
-          ? <>Enviamos el resumen a <strong style={{ color: "var(--pt-navy)" }}>{draft.clientEmail}</strong>
-              {provider?.name ? <> y por Telegram para <strong style={{ color: "var(--pt-navy)" }}>{provider.name}</strong></> : ""}</>
+        {provider?.name
+          ? <>Enviamos el resumen por Telegram para <strong style={{ color: "var(--pt-navy)" }}>{provider.name}</strong></>
           : <>Tu turno fue registrado{provider?.name ? ` en ${provider.name}` : ""}. ¡Te esperamos!</>
         }
       </div>

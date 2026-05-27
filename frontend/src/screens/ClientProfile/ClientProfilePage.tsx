@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import ProfileSidebar from "./components/ProfileSidebar";
 import PersonalInfoSection from "./components/PersonalInfoSection";
-import ClientStatsSection from "./components/ClientStatsSection";
 
 export default function ClientProfilePage() {
   const slug = (() => { try { const raw = localStorage.getItem("turnosapp_public_booking_provider"); return raw ? (JSON.parse(raw) as { slug?: string }).slug ?? "" : ""; } catch { return ""; } })();
@@ -16,7 +15,6 @@ export default function ClientProfilePage() {
           <ProfileSidebar />
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <PersonalInfoSection />
-            <ClientStatsSection />
           </div>
         </div>
       </div>
