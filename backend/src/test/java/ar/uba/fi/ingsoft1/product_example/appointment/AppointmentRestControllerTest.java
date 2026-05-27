@@ -173,10 +173,12 @@ class AppointmentRestControllerTest {
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
-    void blockDayReturns204() throws Exception {
-        doNothing().when(appointmentService).blockDay(any(BlockDayDTO.class), eq(true));
+    void blockDayReturnsCancellationSummary() throws Exception {
+        when(appointmentService.blockDay(any(BlockDayDTO.class), eq(true)))
+                .thenReturn(new BlockDayResultDTO(3, 2, 1));
 
         mockMvc.perform(post("/appointments/block-day")
+                        .param("cancelExisting", "true")
                         .content("""
                             {
                               "date": "2025-10-10",
@@ -184,7 +186,10 @@ class AppointmentRestControllerTest {
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(3))
+                .andExpect(jsonPath("$.notified").value(2))
+                .andExpect(jsonPath("$.failed").value(1));
     }
 
     @Test

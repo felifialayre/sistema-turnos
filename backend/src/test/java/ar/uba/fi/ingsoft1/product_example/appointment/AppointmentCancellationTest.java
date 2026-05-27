@@ -166,7 +166,8 @@ public class AppointmentCancellationTest {
         appointment.setClientTelegramChatId(123456789L); 
 
         when(appointmentRepository.findById(50L)).thenReturn(Optional.of(appointment));
-        
+        when(telegramBotService.sendCancellationNotice(eq(123456789L), eq(appointment), any())).thenReturn(true);
+
         boolean notified = appointmentService.cancelAppointment(50L, true);
 
         // We verified that it was canceled, the message was sent, and the method returned true
