@@ -95,11 +95,10 @@ class AppointmentRestController {
 
     @PostMapping("/block-day")
     @Operation(summary = "Block a day and optionally cancel existing appointments")
-    ResponseEntity<Void> blockDay(
+    ResponseEntity<BlockDayResultDTO> blockDay(
             @Valid @RequestBody BlockDayDTO dto,
             @RequestParam(defaultValue = "false") boolean cancelExisting) {
-        appointmentService.blockDay(dto, cancelExisting);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(appointmentService.blockDay(dto, cancelExisting));
     }
 
     @DeleteMapping("/block-day")
