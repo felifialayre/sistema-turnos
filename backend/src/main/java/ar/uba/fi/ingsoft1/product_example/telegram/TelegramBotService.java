@@ -107,7 +107,7 @@ public class TelegramBotService {
     }
 
     // Sends a message to a Telegram chat using the Telegram API
-    private void sendMessage(Long chatId, String text) {
+    private boolean sendMessage(Long chatId, String text) {
         String url = "https://api.telegram.org/bot" + botToken + "/sendMessage";
         Map<String, Object> body = Map.of(
                 "chat_id", chatId,
@@ -117,16 +117,18 @@ public class TelegramBotService {
 
         try {
             restTemplate.postForObject(url, body, Map.class);
+            return true;
         } catch (Exception e) {
             System.err.println("Failed to send Telegram message: " + e.getMessage());
+            return false;
         }
     }
 
-    public void sendCancellationNotice(Long chatId, Appointment appointment, String bookingUrl) {
-        if (chatId == null) return;
+    public boolean sendCancellationNotice(Long chatId, Appointment appointment, String bookingUrl) {
+        if (chatId == null) return false;
 
         String serviceName = appointment.getCatalogService() != null ? appointment.getCatalogService().getName() : "Servicio";
-        
+
         String message = String.format(
                 "⚠️ *Turno Cancelado*\n\n" +
                 "Hola %s, te informamos que tu turno para *%s* del día %s a las %s ha sido cancelado por el prestador.\n\n" +
@@ -138,6 +140,6 @@ public class TelegramBotService {
                 bookingUrl
         );
 
-        sendMessage(chatId, message);
+        return sendMessage(chatId, message);
     }
 }
