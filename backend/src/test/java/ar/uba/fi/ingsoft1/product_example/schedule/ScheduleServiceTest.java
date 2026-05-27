@@ -1,16 +1,30 @@
 package ar.uba.fi.ingsoft1.product_example.schedule;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -18,15 +32,12 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.*;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @ExtendWith(MockitoExtension.class)
 class ScheduleServiceTest {
@@ -239,4 +250,188 @@ class ScheduleServiceTest {
         ));
     }
 
+    @Test
+    void createDefaultScheduleCreatesSevenDaysForNewService() {
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(List.of());
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        scheduleService.createDefaultSchedule(catalogService);
+
+        verify(scheduleRepository, times(7)).save(any(ScheduleConfig.class));
+    }
+
+    @Test
+    void createDefaultScheduleDoesNothingWhenScheduleExists() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        scheduleService.createDefaultSchedule(catalogService);
+
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void createDefaultScheduleSetsWeekdaysActiveAndWeekendsInactive() {
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(List.of());
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        scheduleService.createDefaultSchedule(catalogService);
+
+        verify(scheduleRepository, times(5)).save(argThat(sc -> 
+                sc.getDayOfWeek() <= 5 && sc.getActive()));
+        verify(scheduleRepository, times(2)).save(argThat(sc -> 
+                sc.getDayOfWeek() > 5 && !sc.getActive()));
+    }
+
+    @Test
+    void createDefaultScheduleUsesServiceDurationMinutes() {
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(List.of());
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        scheduleService.createDefaultSchedule(catalogService);
+
+        verify(scheduleRepository, times(7)).save(argThat(sc -> 
+                sc.getSlotDurationMinutes() == catalogService.getDurationMinutes()));
+    }
+
+    @Test
+    void updateScheduleThrowsBadRequestWhenEndTimeEqualsStartTime() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        lenient().when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        List<ScheduleConfigDTO> invalidUpdates = List.of(
+                new ScheduleConfigDTO(1L, 1, true, LocalTime.of(10, 0), LocalTime.of(10, 0), 30, 0)
+        );
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> scheduleService.updateSchedule(SERVICE_ID, invalidUpdates));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("hora de fin"));
+    }
+
+    @Test
+    void updateScheduleThrowsBadRequestWhenEndTimeBeforeStartTime() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        lenient().when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        List<ScheduleConfigDTO> invalidUpdates = List.of(
+                new ScheduleConfigDTO(1L, 1, true, LocalTime.of(18, 0), LocalTime.of(9, 0), 30, 0)
+        );
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> scheduleService.updateSchedule(SERVICE_ID, invalidUpdates));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void updateScheduleAllowsInvalidTimeRangeWhenDayIsInactive() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        List<ScheduleConfigDTO> updates = List.of(
+                new ScheduleConfigDTO(1L, 1, false, LocalTime.of(18, 0), LocalTime.of(9, 0), 30, 0)
+        );
+
+        assertDoesNotThrow(() -> scheduleService.updateSchedule(SERVICE_ID, updates));
+    }
+
+    @Test
+    void updateScheduleWithEmptyListDoesNotModifyAnything() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        scheduleService.updateSchedule(SERVICE_ID, List.of());
+
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void updateScheduleIgnoresNonExistentDayOfWeek() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        List<ScheduleConfigDTO> updates = List.of(
+                new ScheduleConfigDTO(99L, 99, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0)
+        );
+
+        assertDoesNotThrow(() -> scheduleService.updateSchedule(SERVICE_ID, updates));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void updateScheduleModifiesOnlyMatchingDays() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+        when(scheduleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        List<ScheduleConfigDTO> updates = List.of(
+                new ScheduleConfigDTO(1L, 1, false, LocalTime.of(10, 0), LocalTime.of(16, 0), 60, 10),
+                new ScheduleConfigDTO(3L, 3, true, LocalTime.of(8, 0), LocalTime.of(20, 0), 45, 5)
+        );
+
+        scheduleService.updateSchedule(SERVICE_ID, updates);
+
+        verify(scheduleRepository, times(2)).save(any(ScheduleConfig.class));
+    }
+
+    @Test
+    void getScheduleReturnsConfigsInDayOfWeekOrder() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        List<ScheduleConfigDTO> result = scheduleService.getSchedule(SERVICE_ID);
+
+        for (int i = 0; i < result.size() - 1; i++) {
+            assertTrue(result.get(i).dayOfWeek() < result.get(i + 1).dayOfWeek());
+        }
+    }
+
+    @Test
+    void getScheduleReturnsCorrectDTOFields() {
+        List<ScheduleConfig> existing = buildDefaultConfigs();
+        when(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(catalogService))
+                .thenReturn(existing);
+
+        List<ScheduleConfigDTO> result = scheduleService.getSchedule(SERVICE_ID);
+
+        ScheduleConfigDTO monday = result.stream()
+                .filter(d -> d.dayOfWeek() == 1)
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(1L, monday.id());
+        assertEquals(1, monday.dayOfWeek());
+        assertTrue(monday.active());
+        assertEquals(LocalTime.of(9, 0), monday.startTime());
+        assertEquals(LocalTime.of(18, 0), monday.endTime());
+        assertEquals(30, monday.slotDurationMinutes());
+        assertEquals(0, monday.pauseMinutes());
+    }
+
+    @Test
+    void getScheduleThrowsUnauthorizedWhenUserNotInRepository() {
+        JwtUserDetails jwtUser = new JwtUserDetails("unknown@mail.com", UserRole.ADMIN, "Test", "Unknown");
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getPrincipal()).thenReturn(jwtUser);
+        SecurityContext securityContext = mock(SecurityContext.class);
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        SecurityContextHolder.setContext(securityContext);
+        when(userRepository.findByUsername("unknown@mail.com")).thenReturn(Optional.empty());
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> scheduleService.getSchedule(SERVICE_ID));
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+    }
 }
