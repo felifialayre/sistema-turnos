@@ -263,7 +263,7 @@ public class AppointmentService {
     }
 
     @Transactional
-    public void blockDay(BlockDayDTO dto, boolean cancelExisting) {
+    public BlockDayResultDTO blockDay(BlockDayDTO dto, boolean cancelExisting) {
         User provider = getCurrentUser();
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
         LocalDate today = ZonedDateTime.now(zone).toLocalDate();
@@ -278,6 +278,10 @@ public class AppointmentService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
         }
 
+        int cancelled = 0;
+        int notified = 0;
+        int failed = 0;
+
         if (cancelExisting) {
             final Employee filterEmployee = targetEmployee;
             List<Appointment> toCancel = appointmentRepository
@@ -287,11 +291,20 @@ public class AppointmentService {
                     .filter(a -> filterEmployee == null || a.getEmployee().getId().equals(filterEmployee.getId()))
                     .toList();
 
+            String bookingUrl = provider.getPublicBookingUrl();
+
             for (Appointment appt : toCancel) {
                 appt.setCancelled(true);
                 appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked.");
                 appt.setCancelledAt(LocalDateTime.now());
                 appointmentRepository.save(appt);
+                cancelled++;
+
+                if (notifyClientOfCancellation(appt, bookingUrl)) {
+                    notified++;
+                } else {
+                    failed++;
+                }
             }
         }
 
@@ -310,6 +323,18 @@ public class AppointmentService {
         }
 
         blockedDayRepository.save(new BlockedDay(provider, dto.date(), dto.reason(), targetEmployee));
+
+        return new BlockDayResultDTO(cancelled, notified, failed);
+    }
+
+    private boolean notifyClientOfCancellation(Appointment appointment, String bookingUrl) {
+        if (appointment.getClientTelegramChatId() == null) return false;
+        try {
+            return telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
+        } catch (Exception e) {
+            System.err.println("Error al notificar la cancelación de jornada: " + e.getMessage());
+            return false;
+        }
     }
 
     @Transactional
@@ -674,8 +699,7 @@ public class AppointmentService {
         if (notifyClient && appointment.getClientTelegramChatId() != null) {
             try {
                 String bookingUrl = provider.getPublicBookingUrl();
-                telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
-                notified = true;
+                notified = telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
             } catch (Exception e) {
                 System.err.println("Error al enviar notificación de cancelación: " + e.getMessage());
             }
