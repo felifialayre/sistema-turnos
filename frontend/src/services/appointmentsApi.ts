@@ -42,6 +42,12 @@ export interface BlockDayPreview {
   alreadyBlocked: boolean;
 }
 
+export interface BlockDayResult {
+  cancelled: number;
+  notified: number;
+  failed: number;
+}
+
 export interface BlockedDayDetail {
   date: string;
   employeeId: number | null;
@@ -93,7 +99,7 @@ export const appointmentsApi = {
     ),
 
   blockDay: (dto: { date: string; reason: string; employeeId: number | null }, cancelExisting: boolean) =>
-    api.post<void>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
+    api.post<BlockDayResult>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
 
   unblockDay: (date: string, employeeId?: number | null) =>
     api.del<void>(`/appointments/block-day?date=${date}${employeeId ? `&employeeId=${employeeId}` : ""}`),
