@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,7 +40,8 @@ class EmployeeServiceTest {
     private static final String OTHER_ADMIN_EMAIL = "otro@prestador.com";
     private static final String NAME = "Maria Lopez";
     private static final String ROLE = "Recepcionista";
-    private static final String CONTACT = "maria@mail.com";
+    private static final String EMAIL = "maria@mail.com";
+    private static final String PHONE = "+54 11 1234-5678";
 
     private User adminUser;
     private User otherAdminUser;
@@ -52,9 +54,9 @@ class EmployeeServiceTest {
         appointmentRepository = mock(AppointmentRepository.class);
         userRepository = mock(UserRepository.class);
 
-        adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
+        adminUser = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", null, "Peluquería");
         adminUser.setId(1L);
-        otherAdminUser = new User(OTHER_ADMIN_EMAIL, "password123", UserRole.ADMIN, "Ana", "Psicología");
+        otherAdminUser = new User(OTHER_ADMIN_EMAIL, "password123", UserRole.ADMIN, "Ana", null, "Psicología");
         otherAdminUser.setId(2L);
 
         when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.of(adminUser));
@@ -76,19 +78,19 @@ class EmployeeServiceTest {
 
     @Test
     void createWritesEmployeeForCurrentUser() {
-        var employee = new Employee(NAME, ROLE, CONTACT, adminUser);
-        var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var employee = new Employee(NAME, null, ROLE, PHONE, EMAIL, adminUser);
+        var saved = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.save(employee)).thenReturn(saved);
 
-        var result = employeeService.createEmployee(new EmployeeCreateDTO(NAME, ROLE, CONTACT));
+        var result = employeeService.createEmployee(new EmployeeCreateDTO(NAME, null, ROLE, PHONE, EMAIL));
 
-        assertEquals(new EmployeeDTO(ID, NAME, ROLE, CONTACT, true), result);
+        assertEquals(new EmployeeDTO(ID, NAME, null, ROLE, PHONE, EMAIL, true, false), result);
         verify(employeeRepository).save(employee);
     }
 
     @Test
     void getEmployeesReturnsCurrentUserEmployees() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.findByUserAndDeletedFalse(adminUser)).thenReturn(List.of(employee));
 
         var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()));
@@ -100,7 +102,7 @@ class EmployeeServiceTest {
 
     @Test
     void getEmployeesCanFilterByActive() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, false);
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(adminUser, false)).thenReturn(List.of(employee));
 
         var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false)));
@@ -112,7 +114,7 @@ class EmployeeServiceTest {
 
     @Test
     void getEmployeeByIdReturnsOnlyOwnEmployee() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
 
         var result = employeeService.getEmployeeById(ID);
@@ -131,9 +133,9 @@ class EmployeeServiceTest {
 
     @Test
     void deactivateEmployeeMarksItInactive() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
-        var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
+        var saved = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, false);
         when(employeeRepository.save(saved)).thenReturn(saved);
 
         var result = employeeService.deactivateEmployee(ID);
@@ -144,9 +146,9 @@ class EmployeeServiceTest {
 
     @Test
     void reactivateEmployeeMarksItActive() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, false);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, false);
         when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
-        var saved = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var saved = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.save(saved)).thenReturn(saved);
 
         var result = employeeService.activateEmployee(ID);
@@ -157,22 +159,21 @@ class EmployeeServiceTest {
 
     @Test
     void updateEmployeeNameRoleAndContact() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
-        var saved = new Employee(ID, adminUser, "Carlos", "Barbero", "1122334455", true);
-        when(employeeRepository.save(saved)).thenReturn(saved);
+        when(employeeRepository.save(any(Employee.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = employeeService.updateEmployee(ID,
-                new EmployeeUpdateDTO("Carlos", "Barbero", "1122334455", null));
+                new EmployeeUpdateDTO("Carlos", null, "Barbero", "1122334455", null, null));
 
         assertEquals("Carlos", result.orElseThrow().name());
         assertEquals("Barbero", result.orElseThrow().role());
-        assertEquals("1122334455", result.orElseThrow().contact());
+        assertEquals("1122334455", result.orElseThrow().phone());
     }
 
     @Test
     void deleteEmployeeMarksOnlyOwnEmployeeAsDeleted() {
-        var employee = new Employee(ID, adminUser, NAME, ROLE, CONTACT, true);
+        var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.of(employee));
 
         employeeService.deleteEmployee(ID);
@@ -197,7 +198,7 @@ class EmployeeServiceTest {
         when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.empty());
 
         var ex = assertThrows(ResponseStatusException.class,
-                () -> employeeService.createEmployee(new EmployeeCreateDTO(NAME, ROLE, CONTACT)));
+                () -> employeeService.createEmployee(new EmployeeCreateDTO(NAME, null, ROLE, PHONE, EMAIL)));
 
         assertEquals(401, ex.getStatusCode().value());
     }

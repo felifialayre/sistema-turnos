@@ -7,7 +7,6 @@ import {
   type FormState,
   emptyForm,
   getErrorMessage,
-  isValidContact,
 } from "../../../components/EmployeesComponents/utils/utils";
 
 export function useEmployees() {
@@ -48,7 +47,7 @@ export function useEmployees() {
 
   const openEdit = (employee: Employee) => {
     setEditing(employee);
-    setForm({ name: employee.name, role: employee.role, contact: employee.contact });
+    setForm({ name: employee.name, lastName: employee.lastName ?? "", role: employee.role, phone: employee.phone ?? "", email: employee.email ?? "" });
     setError(null);
     setLoading(false);
     isSubmittingRef.current = false;
@@ -65,8 +64,10 @@ export function useEmployees() {
     setError(null);
 
     const name = form.name.trim();
+    const lastName = form.lastName.trim();
     const role = form.role.trim();
-    const contact = form.contact.trim();
+    const phone = form.phone.trim();
+    const email = form.email.trim();
 
     if (!name) {
       isSubmittingRef.current = false;
@@ -76,19 +77,15 @@ export function useEmployees() {
       isSubmittingRef.current = false;
       return setError("El rol no puede estar vacío.");
     }
-    if (!contact) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       isSubmittingRef.current = false;
-      return setError("El contacto no puede estar vacío.");
-    }
-    if (!isValidContact(contact)) {
-      isSubmittingRef.current = false;
-      return setError("El contacto debe ser un email o teléfono válido.");
+      return setError("El email debe ser válido.");
     }
 
     setLoading(true);
     try {
-      if (editing) await employeesApi.update(editing.id, { name, role, contact });
-      else await employeesApi.create({ name, role, contact });
+      if (editing) await employeesApi.update(editing.id, { name, lastName, role, phone, email });
+      else await employeesApi.create({ name, lastName, role, phone, email });
       await reload();
       setShowModal(false);
     } catch (err) {

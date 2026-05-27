@@ -4,10 +4,13 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 
+import NotificationToasts from "./NotificationToasts";
+import { useNotificationsWatcher } from "./useNotificationsWatcher";
+
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [unread] = useState(0);
+  const { unread, toasts, dismissToast } = useNotificationsWatcher();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const navItems = [
@@ -18,17 +21,20 @@ export default function AppLayout() {
     { to: "/clientes", label: "Clientes", icon: "👥", ready: true },
     { to: "/notificaciones", label: "Notificaciones", icon: "🔔", ready: true },
     { to: "/jornada", label: "Jornada laboral", icon: "🕒", ready: true },
-    { to: "/telegram", label: "Telegram", icon: "💬", ready: true },
+    { to: "/telegram", label: "Telegram", icon: "🤖", ready: true },
+    { to: "/perfil", label: "Mi perfil", icon: "⚙️", ready: true },
   ];
 
   const sidebar = (
     <aside className="app-sidebar">
       <div className="d-flex align-items-center gap-2 mb-4 px-2">
-        <div className="brand-logo">📅</div>
-        <div>
-          <div className="brand-title">TurnosApp</div>
-          <div className="brand-sub">Panel prestador</div>
-        </div>
+        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none", color: "inherit" }}>
+          <div className="brand-logo">📅</div>
+          <div>
+            <div className="brand-title">TurnosApp</div>
+            <div className="brand-sub">Panel prestador</div>
+          </div>
+        </Link>
       </div>
       <nav className="d-flex flex-column gap-1">
         {navItems.map((item) =>
@@ -43,9 +49,11 @@ export default function AppLayout() {
               <span>{item.icon}</span>
               <span>{item.label}</span>
               {item.to === "/notificaciones" && unread > 0 && (
-                <span className="ms-auto chip" style={{ background: "var(--teal-200)", color: "#fff" }}>
-                  {unread}
-                </span>
+                <span
+                  className="ms-auto rounded-circle"
+                  aria-label="Tenés notificaciones sin leer"
+                  style={{ width: 9, height: 9, background: "var(--error)", display: "block" }}
+                />
               )}
             </NavLink>
           ) : (
@@ -69,6 +77,7 @@ export default function AppLayout() {
 
   return (
     <div className="d-flex" style={{ minHeight: "100vh" }}>
+      <NotificationToasts toasts={toasts} onDismiss={dismissToast} />
       <div className="d-none d-lg-block">{sidebar}</div>
 
       <Offcanvas
@@ -95,11 +104,17 @@ export default function AppLayout() {
               <span style={{ fontSize: 20 }}>🔔</span>
               {unread > 0 && (
                 <span
-                  className="position-absolute top-0 start-100 translate-middle rounded-circle"
-                  style={{ background: "var(--error)", color: "#fff", fontSize: 10, padding: "2px 6px" }}
-                >
-                  {unread}
-                </span>
+                  className="position-absolute translate-middle rounded-circle"
+                  aria-label="Tenés notificaciones sin leer"
+                  style={{
+                    top: 4,
+                    left: "100%",
+                    width: 10,
+                    height: 10,
+                    background: "var(--error)",
+                    border: "2px solid #fff",
+                  }}
+                />
               )}
             </Link>
             <Dropdown align="end">

@@ -48,6 +48,9 @@ public class Appointment {
     private String clientName;
 
     @Column(length = 100)
+    private String clientLastName;
+
+    @Column(length = 100)
     private String clientEmail;
 
     @Column(length = 20)
@@ -68,9 +71,12 @@ public class Appointment {
     @Column
     private LocalDateTime cancelledAt;
 
+    @Column
+    private Long clientTelegramChatId;
+
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
-                       String clientName, String clientEmail, String clientPhone,
+                       String clientName, String clientLastName, String clientEmail, String clientPhone,
                        String internalNote, Boolean createdManually) {
         this.catalogService = catalogService;
         this.provider = provider;
@@ -79,6 +85,7 @@ public class Appointment {
         this.startTime = startTime;
         this.endTime = endTime;
         this.clientName = clientName;
+        this.clientLastName = clientLastName;
         this.clientEmail = clientEmail;
         this.clientPhone = clientPhone;
         this.internalNote = internalNote;

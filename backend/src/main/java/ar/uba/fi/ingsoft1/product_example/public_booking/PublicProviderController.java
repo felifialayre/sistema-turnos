@@ -1,0 +1,197 @@
+package ar.uba.fi.ingsoft1.product_example.public_booking;
+
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.transaction.annotation.Transactional;
+import jakarta.validation.Valid;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/public/providers")
+@RequiredArgsConstructor
+@Tag(name = "Public provider")
+class PublicProviderController {
+
+    private final UserRepository userRepository;
+    private final CatalogServiceRepository catalogServiceRepository;
+    private final AppointmentService appointmentService;
+    private final SlotHoldService slotHoldService;
+    private final EmployeeRepository employeeRepository;
+    private final ScheduleConfigRepository scheduleConfigRepository;
+
+    @GetMapping("/{slug}/services/{serviceId}/active-days")
+    List<Integer> getActiveDays(
+            @PathVariable String slug,
+            @PathVariable Long serviceId
+    ) {
+        User provider = findProviderBySlug(slug);
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService service =
+                catalogServiceRepository.findById(serviceId)
+                        .filter(s -> s.getUser().getId().equals(provider.getId()))
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+
+        return scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service)
+                .stream()
+                .filter(c -> Boolean.TRUE.equals(c.getActive()))
+                .map(c -> c.getDayOfWeek() == 7 ? 0 : c.getDayOfWeek())
+                .toList();
+    }
+
+    @GetMapping("/{slug}")
+    PublicProviderDTO getProvider(@PathVariable String slug) {
+        User provider = findProviderBySlug(slug);
+
+        List<CatalogServiceDTO> services = catalogServiceRepository.findByUserAndActive(provider, true)
+                .stream()
+                .map(CatalogServiceDTO::new)
+                .toList();
+
+        List<Integer> dias = null;
+        if (provider.getDiasAtencion() != null && !provider.getDiasAtencion().isBlank()) {
+            dias = Arrays.stream(provider.getDiasAtencion().split(","))
+                    .map(String::trim)
+                    .map(Integer::parseInt)
+                    .collect(Collectors.toList());
+        }
+
+        String displayName = (provider.getNombreLocal() != null && !provider.getNombreLocal().isBlank())
+                ? provider.getNombreLocal()
+                : (provider.getNombre() != null && !provider.getNombre().isBlank() ? provider.getNombre() : provider.getUsername());
+
+        Map<Integer, PublicProviderDTO.DayScheduleDTO> horariosPorDia = null;
+        if (provider.getHorariosPorDia() != null && !provider.getHorariosPorDia().isBlank()) {
+            try {
+                ObjectMapper mapper = new ObjectMapper();
+                Map<String, String> raw = mapper.readValue(
+                    provider.getHorariosPorDia(),
+                    new TypeReference<Map<String, String>>() {}
+                );
+                horariosPorDia = raw.entrySet().stream()
+                    .collect(Collectors.toMap(
+                        e -> Integer.parseInt(e.getKey()),
+                        e -> {
+                            String[] parts = e.getValue().split("-");
+                            return new PublicProviderDTO.DayScheduleDTO(parts[0], parts[1]);
+                        }
+                    ));
+            } catch (Exception ignored) {}
+        }
+
+        return new PublicProviderDTO(
+                displayName,
+                provider.getRubro() != null ? provider.getRubro() : "Sin definir",
+                provider.getPublicBookingUrl(),
+                services.size(),
+                services,
+                provider.getHorarioApertura(),
+                provider.getHorarioCierre(),
+                dias,
+                horariosPorDia,
+                provider.getTransferAlias()
+        );
+    }
+
+    @GetMapping("/{slug}/employees")
+    @Transactional(readOnly = true)
+    List<PublicEmployeeDTO> getEmployeesForService(
+            @PathVariable String slug,
+            @RequestParam Long serviceId
+    ) {
+        User provider = findProviderBySlug(slug);
+
+        return employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+                .stream()
+                .filter(emp -> emp.getAssignedServices().stream().anyMatch(s -> s.getId().equals(serviceId)))
+                .map(emp -> new PublicEmployeeDTO(emp.getId(), emp.getName(), emp.getRole()))
+                .toList();
+    }
+
+    @GetMapping("/{slug}/available-slots")
+    List<String> getAvailableSlots(
+            @PathVariable String slug,
+            @RequestParam Long serviceId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long employeeId,
+            @RequestParam(required = false) String holdToken
+    ) {
+        User provider = findProviderBySlug(slug);
+        return appointmentService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId, holdToken);
+    }
+
+    @PostMapping("/{slug}/appointments")
+    @ResponseStatus(HttpStatus.CREATED)
+    AppointmentDTO createAppointment(
+            @PathVariable String slug,
+            @Valid @RequestBody AppointmentCreateDTO data,
+            @RequestParam(required = false) String holdToken
+    ) {
+        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, holdToken);
+    }
+
+    @PostMapping("/{slug}/slot-holds")
+    @ResponseStatus(HttpStatus.CREATED)
+    SlotHoldDTO createSlotHold(
+            @PathVariable String slug,
+            @Valid @RequestBody SlotHoldCreateDTO data
+    ) {
+        return slotHoldService.createHold(findProviderBySlug(slug), data);
+    }
+
+    @GetMapping("/{slug}/slot-holds/{token}")
+    SlotHoldDTO getSlotHold(@PathVariable String slug, @PathVariable String token) {
+        return slotHoldService.getActiveHold(token);
+    }
+
+    @DeleteMapping("/{slug}/slot-holds/{token}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void releaseSlotHold(@PathVariable String slug, @PathVariable String token) {
+        slotHoldService.releaseHold(token);
+    }
+
+    private User findProviderBySlug(String slug) {
+        return userRepository.findAll().stream()
+                .filter(user -> user.getRole() == UserRole.ADMIN)
+                .filter(user -> matchesSlug(user, slug))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
+    }
+
+    private boolean matchesSlug(User user, String slug) {
+        String username = user.getUsername();
+        String expectedSlug = username.contains("@") ? username.substring(0, username.indexOf("@")) : username;
+        return expectedSlug.equalsIgnoreCase(slug);
+    }
+}

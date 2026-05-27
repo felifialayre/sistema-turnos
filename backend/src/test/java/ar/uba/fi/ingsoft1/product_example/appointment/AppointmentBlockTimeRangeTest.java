@@ -18,6 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +30,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class AppointmentBlockTimeRangeTest {
 
+    private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
+
     @Mock
     private BlockedTimeRangeRepository blockedTimeRangeRepository;
 
@@ -36,6 +40,9 @@ public class AppointmentBlockTimeRangeTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
 
     @InjectMocks
     private AppointmentService appointmentService;
@@ -58,7 +65,7 @@ public class AppointmentBlockTimeRangeTest {
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
 
-        futureDate = LocalDate.now().plusDays(5);
+        futureDate = ZonedDateTime.now(ZONE).toLocalDate().plusDays(5);
     }
 
     @Test
@@ -94,7 +101,7 @@ public class AppointmentBlockTimeRangeTest {
 
     @Test
     void createBlockedTimeRangeShouldFailIfDateIsInThePast() {
-        LocalDate pastDate = LocalDate.now().minusDays(1);
+        LocalDate pastDate = ZonedDateTime.now(ZONE).toLocalDate().minusDays(1);
         BlockTimeRangeCreateDTO dto = new BlockTimeRangeCreateDTO(pastDate, LocalTime.of(10, 0), LocalTime.of(11, 0), "Past", null);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {

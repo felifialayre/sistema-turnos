@@ -35,6 +35,7 @@ class CatalogServiceServiceTest {
     private UserRepository userRepository;
     private EmployeeRepository employeeRepository;
     private ScheduleConfigRepository scheduleConfigRepository;
+    private ar.uba.fi.ingsoft1.product_example.schedule.ScheduleService scheduleService;
     private AppointmentRepository appointmentRepository;
     private CatalogServiceService catalogServiceService;
 
@@ -54,10 +55,11 @@ class CatalogServiceServiceTest {
         userRepository = mock(UserRepository.class);
         employeeRepository = mock(EmployeeRepository.class);
         scheduleConfigRepository = mock(ScheduleConfigRepository.class);
+        scheduleService = mock(ar.uba.fi.ingsoft1.product_example.schedule.ScheduleService.class);
         appointmentRepository = mock(AppointmentRepository.class);
 
-        adminUser   = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", "Peluquería");
-        regularUser = new User(USER_EMAIL,  "password123", UserRole.USER,  "Ana",  "Cliente");
+        adminUser   = new User(ADMIN_EMAIL, "password123", UserRole.ADMIN, "Juan", null, "Peluquería");
+        regularUser = new User(USER_EMAIL, "password123", UserRole.USER, "Ana", null, "Cliente");
 
         when(userRepository.findByUsername(ADMIN_EMAIL)).thenReturn(Optional.of(adminUser));
         when(userRepository.findByUsername(USER_EMAIL)).thenReturn(Optional.of(regularUser));
@@ -65,11 +67,11 @@ class CatalogServiceServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser(NAME, adminUser)).thenReturn(false);
         when(catalogServiceRepository.save(new CatalogService(NAME, DURATION_MINUTES, PRICE, adminUser)))
                 .thenReturn(new CatalogService(ID, adminUser, NAME, DURATION_MINUTES, PRICE, true));
-        when(employeeRepository.findByUserAndProviderProfileTrue(adminUser)).thenReturn(Optional.empty());
+        when(employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(adminUser)).thenReturn(Optional.empty());
 
         mockSecurityContext(ADMIN_EMAIL, UserRole.ADMIN, "Peluquería", "Juan");
 
-        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository, appointmentRepository);
+        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository, appointmentRepository, scheduleService);
     }
 
     private void mockSecurityContext(String email, UserRole role, String category, String displayName) {

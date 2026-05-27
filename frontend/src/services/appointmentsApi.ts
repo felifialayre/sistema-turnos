@@ -10,6 +10,7 @@ export interface Appointment {
   startTime: string;
   endTime: string;
   clientName: string;
+  clientLastName: string | null;
   clientEmail: string | null;
   clientPhone: string | null;
   internalNote: string | null;
@@ -28,15 +29,23 @@ export interface AppointmentCreatePayload {
   date: string;
   startTime: string;
   clientName: string;
+  clientLastName?: string;
   clientEmail?: string;
   clientPhone?: string;
   internalNote?: string;
+  telegramChatId?: number;
 }
 
 export interface BlockDayPreview {
   affectedAppointments: number;
   clientNames: string[];
   alreadyBlocked: boolean;
+}
+
+export interface BlockDayResult {
+  cancelled: number;
+  notified: number;
+  failed: number;
 }
 
 export interface BlockedDayDetail {
@@ -81,7 +90,8 @@ export const appointmentsApi = {
 
   getAvailableSlots: (params: string) => api.get<string[]>(`/appointments/available-slots?${params}`),
 
-  cancel: (id: number) => api.del<void>(`/appointments/${id}`),
+  cancel: (id: number, notifyClient: boolean = false) => 
+      api.del<{ notified: boolean }>(`/appointments/${id}?notifyClient=${notifyClient}`),
 
   previewBlockDay: (date: string, employeeId?: number | null) =>
     api.get<BlockDayPreview>(
@@ -89,7 +99,7 @@ export const appointmentsApi = {
     ),
 
   blockDay: (dto: { date: string; reason: string; employeeId: number | null }, cancelExisting: boolean) =>
-    api.post<void>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
+    api.post<BlockDayResult>(`/appointments/block-day?cancelExisting=${cancelExisting}`, dto),
 
   unblockDay: (date: string, employeeId?: number | null) =>
     api.del<void>(`/appointments/block-day?date=${date}${employeeId ? `&employeeId=${employeeId}` : ""}`),

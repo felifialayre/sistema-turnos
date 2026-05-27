@@ -57,6 +57,9 @@ public class AppointmentManualCreationTest {
     @Mock
     private BlockedTimeRangeRepository blockedTimeRangeRepository;
 
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -102,7 +105,7 @@ public class AppointmentManualCreationTest {
 
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
                 1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true,
-                LocalTime.of(9, 0), LocalTime.of(18, 0), 0
+                LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null
         );
         lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
                 .thenReturn(List.of(config));
@@ -134,7 +137,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", null, "1112345678", "Cliente sin email, pago en efectivo."
+                "Juan Perez", null, null, "1112345678", "Cliente sin email, pago en efectivo.", null
         );
 
         AppointmentDTO result = appointmentService.createAppointment(dto);
@@ -154,7 +157,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", null, null, "Nota"
+                "Juan Perez", null, null, null, "Nota", null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -178,7 +181,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -196,14 +199,14 @@ public class AppointmentManualCreationTest {
 
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
                 1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true,
-                LocalTime.of(8, 0), LocalTime.of(10, 0), 0
+                LocalTime.of(8, 0), LocalTime.of(10, 0), false, null, null
         );
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee))
                 .thenReturn(List.of(config));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
-                "Juan Perez", "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -222,7 +225,7 @@ public class AppointmentManualCreationTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, outsideWorkingHours,
-                "Juan Perez", "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -236,41 +239,12 @@ public class AppointmentManualCreationTest {
     }
 
     @Test
-    void failsWhenAppointmentOverlapsScheduleBreak() {
-        ScheduleConfig scheduleConfig = new ScheduleConfig(
-                1L, mockService, futureDate.getDayOfWeek().getValue(), true,
-                LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0
-        );
-        scheduleConfig.setHasBreak(true);
-        scheduleConfig.setBreakStartTime(LocalTime.of(13, 0));
-        scheduleConfig.setBreakEndTime(LocalTime.of(14, 0));
-
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService))
-                .thenReturn(List.of(scheduleConfig));
-
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(
-                10L, 100L, futureDate, LocalTime.of(13, 0),
-                "Juan Perez", "juan@mail.com", null, null
-        );
-
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.createAppointment(dto);
-        });
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("overlaps the configured break"));
-        verify(employeeRepository, never()).findById(any());
-        verify(appointmentRepository, never()).save(any());
-    }
-
-    @Test
     void failsWhenAppointmentIsInThePast() {
         LocalDate pastDate = LocalDate.now().minusDays(1);
         
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, pastDate, validTime, 
-                "Juan Perez", "juan@mail.com", null, null
+                "Juan Perez", null, "juan@mail.com", null, null, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {

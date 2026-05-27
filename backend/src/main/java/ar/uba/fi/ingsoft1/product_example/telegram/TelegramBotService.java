@@ -7,6 +7,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +24,29 @@ public class TelegramBotService {
         this.userRepository = userRepository;
         this.botToken = botToken;
         this.restTemplate = new RestTemplate();
+    }
+
+    public void sendAppointmentConfirmation(Long chatId, Appointment appointment, String cancelUrl) {
+        if (chatId == null) return;
+
+        String serviceName = appointment.getCatalogService() != null ? appointment.getCatalogService().getName() : "Servicio";
+        String employeeName = appointment.getEmployee() != null ? appointment.getEmployee().getName() : "Asignado automáticamente";
+
+        String message = String.format(
+                "¡Reserva Confirmada! 🎉\n\n" +
+                "*Servicio:* %s\n" +
+                "*Fecha:* %s\n" +
+                "*Hora:* %s\n" +
+                "*Empleado Asignado:* %s\n\n" +
+                "Para ver o cancelar tus turnos, ingresá al siguiente link:\n%s",
+                serviceName,
+                appointment.getDate().toString(),
+                appointment.getStartTime().toString(),
+                employeeName,
+                cancelUrl
+        );
+
+        sendMessage(chatId, message);
     }
 
     // Periodically checks Telegram for new incoming messages
@@ -70,7 +95,7 @@ public class TelegramBotService {
                 if (provider != null) {
                     responseText = "¡Hola! Bienvenido/a a la agenda de *" + provider.getNombre() + "*.\n\n" +
                                    "Podés ver los servicios disponibles y reservar tu turno ingresando a este link:\n" +
-                                   provider.getPublicBookingUrl();
+                                   provider.getPublicBookingUrl() + "?telegramChatId=" + chatId;
                 } else {
                     responseText = "Ups, el link que usaste no corresponde a ningún prestador válido o fue dado de baja.";
                 }
@@ -82,7 +107,7 @@ public class TelegramBotService {
     }
 
     // Sends a message to a Telegram chat using the Telegram API
-    private void sendMessage(Long chatId, String text) {
+    private boolean sendMessage(Long chatId, String text) {
         String url = "https://api.telegram.org/bot" + botToken + "/sendMessage";
         Map<String, Object> body = Map.of(
                 "chat_id", chatId,
@@ -92,8 +117,29 @@ public class TelegramBotService {
 
         try {
             restTemplate.postForObject(url, body, Map.class);
+            return true;
         } catch (Exception e) {
             System.err.println("Failed to send Telegram message: " + e.getMessage());
+            return false;
         }
+    }
+
+    public boolean sendCancellationNotice(Long chatId, Appointment appointment, String bookingUrl) {
+        if (chatId == null) return false;
+
+        String serviceName = appointment.getCatalogService() != null ? appointment.getCatalogService().getName() : "Servicio";
+
+        String message = String.format(
+                "⚠️ *Turno Cancelado*\n\n" +
+                "Hola %s, te informamos que tu turno para *%s* del día %s a las %s ha sido cancelado por el prestador.\n\n" +
+                "Podés volver a reservar un nuevo turno ingresando a este link:\n%s",
+                appointment.getClientName(),
+                serviceName,
+                appointment.getDate().toString(),
+                appointment.getStartTime().toString(),
+                bookingUrl
+        );
+
+        return sendMessage(chatId, message);
     }
 }

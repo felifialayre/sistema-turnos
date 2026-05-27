@@ -1,10 +1,12 @@
 export interface FormState {
   name: string;
+  lastName: string;
   role: string;
-  contact: string;
+  phone: string;
+  email: string;
 }
 
-export const emptyForm: FormState = { name: "", role: "", contact: "" };
+export const emptyForm: FormState = { name: "", lastName: "", role: "", phone: "", email: "" };
 
 export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const phonePattern = /^\+?[0-9][0-9\s().-]{6,19}$/;

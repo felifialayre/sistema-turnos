@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -20,6 +21,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +32,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentBlockDayTest {
+
+    private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     @Mock
     private AppointmentRepository appointmentRepository;
@@ -42,6 +47,12 @@ public class AppointmentBlockDayTest {
 
     @Mock
     private BlockedTimeRangeRepository blockedTimeRangeRepository;
+
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
+
+    @Mock
+    private TelegramBotService telegramBotService;
 
     @InjectMocks
     private AppointmentService appointmentService;
@@ -67,7 +78,7 @@ public class AppointmentBlockDayTest {
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
 
-        futureDate = LocalDate.now().plusDays(5);
+        futureDate = ZonedDateTime.now(ZONE).toLocalDate().plusDays(5);
     }
 
     @Test
@@ -150,7 +161,7 @@ public class AppointmentBlockDayTest {
 
     @Test
     void blockDayShouldFailIfDateIsNotInTheFuture() {
-        LocalDate pastDate = LocalDate.now().minusDays(1);
+        LocalDate pastDate = ZonedDateTime.now(ZONE).toLocalDate().minusDays(1);
         BlockDayDTO blockDto = new BlockDayDTO(pastDate, null, null);
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
@@ -162,5 +173,78 @@ public class AppointmentBlockDayTest {
         
         verify(appointmentRepository, never()).findAllIncludingCancelledByProviderAndDate(any(), any());
         verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void blockDayShouldNotifyClientsWithTelegramAndCountResults() {
+        Appointment withTelegram = new Appointment();
+        withTelegram.setId(10L);
+        withTelegram.setDate(futureDate);
+        withTelegram.setCancelled(false);
+        withTelegram.setClientTelegramChatId(111L);
+
+        Appointment telegramFails = new Appointment();
+        telegramFails.setId(11L);
+        telegramFails.setDate(futureDate);
+        telegramFails.setCancelled(false);
+        telegramFails.setClientTelegramChatId(222L);
+
+        Appointment withoutTelegram = new Appointment();
+        withoutTelegram.setId(12L);
+        withoutTelegram.setDate(futureDate);
+        withoutTelegram.setCancelled(false);
+
+        when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
+                .thenReturn(List.of(withTelegram, telegramFails, withoutTelegram));
+        when(telegramBotService.sendCancellationNotice(eq(111L), any(), any())).thenReturn(true);
+        when(telegramBotService.sendCancellationNotice(eq(222L), any(), any())).thenReturn(false);
+
+        BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
+
+        BlockDayResultDTO result = appointmentService.blockDay(blockDto, true);
+
+        assertEquals(3, result.cancelled());
+        assertEquals(1, result.notified());
+        assertEquals(2, result.failed());
+        verify(appointmentRepository, times(3)).save(any());
+        verify(telegramBotService, never()).sendCancellationNotice(eq(0L), any(), any());
+    }
+
+    @Test
+    void blockDayShouldKeepCancellingEvenIfNotificationThrows() {
+        Appointment appt = new Appointment();
+        appt.setId(10L);
+        appt.setDate(futureDate);
+        appt.setCancelled(false);
+        appt.setClientTelegramChatId(111L);
+
+        when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
+                .thenReturn(List.of(appt));
+        when(telegramBotService.sendCancellationNotice(eq(111L), any(), any()))
+                .thenThrow(new RuntimeException("telegram down"));
+
+        BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
+
+        BlockDayResultDTO result = appointmentService.blockDay(blockDto, true);
+
+        assertEquals(1, result.cancelled());
+        assertEquals(0, result.notified());
+        assertEquals(1, result.failed());
+        verify(appointmentRepository).save(appointmentCaptor.capture());
+        assertTrue(appointmentCaptor.getValue().getCancelled());
+        verify(blockedDayRepository).save(any());
+    }
+
+    @Test
+    void blockDayWithoutCancelExistingDoesNotNotify() {
+        BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
+
+        BlockDayResultDTO result = appointmentService.blockDay(blockDto, false);
+
+        assertEquals(0, result.cancelled());
+        assertEquals(0, result.notified());
+        assertEquals(0, result.failed());
+        verify(appointmentRepository, never()).save(any());
+        verify(telegramBotService, never()).sendCancellationNotice(any(), any(), any());
     }
 }

@@ -39,7 +39,23 @@ public class User implements UserDetails, UserCredentials {
     private UserRole role;
 
     private String nombre;
+    private String apellido;
     private String rubro;
+
+    @Column(length = 150)
+    private String nombreLocal;
+
+    @Column(length = 5)
+    private String horarioApertura;
+
+    @Column(length = 5)
+    private String horarioCierre;
+
+    @Column(length = 20)
+    private String diasAtencion;
+
+    @Column(length = 500)
+    private String horariosPorDia;
 
     @Column(unique = true)
     private String telegramToken;
@@ -47,6 +63,8 @@ public class User implements UserDetails, UserCredentials {
     private String telegramBotLink;
     private String publicBookingUrl;
 
+    @Column(length = 100)
+    private String transferAlias;
 
     @Column(nullable = false)
     private int failedAttempts = 0;
@@ -56,11 +74,12 @@ public class User implements UserDetails, UserCredentials {
     @Column(nullable = false)
     private boolean enabled = false;
 
-    public User(String username, String password, UserRole role, String nombre, String rubro) {
+    public User(String username, String password, UserRole role, String nombre, String apellido, String rubro) {
         this.username = username;
         this.password = password;
         this.role = role;
         this.nombre = nombre;
+        this.apellido = apellido;
         this.rubro = rubro;
         this.enabled = false;
     }

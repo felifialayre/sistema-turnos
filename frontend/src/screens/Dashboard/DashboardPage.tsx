@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
-import { ApiError } from "@/services/apiClient";
+import { api, ApiError } from "@/services/apiClient";
 import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
 import type { Employee, Service } from "@/services/types";
@@ -61,8 +61,16 @@ function LinkBox({ value, placeholder }: { value: string; placeholder?: string }
 
 export default function DashboardPage() {
   const { user, updateHasEmployees } = useAuth();
+  const [perfilIncompleto, setPerfilIncompleto] = useState(false);
+
+  useEffect(() => {
+    api.get<{ nombreLocal: string | null }>("/profile")
+      .then((p) => setPerfilIncompleto(!p.nombreLocal))
+      .catch(() => {});
+  }, []);
   const [searchParams, setSearchParams] = useSearchParams();
   const [showVerified, setShowVerified] = useState(false);
+  const [showSetup, setShowSetup] = useState<"done" | "skip" | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [providerProfile, setProviderProfile] = useState<Employee | null>(null);
   const [providerProfileLoading, setProviderProfileLoading] = useState(false);
@@ -71,6 +79,11 @@ export default function DashboardPage() {
   useEffect(() => {
     if (searchParams.get("verified") === "true") {
       setShowVerified(true);
+      setSearchParams({}, { replace: true });
+    }
+    const setup = searchParams.get("setup");
+    if (setup === "done" || setup === "skip") {
+      setShowSetup(setup);
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -89,26 +102,17 @@ export default function DashboardPage() {
         setProviderProfile(profile);
         if (profile.active) updateHasEmployees?.(true);
       })
-      .catch(async (err) => {
-        if (!(err instanceof ApiError) || err.status !== 404) {
-          if (mounted) setProviderProfile(null);
-          return;
-        }
-
-        try {
-          const profile = await employeesApi.activateProviderProfile();
-          if (!mounted) return;
-          setProviderProfile(profile);
-          updateHasEmployees?.(true);
-        } catch {
-          if (mounted) setProviderProfile(null);
+      .catch((err) => {
+        if (!mounted) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setProviderProfile(null);
         }
       });
 
     return () => {
       mounted = false;
     };
-  }, [updateHasEmployees]);
+  }, []);
 
   const activeServices = services.filter((service) => service.active).length;
 
@@ -174,10 +178,74 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Setup toast */}
+      {showSetup && (
+        <div style={{
+          position: "fixed",
+          top: 24,
+          right: 24,
+          zIndex: 9999,
+          background: "#fff",
+          borderRadius: 12,
+          boxShadow: "0 4px 24px rgba(0,0,0,.15)",
+          padding: "16px 20px",
+          minWidth: 300,
+          maxWidth: 380,
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 12,
+          borderLeft: "4px solid #14b8a6",
+        }}>
+          <div style={{
+            width: 36, height: 36, borderRadius: "50%",
+            background: "rgba(20,184,166,.12)",
+            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+          }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" strokeWidth="2.5">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <div style={{ flexGrow: 1 }}>
+            {showSetup === "done" ? (
+              <>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--navy-900)" }}>¡Local configurado!</div>
+                <div style={{ fontSize: 13, color: "var(--gray-400)", marginTop: 2 }}>
+                  Tu perfil está listo. Ya podés empezar a recibir turnos.
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--navy-900)" }}>¡Bienvenido/a!</div>
+                <div style={{ fontSize: 13, color: "var(--gray-400)", marginTop: 2 }}>
+                  Podés completar el perfil de tu local cuando quieras desde Mi perfil.
+                </div>
+              </>
+            )}
+          </div>
+          <button onClick={() => setShowSetup(null)} style={{
+            background: "none", border: "none", cursor: "pointer",
+            color: "var(--gray-400)", fontSize: 20, lineHeight: 1, padding: 0,
+          }}>×</button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="d-flex flex-wrap align-items-end justify-content-between mb-4 gap-2">
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1 text-dark">
+          {perfilIncompleto && (
+        <div className="alert d-flex align-items-center justify-content-between gap-3 mb-4 py-3 px-4" style={{
+          background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10,
+        }}>
+          <div style={{ fontSize: 14, color: "#92400e" }}>
+            <strong>⚠️ Completá el perfil de tu local</strong>
+            <span style={{ marginLeft: 8, fontWeight: 400 }}>Tus clientes aún no pueden ver el nombre ni el horario de tu local.</span>
+          </div>
+          <Link to="/perfil" className="btn btn-sm fw-semibold" style={{ background: "#f59e0b", color: "white", border: "none", whiteSpace: "nowrap", fontSize: 13 }}>
+            Completar perfil
+          </Link>
+        </div>
+      )}
+      <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1 text-dark">
             Dashboard
           </h1>
           <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>

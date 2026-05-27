@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Appointment } from "@/services/appointmentsApi";
 
 interface Props {
@@ -7,7 +8,7 @@ interface Props {
   cancelling: boolean;
   setCancelConfirm: (v: boolean) => void;
   onClose: () => void;
-  onCancel: () => void;
+  onCancel: (notifyClient: boolean) => void; 
 }
 
 export function AppointmentDetailModal({
@@ -19,6 +20,9 @@ export function AppointmentDetailModal({
   onClose,
   onCancel,
 }: Props) {
+
+  const [notifyClient, setNotifyClient] = useState(true);
+
   if (!appointment) return null;
   const appointmentDate = new Date(appointment.date + "T" + appointment.startTime);
   const isPast = appointmentDate < new Date();
@@ -43,7 +47,7 @@ export function AppointmentDetailModal({
       >
         <div className="d-flex justify-content-between align-items-center mb-3">
           <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
-            {appointment.clientName}
+            {appointment.clientName}{appointment.clientLastName ? ` ${appointment.clientLastName}` : ""}
           </h5>
           <button
             onClick={onClose}
@@ -68,7 +72,10 @@ export function AppointmentDetailModal({
           </div>
           {appointment.clientEmail && <div>📧 <b>Email:</b> {appointment.clientEmail}</div>}
           {appointment.clientPhone && <div>📱 <b>Teléfono:</b> {appointment.clientPhone}</div>}
-          {appointment.internalNote && <div>📝 <b>Nota:</b> {appointment.internalNote}</div>}
+          {appointment.internalNote && (
+            <div>💳 <b>Pago:</b> {appointment.internalNote.replace(/^Reserva web - /i, "")}</div>
+          )}
+
           {appointment.depositRequired && appointment.depositAmount && (
             <div
               style={{
@@ -86,20 +93,34 @@ export function AppointmentDetailModal({
               </span>
             </div>
           )}
-          {appointment.createdManually && (
-            <div>
-              <span className="chip chip-muted" style={{ fontSize: 11 }}>Turno manual</span>
-            </div>
-          )}
+          <div>
+            <span className="chip chip-muted" style={{ fontSize: 11 }}>
+              {appointment.createdManually ? "Turno manual" : "Turno digital"}
+            </span>
+          </div>
         </div>
         <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--gray-100)" }}>
           {cancelConfirm ? (
             <div>
               <p style={{ fontSize: 13, color: "var(--gray-600)", marginBottom: 8 }}>
-                ¿Confirmás la cancelación del turno de <b>{appointment.clientName}</b>?
+                ¿Confirmás la cancelación del turno de <b>{appointment.clientName}{appointment.clientLastName ? ` ${appointment.clientLastName}` : ""}</b>?
               </p>
+              
+              {/* Notification Checkbox */}
+              <div style={{ marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+                <input
+                  type="checkbox"
+                  id="notifyClient"
+                  checked={notifyClient}
+                  onChange={(e) => setNotifyClient(e.target.checked)}
+                />
+                <label htmlFor="notifyClient" style={{ fontSize: 13, color: "var(--gray-700)", margin: 0, cursor: "pointer" }}>
+                  Notificar al cliente por Telegram
+                </label>
+              </div>
+
               <div className="d-flex gap-2">
-                <button className="btn btn-danger btn-sm" onClick={onCancel} disabled={cancelling}>
+                <button className="btn btn-danger btn-sm" onClick={() => onCancel(notifyClient)} disabled={cancelling}>
                   {cancelling ? "Cancelando..." : "Sí, cancelar"}
                 </button>
                 <button

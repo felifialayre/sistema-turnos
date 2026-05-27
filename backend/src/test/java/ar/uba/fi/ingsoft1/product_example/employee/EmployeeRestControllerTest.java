@@ -37,7 +37,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getAllEmployeesReturnsListWhenAuthenticated() throws Exception {
-        var employee = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
+        var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
         when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()))).thenReturn(List.of(employee));
 
         mockMvc.perform(get("/employees").contentType(MediaType.APPLICATION_JSON))
@@ -46,7 +46,7 @@ class EmployeeRestControllerTest {
                         jsonPath("$.length()").value(1),
                         jsonPath("$[0].name").value("Maria Lopez"),
                         jsonPath("$[0].role").value("Recepcionista"),
-                        jsonPath("$[0].contact").value("maria@mail.com"),
+                        jsonPath("$[0].email").value("maria@mail.com"),
                         jsonPath("$[0].active").value(true)
                 );
     }
@@ -54,7 +54,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getEmployeesFilteredByActiveFalse() throws Exception {
-        var employee = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", false);
+        var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
         when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false)))).thenReturn(List.of(employee));
 
         mockMvc.perform(get("/employees").param("active", "false").contentType(MediaType.APPLICATION_JSON))
@@ -68,7 +68,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getEmployeeByIdReturnsEmployee() throws Exception {
-        var employee = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
+        var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
         when(employeeService.getEmployeeById(1L)).thenReturn(Optional.of(employee));
 
         mockMvc.perform(get("/employees/1").contentType(MediaType.APPLICATION_JSON))
@@ -91,12 +91,12 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createEmployeeSuccessfully() throws Exception {
-        var create = new EmployeeCreateDTO("Maria Lopez", "Recepcionista", "maria@mail.com");
-        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
+        var create = new EmployeeCreateDTO("Maria Lopez", null, "Recepcionista", null, "maria@mail.com");
+        var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
         when(employeeService.createEmployee(create)).thenReturn(result);
 
         mockMvc.perform(post("/employees")
-                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"contact\":\"maria@mail.com\"}")
+                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"email\":\"maria@mail.com\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isCreated(),
@@ -110,7 +110,7 @@ class EmployeeRestControllerTest {
     @WithMockUser
     void createEmployeeWithRegularUserIsForbidden() throws Exception {
         mockMvc.perform(post("/employees")
-                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"contact\":\"maria@mail.com\"}")
+                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"email\":\"maria@mail.com\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
     }
@@ -135,7 +135,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void rejectsCreateWithInvalidContact() throws Exception {
         mockMvc.perform(post("/employees")
-                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"contact\":\"contacto-invalido\"}")
+                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"email\":\"contacto-invalido\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
@@ -153,7 +153,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void rejectsUpdateWithInvalidContact() throws Exception {
         mockMvc.perform(patch("/employees/1")
-                        .content("{\"contact\":\"contacto-invalido\"}")
+                        .content("{\"email\":\"contacto-invalido\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
@@ -161,12 +161,12 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createAcceptsPhoneContact() throws Exception {
-        var create = new EmployeeCreateDTO("Maria Lopez", "Recepcionista", "+54 11 2233-4455");
-        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "+54 11 2233-4455", true);
+        var create = new EmployeeCreateDTO("Maria Lopez", null, "Recepcionista", "+54 11 2233-4455", null);
+        var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", "+54 11 2233-4455", null, true, false);
         when(employeeService.createEmployee(create)).thenReturn(result);
 
         mockMvc.perform(post("/employees")
-                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"contact\":\"+54 11 2233-4455\"}")
+                        .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"phone\":\"+54 11 2233-4455\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isCreated());
     }
@@ -174,8 +174,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deactivateEmployeeSuccessfully() throws Exception {
-        var update = new EmployeeUpdateDTO(null, null, null, false);
-        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", false);
+        var update = new EmployeeUpdateDTO(null, null, null, null, null, false);
+        var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
         when(employeeService.updateEmployee(1L, update)).thenReturn(Optional.of(result));
 
         mockMvc.perform(patch("/employees/1")
@@ -190,7 +190,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deactivateEmployeeFromActionEndpoint() throws Exception {
-        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", false);
+        var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
         when(employeeService.deactivateEmployee(1L)).thenReturn(Optional.of(result));
 
         mockMvc.perform(patch("/employees/1/deactivate").contentType(MediaType.APPLICATION_JSON))
@@ -203,8 +203,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void reactivateEmployeeSuccessfully() throws Exception {
-        var update = new EmployeeUpdateDTO(null, null, null, true);
-        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
+        var update = new EmployeeUpdateDTO(null, null, null, null, null, true);
+        var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
         when(employeeService.updateEmployee(1L, update)).thenReturn(Optional.of(result));
 
         mockMvc.perform(patch("/employees/1")
@@ -219,7 +219,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void activateEmployeeFromActionEndpoint() throws Exception {
-        var result = new EmployeeDTO(1L, "Maria Lopez", "Recepcionista", "maria@mail.com", true);
+        var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
         when(employeeService.activateEmployee(1L)).thenReturn(Optional.of(result));
 
         mockMvc.perform(patch("/employees/1/activate").contentType(MediaType.APPLICATION_JSON))
@@ -232,7 +232,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updateAbsentEmployeeReturns404() throws Exception {
-        when(employeeService.updateEmployee(99L, new EmployeeUpdateDTO(null, null, null, false)))
+        when(employeeService.updateEmployee(99L, new EmployeeUpdateDTO(null, null, null, null, null, false)))
                 .thenReturn(Optional.empty());
 
         mockMvc.perform(patch("/employees/99")

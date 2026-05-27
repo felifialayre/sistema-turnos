@@ -199,18 +199,33 @@ export function NewAppointmentModal({
           </div>
         </div>
 
-        <div className="mb-3">
-          <label className="form-label fw-medium" style={{ fontSize: 12 }}>
-            Nombre del cliente *
-          </label>
-          <input
-            type="text"
-            className={`form-control ${touched && !form.clientName.trim() ? "is-invalid" : ""}`}
-            placeholder="Ej: Juan Pérez"
-            value={form.clientName}
-            autoComplete="new-password"
-            onChange={(e) => onChange("clientName", e.target.value)}
-          />
+        <div className="row g-2 mb-3">
+          <div className="col-6">
+            <label className="form-label fw-medium" style={{ fontSize: 12 }}>
+              Nombre *
+            </label>
+            <input
+              type="text"
+              className={`form-control ${touched && !form.clientName.trim() ? "is-invalid" : ""}`}
+              placeholder="Juan"
+              value={form.clientName}
+              autoComplete="new-password"
+              onChange={(e) => onChange("clientName", e.target.value)}
+            />
+          </div>
+          <div className="col-6">
+            <label className="form-label fw-medium" style={{ fontSize: 12 }}>
+              Apellido
+            </label>
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Pérez"
+              value={form.clientLastName ?? ""}
+              autoComplete="new-password"
+              onChange={(e) => onChange("clientLastName", e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="row g-2 mb-3">

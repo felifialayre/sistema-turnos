@@ -2,13 +2,13 @@ package ar.uba.fi.ingsoft1.product_example.catalog;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -36,7 +36,15 @@ public class CatalogServiceDepositTest {
     @Mock
     private EmployeeRepository employeeRepository;
 
-    @InjectMocks
+    @Mock
+    private ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository scheduleConfigRepository;
+
+    @Mock
+    private ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository appointmentRepository;
+
+    @Mock
+    private ScheduleService scheduleService;
+
     private CatalogServiceService catalogServiceService;
 
     private User mockProvider;
@@ -44,6 +52,7 @@ public class CatalogServiceDepositTest {
 
     @BeforeEach
     void setUp() {
+        catalogServiceService = new CatalogServiceService(catalogServiceRepository, userRepository, employeeRepository, scheduleConfigRepository, appointmentRepository, scheduleService);
         mockProvider = new User();
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");

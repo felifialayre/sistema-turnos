@@ -13,8 +13,10 @@ export interface Service {
 export interface Employee {
   id: string;
   name: string;
+  lastName: string | null;
   role: string;
-  contact: string;
+  phone: string | null;
+  email: string | null;
   active: boolean;
   providerProfile: boolean;
 }
@@ -29,7 +31,9 @@ export interface EmployeeAvailabilityConfig {
   active: boolean;
   startTime: string;
   endTime: string;
-  pauseMinutes: number;
+  hasBreak: boolean;
+  breakStartTime: string;
+  breakEndTime: string;
 }
 
 export interface EmployeeAvailabilityImpactAppointment {
@@ -42,6 +46,7 @@ export interface EmployeeAvailabilityImpactAppointment {
   startTime: string;
   endTime: string;
   clientName: string;
+  clientLastName: string | null;
   clientEmail: string | null;
   clientPhone: string | null;
   internalNote: string | null;

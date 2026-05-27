@@ -16,15 +16,36 @@ import ClientsPage from "@/screens/Clients/ClientsPage";
 import NotificationsPage from "@/screens/Notifications/NotificationsPage";
 import TelegramPage from "@/screens/Telegram/TelegramPage";
 
+import PublicHome from "@/screens/PublicHome/PublicHomePage";
+import ClientLogin from "@/screens/ClientLogin/ClientLoginPage";
+import ClientSignup from "@/screens/ClientSignup/ClientSignupPage";
+import BookService from "@/screens/BookService/BookServicePage";
+import BookEmployee from "@/screens/BookEmployee/BookEmployeePage";
+import BookSchedule from "@/screens/BookSchedule/BookSchedulePage";
+import BookDetails from "@/screens/BookDetails/BookDetailsPage";
+import Payment from "@/screens/Payment/PaymentPage";
+import BookingConfirmation from "@/screens/BookingConfirmation/BookingConfirmationPage";
+import MyAppointments from "@/screens/MyAppointments/MyAppointmentsPage";
+import ClientProfile from "@/screens/ClientProfile/ClientProfilePage";
+import CancelAppointmentPage from "@/screens/CancelAppointment/CancelAppointmentPage";
+import ProviderNotFoundPage from "@/screens/ProviderNotFound/ProviderNotFoundPage";
+import OnboardingPage from "@/screens/Onboarding/OnboardingPage";
+import ProviderProfilePage from "@/screens/ProviderProfile/ProviderProfilePage";
+import ForgotPasswordPage from "@/screens/ForgotPassword/ForgotPasswordPage";
+import ResetPasswordPage from "@/screens/ResetPassword/ResetPasswordPage";
+import ClientForgotPasswordPage from "@/screens/ClientForgotPassword/ClientForgotPasswordPage";
+import ClientResetPasswordPage from "@/screens/ClientResetPassword/ClientResetPasswordPage";
+
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  if (user) return <Navigate to="/" replace />;
+  if (user && user.role === "ADMIN") return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
 export default function Navigation() {
   return (
     <Routes>
+      {/* Admin auth */}
       <Route
         path="/login"
         element={
@@ -43,6 +64,28 @@ export default function Navigation() {
       />
       <Route path="/email-confirmed" element={<EmailConfirmedPage />} />
 
+      {/* Client public flow */}
+      <Route path="/p/:slug" element={<PublicHome />} />
+      <Route path="/reservar/:slug" element={<PublicHome />} />
+      <Route path="/reservar" element={<Navigate to="/reservar/servicio" replace />} />
+      <Route path="/cliente/login" element={<ClientLogin />} />
+      <Route path="/cliente/registro" element={<ClientSignup />} />
+      <Route path="/cliente/perfil" element={<ClientProfile />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/cliente/forgot-password" element={<ClientForgotPasswordPage />} />
+      <Route path="/cliente/reset-password" element={<ClientResetPasswordPage />} />
+      <Route path="/reservar/servicio" element={<BookService />} />
+      <Route path="/reservar/empleado" element={<BookEmployee />} />
+      <Route path="/reservar/horario" element={<BookSchedule />} />
+      <Route path="/reservar/datos" element={<BookDetails />} />
+      <Route path="/pago" element={<Payment />} />
+      <Route path="/reserva/confirmada" element={<BookingConfirmation />} />
+      <Route path="/mis-turnos" element={<MyAppointments />} />
+      <Route path="/turno/cancelar/:id" element={<CancelAppointmentPage />} />
+      <Route path="/prestador/no-encontrado" element={<ProviderNotFoundPage />} />
+
+      {/* Admin protected */}
       <Route
         element={
           <ProtectedRoute>
@@ -58,7 +101,17 @@ export default function Navigation() {
         <Route path="/clientes" element={<ClientsPage />} />
         <Route path="/notificaciones" element={<NotificationsPage />} />
         <Route path="/telegram" element={<TelegramPage />} />
+        <Route path="/perfil" element={<ProviderProfilePage />} />
       </Route>
+      
+      <Route
+        path="/onboarding"
+        element={
+          <ProtectedRoute>
+            <OnboardingPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 @RequiredArgsConstructor
-class EmployeeService {
+public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
@@ -95,7 +95,9 @@ class EmployeeService {
                                     config.setActive(update.active());
                                     config.setStartTime(update.startTime());
                                     config.setEndTime(update.endTime());
-                                    config.setPauseMinutes(update.pauseMinutes());
+                                    config.setHasBreak(update.hasBreak());
+                                    config.setBreakStartTime(update.breakStartTime());
+                                    config.setBreakEndTime(update.breakEndTime());
                                     availabilityRepository.save(config);
                                 });
                     }
@@ -162,24 +164,32 @@ class EmployeeService {
 
     public EmployeeDTO createEmployee(EmployeeCreateDTO data) {
         User currentUser = getCurrentUser();
-        Employee employee = new Employee(data.name(), data.role(), data.contact(), currentUser);
+        Employee employee = new Employee(data.name(), data.lastName(), data.role(), data.phone(), data.email(), currentUser);
         return new EmployeeDTO(employeeRepository.save(employee));
     }
 
     public Optional<EmployeeDTO> getProviderProfile() {
         User currentUser = getCurrentUser();
-        return employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        return employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
                 .map(EmployeeDTO::new);
     }
 
     public EmployeeDTO activateProviderProfile() {
         User currentUser = getCurrentUser();
-        Employee employee = employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        return activateProviderProfile(currentUser);
+    }
+
+    public EmployeeDTO activateProviderProfile(User currentUser) {
+        boolean isNew = employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser).isEmpty();
+
+        Employee employee = employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .orElseGet(() -> {
                     Employee created = new Employee(
                             getProviderName(currentUser),
+                            null,
                             "Prestador",
+                            null,
                             currentUser.getUsername(),
                             currentUser
                     );
@@ -194,12 +204,18 @@ class EmployeeService {
             employee.setAssignedServices(new HashSet<>(catalogServiceRepository.findByUserAndActive(currentUser, true)));
         }
 
-        return new EmployeeDTO(employeeRepository.save(employee));
+        Employee saved = employeeRepository.save(employee);
+
+        if (isNew) {
+            createDefaultAvailability(saved);
+        }
+
+        return new EmployeeDTO(saved);
     }
 
     public Optional<EmployeeDTO> deactivateProviderProfile() {
         User currentUser = getCurrentUser();
-        return employeeRepository.findByUserAndProviderProfileTrue(currentUser)
+        return employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
                 .map(employee -> {
                     employee.setActive(false);
@@ -316,7 +332,9 @@ class EmployeeService {
                     !isWeekend,
                     LocalTime.of(9, 0),
                     LocalTime.of(18, 0),
-                    0
+                    false,
+                    null,
+                    null
             );
             configs.add(availabilityRepository.save(config));
         }
@@ -326,9 +344,6 @@ class EmployeeService {
     private void validateAvailabilityUpdate(EmployeeAvailabilityConfigDTO update) {
         if (update.dayOfWeek() == null || update.dayOfWeek() < 1 || update.dayOfWeek() > 7) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El día debe estar entre 1 y 7.");
-        }
-        if (update.pauseMinutes() == null || update.pauseMinutes() < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La pausa no puede ser negativa.");
         }
         if (Boolean.TRUE.equals(update.active())) {
             if (update.startTime() == null || update.endTime() == null) {

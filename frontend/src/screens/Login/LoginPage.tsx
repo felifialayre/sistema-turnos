@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from "react";
 import { Alert } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
+import { api } from "@/services/apiClient";
+import { LS_ONBOARDING_DONE } from "@/config";
 
 import SplitBranding from "@/components/Branding/SplitBranding";
 import { useAuth } from "@/models/auth/AuthContext";
@@ -9,7 +11,7 @@ import { ApiError } from "@/services/apiClient";
 const MAX_ATTEMPTS = 5;
 
 export default function LoginPage() {
-  const { login, loading } = useAuth();
+  const { login, logout, loading } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,8 +31,17 @@ export default function LoginPage() {
     if (!emailValid || !passwordValid || blocked) return;
 
     try {
-      await login(email.trim(), password);
-      navigate("/", { replace: true });
+      const loggedUser = await login(email.trim(), password);
+      if (loggedUser && loggedUser.role === "USER") {
+        logout();
+        setError("Este email está registrado como cliente. Iniciá sesión en la página de tu prestador.");
+        return;
+      }
+      api.get<{ nombreLocal: string | null }>("/profile")
+        .then((p) => {
+          navigate(p.nombreLocal || localStorage.getItem(LS_ONBOARDING_DONE) ? "/" : "/onboarding", { replace: true });
+        })
+        .catch(() => navigate("/", { replace: true }));
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 423) {
@@ -137,9 +148,14 @@ export default function LoginPage() {
                     La contraseña debe tener al menos 8 caracteres.
                   </div>
                 )}
+                <div className="text-end mt-1">
+                  <Link to="/forgot-password" style={{ fontSize: 13, color: "var(--gray-400)", textDecoration: "none" }}>
+                    ¿Olvidaste tu contraseña?
+                  </Link>
+                </div>
               </div>
 
-              <button type="submit" className="btn-teal" disabled={loading || blocked}>
+              <button type="submit" className="btn-teal w-100" disabled={loading || blocked}>
                 {loading ? "Ingresando…" : "Iniciar sesión"}
               </button>
 

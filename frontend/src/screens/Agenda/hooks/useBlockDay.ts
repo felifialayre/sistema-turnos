@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import type { NotificationToast } from "@/components/Layout/useNotificationsWatcher";
 import {
   type BlockDayPreview,
   type BlockedDayDetail,
@@ -19,7 +20,10 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
   const [blockReason, setBlockReason] = useState("bloqueado por el prestador");
   const [blockLoading, setBlockLoading] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
+  const [blockToast, setBlockToast] = useState<NotificationToast | null>(null);
   const [blockMode, setBlockMode] = useState<"day" | "range">("day");
+
+  const dismissBlockToast = useCallback(() => setBlockToast(null), []);
   const [blockTab, setBlockTab] = useState<"create" | "existing">("create");
   const [rangeStart, setRangeStart] = useState<string>("09:00");
   const [rangeEnd, setRangeEnd] = useState<string>("10:00");
@@ -126,7 +130,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     const employeeId = getEmployeeId();
 
     try {
-      await appointmentsApi.blockDay(
+      const result = await appointmentsApi.blockDay(
         {
           date: blockingDay,
           reason: blockReason,
@@ -134,6 +138,16 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
         },
         cancelExisting,
       );
+
+      if (cancelExisting && result && result.cancelled > 0) {
+        const notifiedText = `${result.notified} ${result.notified === 1 ? "cliente fue notificado" : "clientes fueron notificados"}`;
+        const failedText = `${result.failed} no ${result.failed === 1 ? "tenía" : "tenían"} medios de contacto vinculados`;
+        setBlockToast({
+          id: `block-${Date.now()}`,
+          title: "Jornada cancelada",
+          body: result.failed > 0 ? `${notifiedText}, ${failedText}.` : `${notifiedText}.`,
+        });
+      }
 
       await onChanged();
 
@@ -220,6 +234,8 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     setRangeEnd,
     selectedEmployeeId,
     setSelectedEmployeeId,
+    blockToast,
+    dismissBlockToast,
     open,
     close,
     confirmBlockTimeRange,

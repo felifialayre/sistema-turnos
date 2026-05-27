@@ -2,14 +2,13 @@ import { useEffect, useState, useCallback } from "react";
 import { Alert } from "react-bootstrap";
 
 import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
+import { api } from "@/services/apiClient";
 import { servicesApi, LS_SERVICES_SYNC } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
 
 const DAY_LABELS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
-function generatePreviewSlots(start: string, end: string, duration: number, pause: number, 
-  hasBreak: boolean, breakStart: string, breakEnd: string) {
-
+function generatePreviewSlots(start: string, end: string, duration: number, pause: number) {
   const slots: string[] = [];
   const [startHour, startMinute] = start.split(":").map(Number);
   const [endHour, endMinute] = end.split(":").map(Number);
@@ -17,27 +16,10 @@ function generatePreviewSlots(start: string, end: string, duration: number, paus
   let currentMinutes = startHour * 60 + startMinute;
   const endMinutes = endHour * 60 + endMinute;
 
-  let breakStartMinutes = 0;
-  let breakEndMinutes = 0;
-  if (hasBreak && breakStart && breakEnd) {
-    const [breakStartHour, breakStartMinute] = breakStart.split(":").map(Number);
-    const [breakEndHour, breakEndMinute] = breakEnd.split(":").map(Number);
-    breakStartMinutes = breakStartHour * 60 + breakStartMinute;
-    breakEndMinutes = breakEndHour * 60 + breakEndMinute;
-  }
-
   while (currentMinutes + duration <= endMinutes) {
-    const slotEndMinutes = currentMinutes + duration;
-
-    if (hasBreak && currentMinutes < breakEndMinutes && slotEndMinutes > breakStartMinutes) {
-      currentMinutes = breakEndMinutes;
-      continue; 
-    }
-
     const hour = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
     const minute = (currentMinutes % 60).toString().padStart(2, "0");
     slots.push(`${hour}:${minute}`);
-
     currentMinutes += duration + pause;
   }
   return slots;
@@ -55,6 +37,10 @@ export default function WorkdayPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [apertura, setApertura] = useState<string | null>(null);
+  const [cierre, setCierre] = useState<string | null>(null);
+  const [diasHabilitados, setDiasHabilitados] = useState<number[] | null>(null);
+  const [horariosPorDia, setHorariosPorDia] = useState<Record<number, { apertura: string; cierre: string }> | null>(null);
 
   const loadServices = useCallback(() => {
     servicesApi
@@ -71,6 +57,9 @@ export default function WorkdayPage() {
 
   useEffect(() => {
     loadServices();
+    api.get<{ horarioApertura: string | null; horarioCierre: string | null; diasAtencion: number[] | null; horariosPorDia: Record<number, { apertura: string; cierre: string }> | null }>("/profile")
+      .then((p) => { setApertura(p.horarioApertura); setCierre(p.horarioCierre); setDiasHabilitados(p.diasAtencion); setHorariosPorDia(p.horariosPorDia ?? null); })
+      .catch(() => {});
 
     const handleSync = (event: StorageEvent) => {
       if (event.key === LS_SERVICES_SYNC) {
@@ -96,7 +85,16 @@ export default function WorkdayPage() {
     scheduleApi
       .getByService(id)
       .then((response) => {
-        setConfigs(response);
+        const adjusted = response.map((config) => {
+          const diaApertura = horariosPorDia?.[config.dayOfWeek]?.apertura ?? apertura;
+          const diaCierre   = horariosPorDia?.[config.dayOfWeek]?.cierre   ?? cierre;
+          let { startTime, endTime } = config;
+          if (diaApertura && startTime.slice(0, 5) < diaApertura) startTime = diaApertura + ":00";
+          if (diaCierre   && endTime.slice(0, 5)   > diaCierre)   endTime   = diaCierre   + ":00";
+          if (endTime <= startTime) endTime = startTime;
+          return { ...config, startTime, endTime };
+        });
+        setConfigs(adjusted);
         setLoadingSchedule(false);
       })
       .catch(() => {
@@ -125,10 +123,6 @@ export default function WorkdayPage() {
       const valid = configs.every((config) => {
         if (!config.active) return true;
         if (config.endTime <= config.startTime) return false;
-        if (config.hasBreak) {
-          if (config.breakEndTime <= config.breakStartTime) return false;
-          if (config.breakStartTime < config.startTime || config.breakEndTime > config.endTime) return false;
-        }
         return true;
       });
       if (!valid) throw new Error("La hora de fin debe ser posterior a la de inicio en los días activos.");
@@ -232,6 +226,20 @@ export default function WorkdayPage() {
 
                       {error && <Alert variant="danger">{error}</Alert>}
                       {success && <Alert variant="success">¡Jornada guardada con éxito!</Alert>}
+                      {(apertura || diasHabilitados || horariosPorDia) && (
+                        <div className="alert alert-info d-flex align-items-center gap-2 py-2 mb-3" style={{ fontSize: 13 }}>
+                          <span>ℹ️</span>
+                          <span>
+                            {horariosPorDia
+                              ? <>Horario del local configurado por día. Los días sin configurar están deshabilitados.</>
+                              : <>Horario del local: <strong>{apertura ?? "–"} – {cierre ?? "–"}</strong></>
+                            }
+                            {diasHabilitados && (
+                              <> · Días habilitados: <strong>{diasHabilitados.map(d => ["","Lu","Ma","Mi","Ju","Vi","Sa","Do"][d]).join(", ")}</strong></>
+                            )}
+                          </span>
+                        </div>
+                      )}
 
                       <div>
                         {configs.map((config) => {
@@ -241,9 +249,6 @@ export default function WorkdayPage() {
                                 config.endTime,
                                 config.slotDurationMinutes,
                                 config.pauseMinutes,
-                                config.hasBreak,
-                                config.breakStartTime,
-                                config.breakEndTime
                               )
                             : [];
                           return (
@@ -255,13 +260,18 @@ export default function WorkdayPage() {
                                     type="checkbox"
                                     role="switch"
                                     checked={config.active}
+                                    disabled={diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek)}
+                                    title={diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek) ? "Este día no está habilitado en el perfil del local" : undefined}
                                     onChange={(event) => handleChange(config.dayOfWeek, "active", event.target.checked)}
                                   />
                                   <label
                                     className="form-check-label fw-medium"
-                                    style={{ opacity: config.active ? 1 : 0.5 }}
+                                    style={{ opacity: config.active && (diasHabilitados === null || diasHabilitados.includes(config.dayOfWeek)) ? 1 : 0.4 }}
                                   >
                                     {DAY_LABELS[config.dayOfWeek]}
+                                    {diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek) && (
+                                      <span style={{ marginLeft: 4, fontSize: 11, color: "var(--gray-400)" }}>🚫</span>
+                                    )}
                                   </label>
                                 </div>
                               </div>
@@ -273,28 +283,59 @@ export default function WorkdayPage() {
                                   pointerEvents: config.active ? "auto" : "none",
                                 }}
                               >
-                                <div className="row g-2 align-items-end">
+                                <div className="row g-2 align-items-start">
                                   <div className="col-6 col-sm-auto">
                                     <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio</label>
-                                    <input
-                                      type="time"
-                                      className="form-control"
-                                      value={config.startTime.slice(0, 5)}
-                                      onChange={(event) =>
-                                        handleChange(config.dayOfWeek, "startTime", event.target.value + ":00")
-                                      }
-                                    />
+                                    {(() => {
+                                      const diaApertura = horariosPorDia?.[config.dayOfWeek]?.apertura ?? apertura;
+                                      const fueraDeRango = diaApertura && config.startTime.slice(0, 5) < diaApertura;
+                                      return (
+                                        <>
+                                          <input
+                                            type="time"
+                                            className="form-control"
+                                            value={config.startTime.slice(0, 5)}
+                                            style={{
+                                              borderColor: fueraDeRango ? "#dc3545" : undefined,
+                                              boxShadow: fueraDeRango ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
+                                            }}
+                                            onChange={(event) => handleChange(config.dayOfWeek, "startTime", event.target.value + ":00")}
+                                          />
+                                          <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
+                                            {fueraDeRango ? `Mínimo ${diaApertura}` : ""}
+                                          </div>
+                                        </>
+                                      );
+                                    })()}
                                   </div>
                                   <div className="col-6 col-sm-auto">
                                     <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin</label>
-                                    <input
-                                      type="time"
-                                      className="form-control"
-                                      value={config.endTime.slice(0, 5)}
-                                      onChange={(event) =>
-                                        handleChange(config.dayOfWeek, "endTime", event.target.value + ":00")
-                                      }
-                                    />
+                                    {(() => {
+                                      const diaCierre = horariosPorDia?.[config.dayOfWeek]?.cierre ?? cierre;
+                                      const superaCierre = diaCierre && config.endTime.slice(0, 5) > diaCierre;
+                                      const antesDeInicio = config.endTime.slice(0, 5) <= config.startTime.slice(0, 5);
+                                      return (
+                                        <>
+                                          <input
+                                            type="time"
+                                            className="form-control"
+                                            value={config.endTime.slice(0, 5)}
+                                            style={{
+                                              borderColor: superaCierre || antesDeInicio ? "#dc3545" : undefined,
+                                              boxShadow: superaCierre || antesDeInicio ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
+                                            }}
+                                            onChange={(event) => handleChange(config.dayOfWeek, "endTime", event.target.value + ":00")}
+                                          />
+                                          <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
+                                            {superaCierre
+                                              ? `Máximo ${diaCierre}`
+                                              : antesDeInicio
+                                              ? "Debe ser posterior al inicio"
+                                              : ""}
+                                          </div>
+                                        </>
+                                      );
+                                    })()}
                                   </div>
                                   <div className="col-6 col-sm-auto">
                                     <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Duración turno</label>
@@ -309,6 +350,7 @@ export default function WorkdayPage() {
                                       <option value={45}>45 min</option>
                                       <option value={60}>60 min</option>
                                     </select>
+                                    <div style={{ minHeight: 16 }} />
                                   </div>
                                   <div className="col-6 col-sm-auto">
                                     <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Pausa</label>
@@ -324,50 +366,8 @@ export default function WorkdayPage() {
                                       <option value={10}>10 min</option>
                                       <option value={15}>15 min</option>
                                     </select>
+                                    <div style={{ minHeight: 16 }} />
                                   </div>
-                                </div>
-                                <div className="row g-2 align-items-end mt-3">
-                                  <div className="col-12 col-sm-auto">
-                                    <div className="form-check form-switch d-flex align-items-center gap-2 mb-2 mb-sm-0">
-                                      <input
-                                        className="form-check-input mt-0"
-                                        type="checkbox"
-                                        role="switch"
-                                        checked={config.hasBreak}
-                                        onChange={(event) => handleChange(config.dayOfWeek, "hasBreak", event.target.checked)}
-                                      />
-                                      <label className="form-check-label" style={{ fontSize: 13, color: "var(--navy-900)" }}>
-                                        Añadir almuerzo/descanso
-                                      </label>
-                                    </div>
-                                  </div>
-                                  
-                                  {config.hasBreak && (
-                                    <>
-                                      <div className="col-6 col-sm-auto ms-sm-3">
-                                        <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio descanso</label>
-                                        <input
-                                          type="time"
-                                          className="form-control"
-                                          value={config.breakStartTime?.slice(0, 5) || "13:00"}
-                                          onChange={(event) =>
-                                            handleChange(config.dayOfWeek, "breakStartTime", event.target.value + ":00")
-                                          }
-                                        />
-                                      </div>
-                                      <div className="col-6 col-sm-auto">
-                                        <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin descanso</label>
-                                        <input
-                                          type="time"
-                                          className="form-control"
-                                          value={config.breakEndTime?.slice(0, 5) || "14:00"}
-                                          onChange={(event) =>
-                                            handleChange(config.dayOfWeek, "breakEndTime", event.target.value + ":00")
-                                          }
-                                        />
-                                      </div>
-                                    </>
-                                  )}
                                 </div>
                                 {config.active && (
                                   <div className="mt-3">

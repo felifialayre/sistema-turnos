@@ -26,7 +26,7 @@ export function AppointmentBlock({ appointment, colorMap, col, totalCols, provid
 
   return (
     <div
-      title={`${appointment.clientName} · ${appointment.serviceName} · ${appointment.startTime.slice(0, 5)} · ${appointment.employeeName ?? providerName}`}
+      title={`${appointment.clientName}${appointment.clientLastName ? ` ${appointment.clientLastName}` : ""} · ${appointment.serviceName} · ${appointment.startTime.slice(0, 5)} · ${appointment.employeeName ?? providerName}`}
       style={{
         position: "absolute",
         top,
@@ -50,7 +50,7 @@ export function AppointmentBlock({ appointment, colorMap, col, totalCols, provid
       onClick={onClick}
     >
       <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-        {isShort ? `${appointment.clientName} · ${appointment.startTime.slice(0, 5)}` : appointment.clientName}
+        {isShort ? `${appointment.clientName}${appointment.clientLastName ? ` ${appointment.clientLastName}` : ""} · ${appointment.startTime.slice(0, 5)}` : `${appointment.clientName}${appointment.clientLastName ? ` ${appointment.clientLastName}` : ""}`}
       </div>
       {!isShort && (
         <div style={{ opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>

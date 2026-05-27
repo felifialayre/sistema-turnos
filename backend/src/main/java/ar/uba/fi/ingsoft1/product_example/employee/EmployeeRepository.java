@@ -13,5 +13,5 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     Optional<Employee> findByIdAndUserAndDeletedFalse(Long id, User user);
 
-    Optional<Employee> findByUserAndProviderProfileTrue(User user);
+    Optional<Employee> findFirstByUserAndProviderProfileTrueOrderByIdAsc(User user);
 }

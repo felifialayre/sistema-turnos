@@ -35,6 +35,12 @@ public class AppointmentCancellationTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private SlotHoldRepository slotHoldRepository;
+
+    @Mock
+    private ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService telegramBotService;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -75,7 +81,7 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(futureAppointment));
 
-        appointmentService.cancelAppointment(10L);
+        appointmentService.cancelAppointment(10L, false);
 
         verify(appointmentRepository).save(appointmentCaptor.capture());
         Appointment savedAppointment = appointmentCaptor.getValue();
@@ -97,7 +103,7 @@ public class AppointmentCancellationTest {
         when(appointmentRepository.findById(20L)).thenReturn(Optional.of(pastAppointment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.cancelAppointment(20L);
+            appointmentService.cancelAppointment(20L, false);
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
@@ -118,7 +124,7 @@ public class AppointmentCancellationTest {
         when(appointmentRepository.findById(30L)).thenReturn(Optional.of(cancelledAppointment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.cancelAppointment(30L);
+            appointmentService.cancelAppointment(30L, false);
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
@@ -139,7 +145,7 @@ public class AppointmentCancellationTest {
         when(appointmentRepository.findById(40L)).thenReturn(Optional.of(otherProviderAppointment));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            appointmentService.cancelAppointment(40L);
+            appointmentService.cancelAppointment(40L, false);
         });
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
@@ -147,4 +153,52 @@ public class AppointmentCancellationTest {
         
         verify(appointmentRepository, never()).save(any());
     }
+
+    @Test
+    void cancelAndNotifyClientSuccessfully() {
+        Appointment appointment = new Appointment();
+        appointment.setId(50L);
+        appointment.setProvider(mockProvider);
+        appointment.setDate(LocalDate.now().plusDays(1));
+        appointment.setStartTime(LocalTime.of(10, 0));
+        appointment.setCancelled(false);
+
+        appointment.setClientTelegramChatId(123456789L); 
+
+        when(appointmentRepository.findById(50L)).thenReturn(Optional.of(appointment));
+        when(telegramBotService.sendCancellationNotice(eq(123456789L), eq(appointment), any())).thenReturn(true);
+
+        boolean notified = appointmentService.cancelAppointment(50L, true);
+
+        // We verified that it was canceled, the message was sent, and the method returned true
+        assertTrue(notified);
+        verify(telegramBotService).sendCancellationNotice(eq(123456789L), eq(appointment), any());
+        verify(appointmentRepository).save(any(Appointment.class));
+    }
+
+    @Test
+    void cancelAndNotifyFailsButCancellationSucceeds() {
+        Appointment appointment = new Appointment();
+        appointment.setId(60L);
+        appointment.setProvider(mockProvider);
+        appointment.setDate(LocalDate.now().plusDays(1));
+        appointment.setStartTime(LocalTime.of(10, 0));
+        appointment.setCancelled(false);
+        appointment.setClientTelegramChatId(123456789L);
+
+        when(appointmentRepository.findById(60L)).thenReturn(Optional.of(appointment));
+        
+        // We simulate that Telegram goes down or gives an error when sending the message
+        doThrow(new RuntimeException("Telegram API Error"))
+            .when(telegramBotService).sendCancellationNotice(anyLong(), any(), any());
+
+        // We execute by passing true to the checkbox
+        boolean notified = appointmentService.cancelAppointment(60L, true);
+
+        // It must return false (not notified), BUT the save must have been executed anyway
+        assertFalse(notified);
+        verify(appointmentRepository).save(any(Appointment.class));
+    }
+
+
 }

@@ -27,38 +27,56 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
               {error}
             </Alert>
           )}
+          <div className="row g-3 mb-3">
+            <div className="col-6">
+              <label className="form-label" style={{ fontSize: 12 }}>Nombre *</label>
+              <input
+                className="form-control"
+                value={form.name}
+                maxLength={100}
+                onChange={(event) => onChange({ ...form, name: event.target.value })}
+              />
+            </div>
+            <div className="col-6">
+              <label className="form-label" style={{ fontSize: 12 }}>Apellido</label>
+              <input
+                className="form-control"
+                value={form.lastName}
+                maxLength={100}
+                onChange={(event) => onChange({ ...form, lastName: event.target.value })}
+              />
+            </div>
+          </div>
           <div className="mb-3">
-            <label className="form-label" style={{ fontSize: 12 }}>
-              Nombre
-            </label>
+            <label className="form-label" style={{ fontSize: 12 }}>Rol *</label>
             <input
               className="form-control"
-              value={form.name}
+              value={form.role || ""}
               maxLength={100}
-              onChange={(event) => onChange({ ...form, name: event.target.value })}
+              onChange={(event) => onChange({ ...form, role: event.target.value })}
+              required
             />
           </div>
           <div className="mb-3">
-            <label className="form-label" style={{ fontSize: 12 }}>
-              Rol
-            </label>
+            <label className="form-label" style={{ fontSize: 12 }}>Teléfono</label>
             <input
               className="form-control"
-              value={form.role}
-              maxLength={100}
-              onChange={(event) => onChange({ ...form, role: event.target.value })}
+              type="tel"
+              value={form.phone}
+              maxLength={120}
+              placeholder="+54 11 xxxx xxxx"
+              onChange={(event) => onChange({ ...form, phone: event.target.value })}
             />
           </div>
           <div>
-            <label className="form-label" style={{ fontSize: 12 }}>
-              Contacto
-            </label>
+            <label className="form-label" style={{ fontSize: 12 }}>Email</label>
             <input
               className="form-control"
-              value={form.contact}
+              type="email"
+              value={form.email}
               maxLength={120}
-              placeholder="mail@ejemplo.com o +54 11 1234-5678"
-              onChange={(event) => onChange({ ...form, contact: event.target.value })}
+              placeholder="mail@ejemplo.com"
+              onChange={(event) => onChange({ ...form, email: event.target.value })}
             />
           </div>
         </Modal.Body>

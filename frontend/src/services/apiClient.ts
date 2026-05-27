@@ -1,4 +1,4 @@
-import { API_URL, LS_ACCESS } from "@/config";
+import { API_URL, LS_ACCESS, LS_CLIENT_ACCESS } from "@/config";
 
 export class ApiError extends Error {
   status: number;
@@ -19,7 +19,10 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
     ...(headers as Record<string, string> | undefined),
   };
   if (auth) {
-    const token = localStorage.getItem(LS_ACCESS);
+    const isClientRoute = path.startsWith("/client/");
+    const token = isClientRoute
+      ? localStorage.getItem(LS_CLIENT_ACCESS) ?? localStorage.getItem(LS_ACCESS)
+      : localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
     if (token) requestHeaders.Authorization = `Bearer ${token}`;
   }
 

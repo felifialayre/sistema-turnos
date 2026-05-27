@@ -1,0 +1,235 @@
+package ar.uba.fi.ingsoft1.product_example.public_booking;
+
+import ar.uba.fi.ingsoft1.product_example.appointment.*;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
+import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.*;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(controllers = PublicProviderController.class)
+@Import({SecurityConfig.class, JwtService.class})
+class PublicProviderControllerTest {
+
+    @Autowired private MockMvc mockMvc;
+    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+
+    @MockitoBean private UserRepository userRepository;
+    @MockitoBean private CatalogServiceRepository catalogServiceRepository;
+    @MockitoBean private AppointmentService appointmentService;
+    @MockitoBean private SlotHoldService slotHoldService;
+    @MockitoBean private EmployeeRepository employeeRepository;
+    @MockitoBean private ScheduleConfigRepository scheduleConfigRepository;
+
+    private User provider;
+    private CatalogService service;
+
+    @BeforeEach
+    void setUp() {
+        provider = new User();
+        provider.setId(1L);
+        provider.setUsername("juan@test.com");
+        provider.setRole(UserRole.ADMIN);
+        provider.setNombre("Juan");
+        provider.setRubro("Peluquería");
+
+        service = new CatalogService();
+        service.setId(10L);
+        service.setName("Corte");
+        service.setUser(provider);
+        service.setActive(true);
+        service.setDurationMinutes(30);
+        service.setPrice(new BigDecimal("1000"));
+        service.setDepositRequired(false);
+
+        when(userRepository.findAll()).thenReturn(List.of(provider));
+    }
+
+    @Test
+    void getProvider_existingSlugReturns200WithData() throws Exception {
+        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of(service));
+
+        mockMvc.perform(get("/public/providers/{slug}", "juan"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rubro").value("Peluquería"));
+    }
+
+    @Test
+    void getProvider_unknownSlugReturns404() throws Exception {
+        mockMvc.perform(get("/public/providers/{slug}", "noexiste"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getActiveDaysReturnsListOfWeekDays() throws Exception {
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
+        ScheduleConfig c2 = new ScheduleConfig(); c2.setDayOfWeek(7); c2.setActive(true); // Sunday → 0
+        ScheduleConfig c3 = new ScheduleConfig(); c3.setDayOfWeek(3); c3.setActive(false);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(List.of(c1, c2, c3));
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0]").value(1))
+                .andExpect(jsonPath("$[1]").value(0));
+    }
+
+    @Test
+    void getEmployeesForServiceReturnsAssignedEmployees() throws Exception {
+        Employee emp = new Employee();
+        emp.setId(50L);
+        emp.setName("Ana");
+        emp.setRole("Estilista");
+        emp.setUser(provider);
+        emp.setActive(true);
+        emp.setDeleted(false);
+        emp.setAssignedServices(new HashSet<>(List.of(service)));
+
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp));
+
+        mockMvc.perform(get("/public/providers/{slug}/employees", "juan").param("serviceId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Ana"));
+    }
+
+    @Test
+    void getAvailableSlotsReturnsListOfTimes() throws Exception {
+        when(appointmentService.getAvailableSlotsForProvider(eq(provider), eq(10L), any(LocalDate.class), isNull(), isNull()))
+                .thenReturn(List.of("09:00", "09:30"));
+
+        mockMvc.perform(get("/public/providers/{slug}/available-slots", "juan")
+                        .param("serviceId", "10")
+                        .param("date", LocalDate.now().plusDays(1).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void getAvailableSlotsWithHoldTokenForwardsParam() throws Exception {
+        when(appointmentService.getAvailableSlotsForProvider(eq(provider), eq(10L), any(LocalDate.class), isNull(), eq("TKN")))
+                .thenReturn(List.of("10:00"));
+
+        mockMvc.perform(get("/public/providers/{slug}/available-slots", "juan")
+                        .param("serviceId", "10")
+                        .param("date", LocalDate.now().plusDays(1).toString())
+                        .param("holdToken", "TKN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("10:00"));
+    }
+
+    private AppointmentCreateDTO sampleCreate() {
+        return new AppointmentCreateDTO(10L, null, LocalDate.now().plusDays(1), LocalTime.of(10, 0),
+                "Cliente", "Test", "c@t.com", "111", null, null);
+    }
+
+    @Test
+    void createAppointmentWithoutHoldTokenReturns201() throws Exception {
+        AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
+                LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false);
+        when(appointmentService.createPublicAppointment(eq(provider), any(), isNull())).thenReturn(returned);
+
+        mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(sampleCreate())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void createAppointmentWithValidHoldTokenReturns201() throws Exception {
+        AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
+                LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false);
+        when(appointmentService.createPublicAppointment(eq(provider), any(), eq("TKN"))).thenReturn(returned);
+
+        mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
+                        .param("holdToken", "TKN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(sampleCreate())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void createAppointmentWithExpiredHoldTokenReturns410() throws Exception {
+        when(appointmentService.createPublicAppointment(eq(provider), any(), eq("EXPIRED")))
+                .thenThrow(new ResponseStatusException(HttpStatus.GONE, "Hold expirado"));
+
+        mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
+                        .param("holdToken", "EXPIRED")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(sampleCreate())))
+                .andExpect(status().isGone());
+    }
+
+    @Test
+    void createSlotHoldReturns201WithToken() throws Exception {
+        SlotHoldDTO dto = new SlotHoldDTO("TKN-123", null,
+                LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30), 600L);
+        when(slotHoldService.createHold(eq(provider), any())).thenReturn(dto);
+
+        SlotHoldCreateDTO body = new SlotHoldCreateDTO(10L, null, LocalDate.now().plusDays(1), LocalTime.of(10, 0));
+
+        mockMvc.perform(post("/public/providers/{slug}/slot-holds", "juan")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").value("TKN-123"));
+    }
+
+    @Test
+    void getSlotHoldValidTokenReturns200() throws Exception {
+        SlotHoldDTO dto = new SlotHoldDTO("TKN", null,
+                LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30), 500L);
+        when(slotHoldService.getActiveHold("TKN")).thenReturn(dto);
+
+        mockMvc.perform(get("/public/providers/{slug}/slot-holds/{token}", "juan", "TKN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("TKN"));
+    }
+
+    @Test
+    void deleteSlotHoldReturns204() throws Exception {
+        doNothing().when(slotHoldService).releaseHold("TKN");
+
+        mockMvc.perform(delete("/public/providers/{slug}/slot-holds/{token}", "juan", "TKN"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void slugMatchingIsCaseInsensitive() throws Exception {
+        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of());
+
+        mockMvc.perform(get("/public/providers/{slug}", "JUAN"))
+                .andExpect(status().isOk());
+    }
+}

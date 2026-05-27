@@ -1,6 +1,6 @@
 import { Alert, Modal } from "react-bootstrap";
 
-import type { Employee, Service } from "@/services/types";
+import type { Employee, EmployeeServiceRemovalImpact, Service } from "@/services/types";
 
 interface Props {
   employee: Employee | null;
@@ -10,8 +10,11 @@ interface Props {
   saving: boolean;
   checkingImpact: boolean;
   error: string | null;
+  removalImpact: { serviceId: string; impact: EmployeeServiceRemovalImpact } | null;
   onClose: () => void;
   onToggle: (id: string) => void;
+  onConfirmRemoval: () => void;
+  onCancelRemoval: () => void;
   onSave: () => void;
 }
 
@@ -23,10 +26,12 @@ export function EmployeeServicesModal({
   saving,
   checkingImpact,
   error,
+  removalImpact,
   onClose,
   onToggle,
   onSave,
 }: Props) {
+  const disabled = saving || checkingImpact;
   return (
     <Modal show={Boolean(employee)} onHide={onClose} centered>
       <Modal.Header closeButton>
@@ -36,6 +41,14 @@ export function EmployeeServicesModal({
         {error && (
           <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
             {error}
+          </Alert>
+        )}
+
+        {removalImpact && (
+          <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
+            <div className="fw-medium mb-2">
+              No se puede quitar este servicio sin afectar {removalImpact.impact.affectedFutureAppointments} turno(s) futuro(s). Primero debes eliminar los turnos afectados. 
+            </div>
           </Alert>
         )}
 
@@ -50,10 +63,11 @@ export function EmployeeServicesModal({
         ) : (
           <div className="d-grid gap-2">
             {services.map((service) => (
-              <label
+              <div
                 key={service.id}
                 className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
-                style={{ cursor: "pointer" }}
+                style={{ cursor: saving || checkingImpact ? "default" : "pointer" }}
+                onClick={() => !(saving || checkingImpact) && onToggle(service.id)}
               >
                 <span>
                   <span className="d-block fw-medium">{service.name}</span>
@@ -61,13 +75,18 @@ export function EmployeeServicesModal({
                     {service.durationMinutes} min · ${service.price}
                   </span>
                 </span>
-                <input
-                  type="checkbox"
-                  checked={assignedIds.has(service.id)}
-                  onChange={() => onToggle(service.id)}
-                  disabled={saving || checkingImpact}
-                />
-              </label>
+                <div className="form-check form-switch mb-0">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                    checked={assignedIds.has(service.id)}
+                    onChange={() => onToggle(service.id)}
+                    disabled={saving || checkingImpact}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+              </div>
             ))}
           </div>
         )}
@@ -78,7 +97,7 @@ export function EmployeeServicesModal({
           className="btn btn-link"
           style={{ color: "var(--gray-600)" }}
           onClick={onClose}
-          disabled={saving || checkingImpact}
+          disabled={disabled}
         >
           Cerrar
         </button>
@@ -86,7 +105,7 @@ export function EmployeeServicesModal({
           type="button"
           className="btn-teal"
           onClick={onSave}
-          disabled={loading || saving || checkingImpact}
+          disabled={loading || disabled}
         >
           {saving ? "Guardando..." : checkingImpact ? "Consultando..." : "Guardar"}
         </button>

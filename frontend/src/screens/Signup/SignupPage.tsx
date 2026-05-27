@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Alert } from "react-bootstrap";
 import { Link } from "react-router-dom";
 
+import EmailSentNotice from "@/components/EmailSentNotice/EmailSentNotice";
 import SplitBranding from "@/components/Branding/SplitBranding";
 import { useAuth } from "@/models/auth/AuthContext";
 import { ApiError } from "@/services/apiClient";
@@ -74,22 +75,7 @@ export default function SignupPage() {
           </div>
           <div className="col-12 col-lg-6">
             <div className="split-right">
-              <div className="w-100 text-center" style={{ maxWidth: 420 }}>
-                <div style={{ fontSize: 56, marginBottom: 16 }}>📬</div>
-                <h2 style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-2">
-                  Revisá tu email
-                </h2>
-                <p style={{ fontSize: 14, color: "var(--gray-400)", lineHeight: 1.6 }} className="mb-4">
-                  Te enviamos un mail a <strong>{form.email}</strong> con un link para confirmar tu cuenta. Hacé clic en
-                  el botón del mail para activarla.
-                </p>
-                <p style={{ fontSize: 13, color: "var(--gray-400)" }}>
-                  ¿Ya confirmaste?{" "}
-                  <Link to="/login" style={{ color: "var(--teal-400)", textDecoration: "none", fontWeight: 500 }}>
-                    Iniciá sesión
-                  </Link>
-                </p>
-              </div>
+              <EmailSentNotice email={form.email} loginTo="/login" />
             </div>
           </div>
         </div>
@@ -221,7 +207,7 @@ export default function SignupPage() {
                 )}                
               </div>
 
-              <button type="submit" className="btn-teal" disabled={loading}>
+              <button type="submit" className="btn-teal w-100" disabled={loading}>
                 {loading ? "Creando cuenta…" : "Crear cuenta"}
               </button>
             </form>

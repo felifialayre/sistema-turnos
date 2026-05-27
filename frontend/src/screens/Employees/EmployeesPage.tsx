@@ -1,5 +1,7 @@
+import { useState, useEffect } from "react";
 import { Alert } from "react-bootstrap";
 
+import { api } from "@/services/apiClient";
 import { EmployeeAvailabilityModal } from "../../components/EmployeesComponents/EmployeeAvailabilityModal";
 import { EmployeeDeleteModal } from "../../components/EmployeesComponents/EmployeeDeleteModal";
 import { EmployeeFormModal } from "../../components/EmployeesComponents/EmployeeFormModal";
@@ -10,6 +12,14 @@ import { useEmployees } from "./hooks/useEmployees";
 import { useServicesModal } from "./hooks/useServicesModal";
 
 export default function EmployeesPage() {
+  const [localProfile, setLocalProfile] = useState<{ horarioApertura: string | null; horarioCierre: string | null } | null>(null);
+
+  useEffect(() => {
+    api.get<{ horarioApertura: string | null; horarioCierre: string | null }>("/profile")
+      .then(setLocalProfile)
+      .catch(() => {});
+  }, []);
+
   const employees = useEmployees();
   const services = useServicesModal();
   const availability = useAvailabilityModal();
@@ -84,8 +94,11 @@ export default function EmployeesPage() {
         saving={services.saving}
         checkingImpact={services.checkingImpact}
         error={services.error}
+        removalImpact={services.removalImpact}
         onClose={services.close}
         onToggle={services.toggleService}
+        onConfirmRemoval={services.confirmRemoval}
+        onCancelRemoval={services.cancelRemoval}
         onSave={services.save}
       />
 
@@ -100,6 +113,8 @@ export default function EmployeesPage() {
         onClose={availability.close}
         onUpdate={availability.updateConfig}
         onSave={availability.save}
+        apertura={localProfile?.horarioApertura}
+        cierre={localProfile?.horarioCierre}
       />
     </div>
   );
