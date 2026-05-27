@@ -11,6 +11,7 @@ import { AppointmentDetailModal } from "../../components/AgendaComponents/Appoin
 import { BlockDayModal } from "../../components/AgendaComponents/BlockDayModal";
 import { CalendarGrid } from "../../components/AgendaComponents/CalendarGrid";
 import { DayGrid } from "../../components/AgendaComponents/DayGrid";
+import NotificationToasts from "../../components/Layout/NotificationToasts";
 import { MonthGrid } from "../../components/AgendaComponents/MonthGrid";
 import { NewAppointmentModal } from "../../components/AgendaComponents/NewAppointmentModal";
 import { WeekToolbar } from "../../components/AgendaComponents/WeekToolbar";
@@ -203,6 +204,10 @@ export default function AgendaPage() {
 
   return (
     <div className="container-fluid p-0">
+      <NotificationToasts
+        toasts={block.blockToast ? [block.blockToast] : []}
+        onDismiss={block.dismissBlockToast}
+      />
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-0">
           Agenda
