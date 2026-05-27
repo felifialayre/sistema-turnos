@@ -29,9 +29,13 @@ export default function PaymentPage() {
 
   // ── Countdown ──────────────────────────────────────────────────────────────
   const handleExpire = useCallback(() => {
+    const { holdToken } = readPublicBookingDraft();
+    if (provider?.slug && holdToken) {
+      publicBookingApi.releaseHold(provider.slug, holdToken).catch(() => {});
+    }
     clearPublicBookingHold();
     navigate("/reservar/horario", { replace: true });
-  }, [navigate]);
+  }, [navigate, provider?.slug]);
 
   const remaining = useSlotHoldCountdown(draft.holdExpiresAt, handleExpire);
 

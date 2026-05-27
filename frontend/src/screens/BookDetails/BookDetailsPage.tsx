@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import PublicShell from "@/components/PublicLayout/PublicShell";
@@ -31,12 +31,30 @@ export default function BookDetailsPage() {
 
   const isDepositRequired = service?.depositRequired === true;
 
+  const keepHoldRef = useRef(false);
+
+  const releaseCurrentHold = useCallback(() => {
+    const { holdToken } = readPublicBookingDraft();
+    if (provider?.slug && holdToken) {
+      publicBookingApi.releaseHold(provider.slug, holdToken).catch(() => {});
+    }
+  }, [provider?.slug]);
+
   const handleExpire = useCallback(() => {
+    releaseCurrentHold();
     clearPublicBookingHold();
     setExpired(true);
-  }, []);
+  }, [releaseCurrentHold]);
 
   const remaining = useSlotHoldCountdown(draft.holdExpiresAt, handleExpire);
+
+  useEffect(() => {
+    return () => {
+      if (keepHoldRef.current) return;
+      releaseCurrentHold();
+      clearPublicBookingHold();
+    };
+  }, [releaseCurrentHold]);
 
   useEffect(() => {
     if (isConfirmed) return;
@@ -53,6 +71,7 @@ export default function BookDetailsPage() {
 
   const handleContinue = async () => {
     if (isDepositRequired) {
+      keepHoldRef.current = true;
       navigate("/pago");
     } else {
       const freshDraft = readPublicBookingDraft();
@@ -77,9 +96,10 @@ export default function BookDetailsPage() {
           holdToken: freshDraft.holdToken,
         });
 
+        keepHoldRef.current = true;
         setIsConfirmed(true);
         clearPublicBookingHold();
-        
+
         navigate("/reserva/confirmada");
       } catch (error) {
         console.error("Error al crear la reserva", error);

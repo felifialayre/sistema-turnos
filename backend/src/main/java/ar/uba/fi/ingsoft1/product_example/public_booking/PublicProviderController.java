@@ -181,6 +181,7 @@ class PublicProviderController {
         slotHoldService.releaseHold(token);
     }
 
+    // mover de lugar
     private User findProviderBySlug(String slug) {
         return userRepository.findAll().stream()
                 .filter(user -> user.getRole() == UserRole.ADMIN)
