@@ -46,14 +46,19 @@ public record AppointmentDTO(
             serviceId = service.getId();
             serviceName = service.getName();
             depositRequired = service.getDepositRequired() != null ? service.getDepositRequired() : false;
-            depositRefundable = service.getDepositRefundable() != null ? service.getDepositRefundable() : false;
             price = service.getPrice() == null ? BigDecimal.ZERO : service.getPrice();
-            
-            if (Boolean.TRUE.equals(depositRequired) && service.getDepositPercentage() != null) {
-                depositAmount = price
-                        .multiply(service.getDepositPercentage())
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-                        .toPlainString();
+
+            if (Boolean.TRUE.equals(depositRequired)) {
+                depositRefundable = service.getDepositRefundable() != null ? service.getDepositRefundable() : false;
+                if (service.getDepositPercentage() != null) {
+                    depositAmount = price
+                            .multiply(service.getDepositPercentage())
+                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                            .toPlainString();
+                }
+            } else {
+                depositAmount = null;
+                depositRefundable = null;
             }
         }
 
