@@ -8,11 +8,14 @@ import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -156,10 +159,41 @@ class PublicProviderController {
     AppointmentDTO createAppointment(
             @PathVariable String slug,
             @Valid @RequestBody AppointmentCreateDTO data,
-            @RequestParam(required = false) String holdToken   // ← agregar este param
+            @RequestParam(required = false) String holdToken
     ) {
-        String token = holdToken != null ? holdToken : data.holdToken();  // ← usar query param primero
-        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, token);
+        String token = holdToken != null ? holdToken : data.holdToken();
+        AppointmentCreateDTO effectiveData = overrideEmailIfClientLoggedIn(data);
+        return appointmentService.createPublicAppointment(findProviderBySlug(slug), effectiveData, token);
+    }
+
+    private AppointmentCreateDTO overrideEmailIfClientLoggedIn(AppointmentCreateDTO data) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof JwtUserDetails jwt)) {
+            return data;
+        }
+        if (jwt.role() != UserRole.USER) {
+            return data;
+        }
+        String email = jwt.username();
+        if (email == null || email.isBlank()) {
+            return data;
+        }
+        return new AppointmentCreateDTO(
+                data.catalogServiceId(),
+                data.employeeId(),
+                data.date(),
+                data.startTime(),
+                data.clientName(),
+                data.clientLastName(),
+                email,
+                data.clientPhone(),
+                data.internalNote(),
+                data.telegramChatId(),
+                data.paymentStatus(),
+                data.amountPaid(),
+                data.paymentMethod(),
+                data.holdToken()
+        );
     }
 
     @PostMapping("/{slug}/slot-holds")
@@ -182,7 +216,7 @@ class PublicProviderController {
         slotHoldService.releaseHold(token);
     }
 
-    private User findProviderBySlug(String slug) {
+    private User findProviderBySlug (String slug) {
         return userRepository.findAll().stream()
                 .filter(user -> user.getRole() == UserRole.ADMIN)
                 .filter(user -> matchesSlug(user, slug))
