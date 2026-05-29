@@ -22,7 +22,7 @@ const empty: FormState = {
   depositRefundable: false,
 };
 
-const PAGE_SIZE = 1;
+const PAGE_SIZE = 10;
 
 export default function ServicesPage() {
   const [items, setItems] = useState<Service[]>([]);
