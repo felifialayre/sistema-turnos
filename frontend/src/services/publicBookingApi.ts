@@ -1,4 +1,5 @@
 import { api } from "@/services/apiClient";
+import { LS_CLIENT_ACCESS } from "@/config";
 
 export interface SlotHold {
   token: string;
@@ -42,6 +43,9 @@ export const publicBookingApi = {
   releaseHold: (slug: string, token: string) =>
     api.del<void>(`/public/providers/${slug}/slot-holds/${token}`, { auth: false }),
 
-  createAppointment: (slug: string, payload: PublicAppointmentCreatePayload) =>
-    api.post<void>(`/public/providers/${slug}/appointments`, payload, { auth: false }),
+  createAppointment: (slug: string, payload: PublicAppointmentCreatePayload) => {
+    const clientToken = localStorage.getItem(LS_CLIENT_ACCESS);
+    const headers = clientToken ? { Authorization: `Bearer ${clientToken}` } : undefined;
+    return api.post<void>(`/public/providers/${slug}/appointments`, payload, { auth: false, headers });
+  },
 };

@@ -16,13 +16,13 @@ export default function PersonalInfoCard() {
   const nombre = clientUser?.nombre?.split(" ")[0] ?? "";
   const apellido = clientUser?.nombre?.split(" ").slice(1).join(" ") ?? "";
   const email = clientUser?.username ?? "";
+  const isClientLoggedIn = Boolean(clientUser);
 
   const [clientName, setClientName] = useState(nombre);
   const [clientLastName, setClientLastName] = useState(apellido);
   const [clientEmail, setClientEmail] = useState(email);
   const [clientPhone, setClientPhone] = useState("");
 
-  // Limpiar datos personales viejos del draft y cargar los del usuario logueado
   useEffect(() => {
     savePublicBookingDraft({ clientName: nombre, clientLastName: apellido, clientEmail: email, clientPhone: "" });
   }, [nombre, apellido, email]);
@@ -67,11 +67,19 @@ export default function PersonalInfoCard() {
           className="pt-form-input"
           placeholder="cliente@mail.com"
           value={clientEmail}
+          disabled={isClientLoggedIn}
+          readOnly={isClientLoggedIn}
           onChange={(event) => {
+            if (isClientLoggedIn) return;
             setClientEmail(event.target.value);
             savePublicBookingDraft({ clientEmail: event.target.value });
           }}
         />
+        {isClientLoggedIn && (
+          <div className="pt-text-muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Usamos el email de tu cuenta para que el turno aparezca en Mis turnos.
+          </div>
+        )}
       </div>
 
       <div className="pt-form-group" style={{ marginBottom: 0 }}>
