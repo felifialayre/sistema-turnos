@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { type PublicService } from "@/screens/PublicHome/publicMockData";
+import Pagination from "@/components/Pagination/Pagination";
+
+const PAGE_SIZE = 6;
 
 interface ServiceSelectListProps {
   services: PublicService[];
@@ -9,7 +12,16 @@ interface ServiceSelectListProps {
 
 export default function ServiceSelectList({ services, selectedId, onSelect }: ServiceSelectListProps) {
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+
   const filtered = services.filter((s) => s.name.toLowerCase().includes(query.toLowerCase()));
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paged = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+
+  const handleSearch = (value: string) => {
+    setQuery(value);
+    setPage(0);
+  };
 
   return (
     <>
@@ -19,11 +31,11 @@ export default function ServiceSelectList({ services, selectedId, onSelect }: Se
           className="form-control"
           placeholder="🔍 Buscar servicio..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => handleSearch(e.target.value)}
         />
       </div>
-      <div className="d-flex flex-column gap-2 mb-4">
-        {filtered.map((s) => {
+      <div className="d-flex flex-column gap-2 mb-2">
+        {paged.map((s) => {
           const selected = s.id === selectedId;
           return (
             <div
@@ -51,7 +63,23 @@ export default function ServiceSelectList({ services, selectedId, onSelect }: Se
             </div>
           );
         })}
+
+        {filtered.length === 0 && (
+          <div className="pt-card pt-text-center" style={{ color: "var(--pt-gray-500)", padding: "24px" }}>
+            No hay servicios que coincidan con tu búsqueda.
+          </div>
+        )}
       </div>
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalElements={filtered.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+      />
+
+      <div className="mb-2" />
     </>
   );
 }
