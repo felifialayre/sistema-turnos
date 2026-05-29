@@ -1,15 +1,16 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.List;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.employee.Employee;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
@@ -100,4 +101,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         @Param("today") LocalDate today,
         @Param("now") LocalTime now
     );
+
+    @Query("SELECT a FROM Appointment a " +
+           "WHERE LOWER(a.clientEmail) = LOWER(:clientEmail) " +
+           "AND (a.cancelled = true OR a.cancelledBy IS NOT NULL) " +
+           "ORDER BY a.cancelledAt DESC NULLS LAST, a.date DESC")
+    List<Appointment> findCancellationsByClientEmail(@Param("clientEmail") String clientEmail);
+
 }
