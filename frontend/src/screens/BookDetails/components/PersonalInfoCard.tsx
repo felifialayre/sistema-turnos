@@ -69,6 +69,16 @@ export default function PersonalInfoCard() {
           value={clientEmail}
           disabled={isClientLoggedIn}
           readOnly={isClientLoggedIn}
+          style={
+            isClientLoggedIn
+              ? {
+                  background: "var(--pt-gray-100)",
+                  color: "var(--pt-gray-500)",
+                  borderColor: "var(--pt-gray-200)",
+                  cursor: "not-allowed",
+                }
+              : undefined
+          }
           onChange={(event) => {
             if (isClientLoggedIn) return;
             setClientEmail(event.target.value);
