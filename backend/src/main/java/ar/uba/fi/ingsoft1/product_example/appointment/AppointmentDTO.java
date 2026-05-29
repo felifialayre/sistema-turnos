@@ -26,39 +26,65 @@ public record AppointmentDTO(
     LocalDateTime cancelledAt,
     Boolean depositRequired,
     String depositAmount,
-    Boolean depositRefundable
+    Boolean depositRefundable,
+    String paymentStatus,
+    String amountPaid,
+    String amountRemaining,
+    String paymentMethod
 ) {
     public static AppointmentDTO from(Appointment a) {
         var service = a.getCatalogService();
-        Boolean depositRequired = service.getDepositRequired();
-        String depositAmount = null;
-        if (Boolean.TRUE.equals(depositRequired) && service.getDepositPercentage() != null) {
-            depositAmount = service.getPrice()
-                    .multiply(service.getDepositPercentage())
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-                    .toPlainString();
+        
+        Boolean depositRequired = false;
+        String depositAmount = "0.00";
+        Boolean depositRefundable = false;
+        String serviceName = "Servicio no especificado";
+        Long serviceId = null;
+        BigDecimal price = BigDecimal.ZERO;
+
+        if (service != null) {
+            serviceId = service.getId();
+            serviceName = service.getName();
+            depositRequired = service.getDepositRequired() != null ? service.getDepositRequired() : false;
+            depositRefundable = service.getDepositRefundable() != null ? service.getDepositRefundable() : false;
+            price = service.getPrice() == null ? BigDecimal.ZERO : service.getPrice();
+            
+            if (Boolean.TRUE.equals(depositRequired) && service.getDepositPercentage() != null) {
+                depositAmount = price
+                        .multiply(service.getDepositPercentage())
+                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                        .toPlainString();
+            }
         }
+
+        BigDecimal paid = a.getAmountPaid() == null ? BigDecimal.ZERO : a.getAmountPaid();
+        BigDecimal remaining = price.subtract(paid).max(BigDecimal.ZERO);
+
         return new AppointmentDTO(
             a.getId(),
-            service.getId(),
-            service.getName(),
+            serviceId,
+            serviceName,
             a.getEmployee() != null ? a.getEmployee().getId() : null,
             a.getEmployee() != null ? a.getEmployee().getName() : null,
-            a.getDate(),
-            a.getStartTime(),
+            a.getDate(), 
+            a.getStartTime(), 
             a.getEndTime(),
-            a.getClientName(),
-            a.getClientLastName(),
-            a.getClientEmail(),
+            a.getClientName(), 
+            a.getClientLastName(), 
+            a.getClientEmail(), 
             a.getClientPhone(),
-            a.getInternalNote(),
+            a.getInternalNote(), 
             a.getCreatedManually(),
             a.getCancelled() != null ? a.getCancelled() : false,
-            a.getCancellationReason(),
+            a.getCancellationReason(), 
             a.getCancelledAt(),
-            depositRequired,
-            depositAmount,
-            service.getDepositRefundable()
+            depositRequired, 
+            depositAmount, 
+            depositRefundable,
+            a.getPaymentStatus() == null ? "NONE" : a.getPaymentStatus(),
+            paid.toPlainString(),
+            remaining.toPlainString(),
+            a.getPaymentMethod()
         );
     }
 }
