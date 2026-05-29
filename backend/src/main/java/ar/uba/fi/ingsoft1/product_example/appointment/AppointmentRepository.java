@@ -1,10 +1,12 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -108,4 +110,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "ORDER BY a.cancelledAt DESC NULLS LAST, a.date DESC")
     List<Appointment> findCancellationsByClientEmail(@Param("clientEmail") String clientEmail);
 
+    @Modifying
+    @Query("""
+        DELETE FROM Appointment a
+        WHERE a.cancelled = true
+        AND (
+            (a.cancelledAt IS NOT NULL AND a.cancelledAt < :cutoff)
+            OR
+            (a.cancelledAt IS NULL AND a.date < :cutoffDate)
+        )
+    """)
+    int deleteCancelledOlderThan(
+        @Param("cutoff") LocalDateTime cutoff,
+        @Param("cutoffDate") LocalDate cutoffDate
+    );
 }
