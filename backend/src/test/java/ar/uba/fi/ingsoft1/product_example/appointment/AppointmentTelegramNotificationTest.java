@@ -123,7 +123,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                123456789L
+                123456789L, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
@@ -155,7 +155,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                null
+                null, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
@@ -183,7 +183,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                999888777L
+                999888777L, null, null, null, null
         );
 
         ArgumentCaptor<Appointment> appointmentCaptor = ArgumentCaptor.forClass(Appointment.class);
@@ -216,7 +216,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                123456789L
+                123456789L, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
@@ -243,7 +243,7 @@ class AppointmentTelegramNotificationTest {
                 "maria@test.com",
                 "9876543210",
                 null,
-                555666777L
+                555666777L, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {

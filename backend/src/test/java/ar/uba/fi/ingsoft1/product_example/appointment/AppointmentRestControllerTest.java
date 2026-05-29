@@ -50,7 +50,8 @@ class AppointmentRestControllerTest {
         AppointmentDTO resultDto = new AppointmentDTO(
                 1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10),
                 LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente de prueba", null,
-                "cliente@mail.com", null, null, true, false, null, null, false, null, null
+                "cliente@mail.com", null, null, true, false, null, null, false, null, null,
+                null, null, null, null
         );
 
         when(appointmentService.createAppointment(any(AppointmentCreateDTO.class))).thenReturn(resultDto);
@@ -97,7 +98,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void getByDateReturns200WithList() throws Exception {
-        AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true, false, null, null, false, null, null);
+        AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true, false, null, null, false, null, null, null, null, null, null);
         when(appointmentService.getAppointmentsByDate(LocalDate.of(2025, 10, 10))).thenReturn(List.of(resultDto));
 
         mockMvc.perform(get("/appointments")

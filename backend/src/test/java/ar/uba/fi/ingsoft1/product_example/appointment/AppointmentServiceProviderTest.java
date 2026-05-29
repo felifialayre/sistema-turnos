@@ -360,7 +360,7 @@ class AppointmentServiceProviderTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, null, date, LocalTime.of(9, 0),
-                "Cliente X", null, null, "1122334455", null, null);
+                "Cliente X", null, null, "1122334455", null, null, null, null, null, null);
 
         appointmentService.createAppointmentForProvider(provider, dto, false);
 
@@ -403,7 +403,7 @@ class AppointmentServiceProviderTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 7L, date, LocalTime.of(9, 0),
-                "Cliente Manual", null, null, "1100000000", null, null);
+                "Cliente Manual", null, null, "1100000000", null, null, null, null, null, null);
 
         appointmentService.createAppointmentForProvider(provider, dto, true);
 

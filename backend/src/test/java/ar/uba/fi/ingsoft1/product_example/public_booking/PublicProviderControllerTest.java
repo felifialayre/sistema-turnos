@@ -1,6 +1,41 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
 
-import ar.uba.fi.ingsoft1.product_example.appointment.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
@@ -12,27 +47,6 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.*;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = PublicProviderController.class)
 @Import({SecurityConfig.class, JwtService.class})
@@ -149,15 +163,16 @@ class PublicProviderControllerTest {
 
     private AppointmentCreateDTO sampleCreate() {
         return new AppointmentCreateDTO(10L, null, LocalDate.now().plusDays(1), LocalTime.of(10, 0),
-                "Cliente", "Test", "c@t.com", "111", null, null);
+                "Cliente", "Test", "c@t.com", "111", null, null, null, null, null, null);
     }
 
     @Test
     void createAppointmentWithoutHoldTokenReturns201() throws Exception {
         AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
                 LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
-                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false);
-        when(appointmentService.createPublicAppointment(eq(provider), any(), isNull())).thenReturn(returned);
+                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false,
+                null, null, null, null);
+
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -169,7 +184,8 @@ class PublicProviderControllerTest {
     void createAppointmentWithValidHoldTokenReturns201() throws Exception {
         AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
                 LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
-                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false);
+                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false,
+                null, null, null, null);
         when(appointmentService.createPublicAppointment(eq(provider), any(), eq("TKN"))).thenReturn(returned);
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
