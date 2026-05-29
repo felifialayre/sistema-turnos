@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -49,6 +50,37 @@ public class ClientService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public ClientCancellationHistoryDTO getCancellationHistory(String clientId) {
+        User provider = getCurrentUser();
+
+        String email = clientId != null && clientId.startsWith("email:")
+        ? clientId.substring("email:".length()).trim().toLowerCase()
+        : (clientId == null ? null : clientId.trim().toLowerCase());
+
+        List<Appointment> cancelled;
+        if (email != null && email.contains("@")) {
+            cancelled = appointmentRepository
+                    .findCancellationsByClientEmail(email);
+        } else {
+            cancelled = appointmentRepository.findByProvider(provider).stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getCancelled()))
+                    .filter(a -> groupingKey(a).equalsIgnoreCase(clientId))
+                    .sorted(Comparator.comparing(Appointment::getCancelledAt,
+                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .toList();
+        }
+
+        int byClient   = (int) cancelled.stream().filter(a -> "CLIENT".equals(a.getCancelledBy())).count();
+        int byProvider = (int) cancelled.stream().filter(a -> "PROVIDER".equals(a.getCancelledBy())).count();
+        String name = cancelled.isEmpty() ? "" : buildName(cancelled.get(0));
+
+        return new ClientCancellationHistoryDTO(
+                clientId, name, cancelled.size(), byClient, byProvider,
+                cancelled.stream().map(ClientCancellationDTO::from).toList());
+    }
+
+
     private static ClientSummaryDTO toClientSummary(List<Appointment> appointments, LocalDate today) {
         // Turno más reciente (cualquiera): de ahí salen nombre, email y teléfono actuales.
         Appointment latest = appointments.stream()
@@ -57,9 +89,14 @@ public class ClientService {
                 .orElseThrow();
 
         // Visitas reales = turnos pasados (fecha anterior a hoy) y no cancelados.
+        LocalTime nowTime = LocalTime.now();
         List<LocalDate> realVisitDates = appointments.stream()
-                .filter(a -> a.getDate() != null && a.getDate().isBefore(today))
+                .filter(a -> a.getDate() != null)
                 .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                .filter(a -> a.getDate().isBefore(today)
+                        || (a.getDate().isEqual(today)
+                            && a.getStartTime() != null
+                            && !a.getStartTime().isAfter(nowTime)))
                 .map(Appointment::getDate)
                 .toList();
 
