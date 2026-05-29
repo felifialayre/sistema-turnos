@@ -4,9 +4,12 @@ import { Link } from "react-router-dom";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import { useClientAuth as useAuth } from "@/models/auth/AuthContext";
 import { type Appointment } from "@/services/appointmentsApi";
+import Pagination from "@/components/Pagination/Pagination";
 
 import AppointmentsTabs, { type AppointmentsTab } from "./components/AppointmentsTabs";
 import { useMyAppointments } from "./hooks/useMyAppointments";
+
+const PAGE_SIZE = 8;
 
 function formatDate(dateStr: string): string {
   return new Intl.DateTimeFormat("es-AR", {
@@ -64,9 +67,17 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
 export default function MyAppointmentsPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<AppointmentsTab>("upcoming");
+  const [page, setPage] = useState(0);
   const { upcoming, past, loading, error } = useMyAppointments();
 
   const list: Appointment[] = tab === "upcoming" ? upcoming : past;
+  const totalPages = Math.ceil(list.length / PAGE_SIZE);
+  const paged = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+
+  const handleTabChange = (newTab: AppointmentsTab) => {
+    setTab(newTab);
+    setPage(0);
+  };
 
   const initials = user?.nombre
     ? user.nombre.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()
@@ -83,12 +94,12 @@ export default function MyAppointmentsPage() {
           <Link to="/reservar" className="pt-btn pt-btn-primary pt-btn-lg">+ Reservar nuevo turno</Link>
         </div>
 
-        <AppointmentsTabs active={tab} upcomingCount={upcoming.length} onChange={setTab} />
+        <AppointmentsTabs active={tab} upcomingCount={upcoming.length} onChange={handleTabChange} />
 
         {loading && <p className="pt-text-muted" style={{ fontSize: 14 }}>Cargando tus turnos...</p>}
         {error && <p style={{ fontSize: 14, color: "#dc3545" }}>{error}</p>}
 
-        {!loading && !error && list.map((appt) => (
+        {!loading && !error && paged.map((appt) => (
           <AppointmentCard key={appt.id} appointment={appt} />
         ))}
 
@@ -96,6 +107,19 @@ export default function MyAppointmentsPage() {
           <div className="pt-card pt-text-center" style={{ color: "var(--pt-gray-500)" }}>
             {tab === "upcoming" ? "No tenés turnos próximos." : "No tenés turnos pasados."}
           </div>
+        )}
+
+        {!loading && !error && totalPages > 1 && (
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={list.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
         )}
       </div>
     </PublicShell>
