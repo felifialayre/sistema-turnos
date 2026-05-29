@@ -21,6 +21,10 @@ export interface Appointment {
   depositRequired: boolean;
   depositAmount: string | null;
   depositRefundable: boolean | null;
+  paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  amountPaid: string | null;
+  amountRemaining: string | null;
+  paymentMethod: string | null;
 }
 
 export interface AppointmentCreatePayload {
@@ -34,6 +38,9 @@ export interface AppointmentCreatePayload {
   clientPhone?: string;
   internalNote?: string;
   telegramChatId?: number;
+  paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  amountPaid?: number;
+  paymentMethod?: "MERCADO_PAGO" | "TRANSFER" | "CASH";
 }
 
 export interface BlockDayPreview {
@@ -113,4 +120,16 @@ export const appointmentsApi = {
     api.post<BlockedTimeRange>(`/appointments/block-time-range`, payload),
 
   deleteBlockedTimeRange: (id: number) => api.del<void>(`/appointments/block-time-range/${id}`),
+
+  updatePayment: (
+    id: number,
+    data: {
+      paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+      amountPaid?: string | number;
+      paymentMethod?: "MERCADO_PAGO" | "TRANSFER" | "CASH";
+    },
+  ) => api.patch<Appointment>(`/appointments/${id}/payment`, data),
+
+  getById: (id: number): Promise<Appointment> => 
+    api.get<Appointment>(`/appointments/${id}`),
 };

@@ -27,6 +27,9 @@ export interface PublicAppointmentCreatePayload {
   clientPhone?: string;
   telegramChatId?: number;
   holdToken?: string;
+  paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  amountPaid?: number;
+  paymentMethod?: "MERCADO_PAGO" | "TRANSFER" | "CASH";
 }
 
 export const publicBookingApi = {
