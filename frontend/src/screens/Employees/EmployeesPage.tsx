@@ -10,9 +10,13 @@ import { EmployeesTable } from "../../components/EmployeesComponents/EmployeesTa
 import { useAvailabilityModal } from "./hooks/useAvailabilityModal";
 import { useEmployees } from "./hooks/useEmployees";
 import { useServicesModal } from "./hooks/useServicesModal";
+import Pagination from "@/components/Pagination/Pagination";
+
+const PAGE_SIZE = 10;
 
 export default function EmployeesPage() {
   const [localProfile, setLocalProfile] = useState<{ horarioApertura: string | null; horarioCierre: string | null } | null>(null);
+  const [page, setPage] = useState(0);
 
   useEffect(() => {
     api.get<{ horarioApertura: string | null; horarioCierre: string | null }>("/profile")
@@ -23,6 +27,10 @@ export default function EmployeesPage() {
   const employees = useEmployees();
   const services = useServicesModal();
   const availability = useAvailabilityModal();
+
+  const sorted = employees.sortedItems;
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paged = sorted.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="container-fluid p-0">
@@ -55,15 +63,27 @@ export default function EmployeesPage() {
           </button>
         </div>
       ) : (
-        <EmployeesTable
-          items={employees.sortedItems}
-          loading={employees.loading}
-          onOpenServices={services.open}
-          onOpenAvailability={availability.open}
-          onEdit={employees.openEdit}
-          onDelete={employees.requestDelete}
-          onToggle={employees.toggle}
-        />
+        <>
+          <EmployeesTable
+            items={paged}
+            loading={employees.loading}
+            onOpenServices={services.open}
+            onOpenAvailability={availability.open}
+            onEdit={employees.openEdit}
+            onDelete={employees.requestDelete}
+            onToggle={employees.toggle}
+          />
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={sorted.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        </>
       )}
 
       <EmployeeDeleteModal
