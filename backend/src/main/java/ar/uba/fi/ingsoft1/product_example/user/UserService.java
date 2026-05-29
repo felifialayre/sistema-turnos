@@ -151,6 +151,10 @@ class UserService implements UserDetailsService {
         User user = userRepository.findByUsername(details.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
 
+        if (user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta ya fue confirmada anteriormente.");
+        }
+
         user.setEnabled(true);
         userRepository.save(user);
 
@@ -162,6 +166,7 @@ class UserService implements UserDetailsService {
 
         return generateTokens(user);
     }
+
 
     Optional<TokenDTO> refresh(RefreshDTO data) {
         return refreshTokenService.findByValue(data.refreshToken())
