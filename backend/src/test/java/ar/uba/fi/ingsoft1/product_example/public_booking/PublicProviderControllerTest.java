@@ -197,7 +197,7 @@ class PublicProviderControllerTest {
 
     @Test
     void createAppointmentWithExpiredHoldTokenReturns410() throws Exception {
-        when(appointmentService.createPublicAppointment(eq(provider), any(), eq("EXPIRED")))
+        when(appointmentService.createPublicAppointment(any(), any(), eq("EXPIRED")))
                 .thenThrow(new ResponseStatusException(HttpStatus.GONE, "Hold expirado"));
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
@@ -205,7 +205,7 @@ class PublicProviderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(sampleCreate())))
                 .andExpect(status().isGone());
-    }
+}
 
     @Test
     void createSlotHoldReturns201WithToken() throws Exception {

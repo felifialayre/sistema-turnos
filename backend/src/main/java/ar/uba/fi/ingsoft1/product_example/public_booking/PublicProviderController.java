@@ -155,9 +155,11 @@ class PublicProviderController {
     @ResponseStatus(HttpStatus.CREATED)
     AppointmentDTO createAppointment(
             @PathVariable String slug,
-            @Valid @RequestBody AppointmentCreateDTO data
+            @Valid @RequestBody AppointmentCreateDTO data,
+            @RequestParam(required = false) String holdToken   // ← agregar este param
     ) {
-        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, data.holdToken());
+        String token = holdToken != null ? holdToken : data.holdToken();  // ← usar query param primero
+        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, token);
     }
 
     @PostMapping("/{slug}/slot-holds")
