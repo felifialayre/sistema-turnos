@@ -155,10 +155,9 @@ class PublicProviderController {
     @ResponseStatus(HttpStatus.CREATED)
     AppointmentDTO createAppointment(
             @PathVariable String slug,
-            @Valid @RequestBody AppointmentCreateDTO data,
-            @RequestParam(required = false) String holdToken
+            @Valid @RequestBody AppointmentCreateDTO data
     ) {
-        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, holdToken);
+        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, data.holdToken());
     }
 
     @PostMapping("/{slug}/slot-holds")
@@ -181,7 +180,6 @@ class PublicProviderController {
         slotHoldService.releaseHold(token);
     }
 
-    // mover de lugar
     private User findProviderBySlug(String slug) {
         return userRepository.findAll().stream()
                 .filter(user -> user.getRole() == UserRole.ADMIN)
