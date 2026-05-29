@@ -3,6 +3,7 @@ import { Alert, Modal } from "react-bootstrap";
 
 import { LS_SERVICES_SYNC, servicesApi, type ServiceInput } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
+import Pagination from "@/components/Pagination/Pagination";
 
 interface FormState {
   name: string;
@@ -21,6 +22,8 @@ const empty: FormState = {
   depositRefundable: false,
 };
 
+const PAGE_SIZE = 1;
+
 export default function ServicesPage() {
   const [items, setItems] = useState<Service[]>([]);
   const [showModal, setShow] = useState(false);
@@ -30,6 +33,7 @@ export default function ServicesPage() {
   const [loading, setLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const reload = () => servicesApi.list().then(setItems);
 
@@ -100,6 +104,7 @@ export default function ServicesPage() {
       else await servicesApi.create(payload);
       await reload();
       setShow(false);
+      setPage(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar el servicio");
     } finally {
@@ -125,6 +130,7 @@ export default function ServicesPage() {
       await servicesApi.del(deleteTarget.id);
       setDeleteTarget(null);
       await reload();
+      setPage(0);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Error al eliminar el servicio");
     } finally {
@@ -136,6 +142,9 @@ export default function ServicesPage() {
     if (firstService.active !== secondService.active) return firstService.active ? -1 : 1;
     return firstService.name.localeCompare(secondService.name);
   });
+
+  const totalPages = Math.ceil(sortedItems.length / PAGE_SIZE);
+  const paged = sortedItems.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   const depositLabel = (service: Service) => {
     if (!service.depositRequired || !service.depositPercentage) return "—";
@@ -168,62 +177,75 @@ export default function ServicesPage() {
           </button>
         </div>
       ) : (
-        <div className="card-soft p-0 overflow-hidden border">
-          <div className="table-responsive">
-            <table className="table align-middle mb-0">
-              <thead className="bg-light">
-                <tr className="text-uppercase text-muted" style={{ fontSize: 12 }}>
-                  <th className="ps-4 py-3">Servicio</th>
-                  <th className="py-3">Duración</th>
-                  <th className="py-3">Precio</th>
-                  <th className="py-3">Seña</th>
-                  <th className="py-3">Estado</th>
-                  <th className="text-end pe-4 py-3">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedItems.map((service) => (
-                  <tr key={service.id}>
-                    <td className={`ps-4 fw-medium ${!service.active && "opacity-50"}`}>{service.name}</td>
-                    <td className={`${!service.active && "opacity-50"}`}>{service.durationMinutes} min</td>
-                    <td className={`${!service.active && "opacity-50"}`}>${service.price.toLocaleString("es-AR")}</td>
-                    <td className={`${!service.active && "opacity-50"}`} style={{ fontSize: 13 }}>
-                      {depositLabel(service)}
-                    </td>
-                    <td>
-                      <span className={`chip ${!service.active && "chip-muted"}`}>{service.active ? "activo" : "inactivo"}</span>
-                    </td>
-                    <td className="text-end pe-4">
-                      <div className="d-flex justify-content-end gap-3">
-                        <button
-                          className="btn btn-link p-0 text-decoration-none fw-medium"
-                          style={{ color: "var(--teal-600)", fontSize: 14 }}
-                          onClick={() => openEdit(service)}
-                        >
-                          Editar
-                        </button>
-                        <button
-                          className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
-                          style={{ fontSize: 14 }}
-                          onClick={() => handleDelete(service)}
-                        >
-                          Eliminar
-                        </button>
-                        <button
-                          className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
-                          style={{ fontSize: 14 }}
-                          onClick={() => toggle(service)}
-                        >
-                          {service.active ? "Desactivar" : "Activar"}
-                        </button>
-                      </div>
-                    </td>
+        <>
+          <div className="card-soft p-0 overflow-hidden border">
+            <div className="table-responsive">
+              <table className="table align-middle mb-0">
+                <thead className="bg-light">
+                  <tr className="text-uppercase text-muted" style={{ fontSize: 12 }}>
+                    <th className="ps-4 py-3">Servicio</th>
+                    <th className="py-3">Duración</th>
+                    <th className="py-3">Precio</th>
+                    <th className="py-3">Seña</th>
+                    <th className="py-3">Estado</th>
+                    <th className="text-end pe-4 py-3">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {paged.map((service) => (
+                    <tr key={service.id}>
+                      <td className={`ps-4 fw-medium ${!service.active && "opacity-50"}`}>{service.name}</td>
+                      <td className={`${!service.active && "opacity-50"}`}>{service.durationMinutes} min</td>
+                      <td className={`${!service.active && "opacity-50"}`}>${service.price.toLocaleString("es-AR")}</td>
+                      <td className={`${!service.active && "opacity-50"}`} style={{ fontSize: 13 }}>
+                        {depositLabel(service)}
+                      </td>
+                      <td>
+                        <span className={`chip ${!service.active && "chip-muted"}`}>{service.active ? "activo" : "inactivo"}</span>
+                      </td>
+                      <td className="text-end pe-4">
+                        <div className="d-flex justify-content-end gap-3">
+                          <button
+                            className="btn btn-link p-0 text-decoration-none fw-medium"
+                            style={{ color: "var(--teal-600)", fontSize: 14 }}
+                            onClick={() => openEdit(service)}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            className="btn btn-link p-0 text-danger text-decoration-none fw-medium"
+                            style={{ fontSize: 14 }}
+                            onClick={() => handleDelete(service)}
+                          >
+                            Eliminar
+                          </button>
+                          <button
+                            className="btn btn-link p-0 text-muted text-decoration-none fw-medium"
+                            style={{ fontSize: 14 }}
+                            onClick={() => toggle(service)}
+                          >
+                            {service.active ? "Desactivar" : "Activar"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={sortedItems.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        </>
       )}
 
       <Modal show={!!deleteTarget} onHide={() => { setDeleteTarget(null); setDeleteError(null); }} centered>
@@ -273,9 +295,7 @@ export default function ServicesPage() {
               </Alert>
             )}
             <div className="mb-3">
-              <label className="form-label" style={{ fontSize: 12 }}>
-                Nombre
-              </label>
+              <label className="form-label" style={{ fontSize: 12 }}>Nombre</label>
               <input
                 className="form-control"
                 value={form.name}
@@ -285,9 +305,7 @@ export default function ServicesPage() {
             </div>
             <div className="row g-3 mb-3">
               <div className="col-6">
-                <label className="form-label" style={{ fontSize: 12 }}>
-                  Duración (min)
-                </label>
+                <label className="form-label" style={{ fontSize: 12 }}>Duración (min)</label>
                 <input
                   type="number"
                   min={1}
@@ -297,9 +315,7 @@ export default function ServicesPage() {
                 />
               </div>
               <div className="col-6">
-                <label className="form-label" style={{ fontSize: 12 }}>
-                  Precio ($)
-                </label>
+                <label className="form-label" style={{ fontSize: 12 }}>Precio ($)</label>
                 <input
                   type="number"
                   min={1}
@@ -329,9 +345,7 @@ export default function ServicesPage() {
             {form.depositRequired && (
               <div className="row g-3 ps-1">
                 <div className="col-6">
-                  <label className="form-label" style={{ fontSize: 12 }}>
-                    Porcentaje de seña (%)
-                  </label>
+                  <label className="form-label" style={{ fontSize: 12 }}>Porcentaje de seña (%)</label>
                   <input
                     type="number"
                     min={1}
