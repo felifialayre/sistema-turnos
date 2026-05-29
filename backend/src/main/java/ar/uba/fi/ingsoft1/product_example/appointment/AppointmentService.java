@@ -10,12 +10,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.beans.factory.annotation.Value;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
@@ -26,9 +26,9 @@ import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRep
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -297,6 +297,7 @@ public class AppointmentService {
                 appt.setCancelled(true);
                 appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked.");
                 appt.setCancelledAt(LocalDateTime.now());
+                appt.setCancelledBy("PROVIDER");
                 appointmentRepository.save(appt);
                 cancelled++;
 
@@ -692,6 +693,7 @@ public class AppointmentService {
         appointment.setCancelled(true);
         appointment.setCancellationReason("cancelación del prestador");
         appointment.setCancelledAt(LocalDateTime.now());
+        appointment.setCancelledBy("PROVIDER");
         appointmentRepository.save(appointment);
 
         boolean notified = false;
