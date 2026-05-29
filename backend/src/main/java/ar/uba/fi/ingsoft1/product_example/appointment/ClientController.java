@@ -24,4 +24,11 @@ class ClientController {
     ResponseEntity<List<ClientSummaryDTO>> list() {
         return ResponseEntity.ok(clientService.getClients());
     }
+
+    @GetMapping(value = "/{clientId}/cancellations", produces = "application/json")
+    @Operation(summary = "Cancellation history for a given client of the logged-in provider")
+    ResponseEntity<ClientCancellationHistoryDTO> cancellations(@org.springframework.web.bind.annotation.PathVariable String clientId) {
+        return ResponseEntity.ok(clientService.getCancellationHistory(clientId));
+    }
+
 }
