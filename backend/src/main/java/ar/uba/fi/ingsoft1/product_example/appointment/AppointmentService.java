@@ -184,6 +184,20 @@ public class AppointmentService {
                 dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), createdManually);
 
+        if (dto.paymentStatus() != null) {
+            appointment.setPaymentStatus(dto.paymentStatus());
+        } else {
+            appointment.setPaymentStatus("NONE");
+        }
+        
+        if (dto.amountPaid() != null) {
+            appointment.setAmountPaid(dto.amountPaid());
+        }
+        
+        if (dto.paymentMethod() != null) {
+            appointment.setPaymentMethod(dto.paymentMethod());
+        }
+
         appointment.setClientTelegramChatId(dto.telegramChatId());
         Appointment savedAppointment = appointmentRepository.save(appointment);
 
@@ -471,6 +485,14 @@ public class AppointmentService {
         return getAvailableSlotsInternal(provider, service, date, employeeId, null);
     }
 
+    public Appointment getById(Long id) {
+        return appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, 
+                        "Appointment not found with id: " + id
+                ));
+    }
+
     private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date,
             Long employeeId, String excludeHoldToken) {
         List<SlotHold> activeHolds = activeHolds(provider, date, excludeHoldToken);
@@ -708,6 +730,23 @@ public class AppointmentService {
         }
         
         return notified;
+    }
+
+    @Transactional
+    public AppointmentDTO updatePayment(Long id, AppointmentPaymentUpdateDTO dto) {
+        Appointment a = appointmentRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Appointment not found: " + id));
+
+        if (dto.paymentStatus() != null)  a.setPaymentStatus(dto.paymentStatus());
+        if (dto.amountPaid() != null)     a.setAmountPaid(dto.amountPaid());
+        if (dto.paymentMethod() != null)  a.setPaymentMethod(dto.paymentMethod());
+
+        if ("FULL_PAID".equals(dto.paymentStatus()) && dto.amountPaid() == null
+                && a.getCatalogService() != null && a.getCatalogService().getPrice() != null) {
+            a.setAmountPaid(a.getCatalogService().getPrice());
+        }
+
+        return AppointmentDTO.from(appointmentRepository.save(a));
     }
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {
