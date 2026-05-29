@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -69,7 +70,7 @@ public class Appointment {
     @Column(nullable = false)
     private Boolean createdManually;
 
-    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Column(nullable = false, length = 20)
     private Boolean cancelled = false;
 
     @Column(length = 300)
@@ -83,6 +84,18 @@ public class Appointment {
 
     @Column
     private Long clientTelegramChatId;
+
+    @Column(length = 20)
+    private String paymentStatus = "NONE"; // NONE | DEPOSIT_PAID | FULL_PAID | PENDING
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal amountPaid;
+
+    @Column(length = 30)
+    private String paymentMethod; // MERCADO_PAGO | TRANSFER | CASH
+
+    @Column(length = 64)
+    private String mpPaymentId;
 
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
@@ -101,5 +114,6 @@ public class Appointment {
         this.internalNote = internalNote;
         this.createdManually = createdManually;
         this.cancelled = false;
+        this.paymentStatus = "NONE";
     }
 }

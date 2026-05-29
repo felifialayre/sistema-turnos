@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -16,5 +17,9 @@ public record AppointmentCreateDTO(
     String clientEmail,
     String clientPhone,
     String internalNote,
-    Long telegramChatId
+    Long telegramChatId,
+    String paymentStatus,
+    BigDecimal amountPaid,
+    String paymentMethod,
+    String holdToken
 ) {}
