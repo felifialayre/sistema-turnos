@@ -45,6 +45,7 @@ public class AppointmentService {
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
     private final SlotHoldRepository slotHoldRepository;
+    private final ClientCancellationCounterService cancellationCounterService;
 
     private final TelegramBotService telegramBotService;
     @Value("${app.frontend.url:http://localhost:20000}")
@@ -313,6 +314,7 @@ public class AppointmentService {
                 appt.setCancelledAt(LocalDateTime.now());
                 appt.setCancelledBy("PROVIDER");
                 appointmentRepository.save(appt);
+                cancellationCounterService.increment(appt.getProvider(), appt.getClientEmail(), "PROVIDER");
                 cancelled++;
 
                 if (notifyClientOfCancellation(appt, bookingUrl)) {
@@ -717,7 +719,7 @@ public class AppointmentService {
         appointment.setCancelledAt(LocalDateTime.now());
         appointment.setCancelledBy("PROVIDER");
         appointmentRepository.save(appointment);
-
+        cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), "PROVIDER");
         boolean notified = false;
         
         if (notifyClient && appointment.getClientTelegramChatId() != null) {
