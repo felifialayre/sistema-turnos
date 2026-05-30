@@ -46,6 +46,7 @@ class ClientAppointmentControllerTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private AppointmentRepository appointmentRepository;
     @MockitoBean private NotificationService notificationService;
+    @MockitoBean private ClientCancellationCounterService cancellationCounterService;
 
     private static final String CLIENT_EMAIL = "cliente@test.com";
     private static final Long PROVIDER_ID = 100L;

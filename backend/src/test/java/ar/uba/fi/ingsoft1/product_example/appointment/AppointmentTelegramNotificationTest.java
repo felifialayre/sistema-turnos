@@ -63,6 +63,8 @@ class AppointmentTelegramNotificationTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramBotService telegramBotService;
 
+    @Mock private ClientCancellationCounterService cancellationCounterService;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
