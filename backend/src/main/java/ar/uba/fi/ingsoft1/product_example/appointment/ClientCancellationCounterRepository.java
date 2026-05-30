@@ -1,0 +1,11 @@
+package ar.uba.fi.ingsoft1.product_example.appointment;
+
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface ClientCancellationCounterRepository extends JpaRepository<ClientCancellationCounter, Long> {
+
+    Optional<ClientCancellationCounter> findByProviderAndClientEmail(User provider, String clientEmail);
+}
