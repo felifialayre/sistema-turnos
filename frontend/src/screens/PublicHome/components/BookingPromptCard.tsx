@@ -3,9 +3,10 @@ import { useAuth } from "@/models/auth/AuthContext";
 
 interface Props {
   slug: string;
+  disabled?: boolean;
 }
 
-export default function BookingPromptCard({ slug }: Props) {
+export default function BookingPromptCard({ slug, disabled = false }: Props) {
   const { user } = useAuth();
   const isClient = !!user && user.role === "USER";
 
@@ -19,9 +20,20 @@ export default function BookingPromptCard({ slug }: Props) {
       <div style={{ fontSize: 14, color: "var(--pt-gray-500)", marginBottom: 20 }}>
         Elegí un servicio y encontrá el horario que más te convenga.
       </div>
-      <Link to={reservarTo} className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg">
-        Reservar ahora
-      </Link>
+      {disabled ? (
+        <button
+          type="button"
+          disabled
+          aria-disabled
+          className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg"
+        >
+          Reservar ahora
+        </button>
+      ) : (
+        <Link to={reservarTo} className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg">
+          Reservar ahora
+        </Link>
+      )}
       <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--pt-gray-200)" }}>
         <div style={{ fontSize: 12, color: "var(--pt-gray-400)", textAlign: "center" }}>
           Al reservar aceptás los términos de uso de TurnosApp
