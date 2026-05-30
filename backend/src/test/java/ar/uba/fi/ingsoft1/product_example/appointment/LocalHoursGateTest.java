@@ -182,4 +182,67 @@ class LocalHoursGateTest {
                 () -> callValidate(LUNES, LocalTime.of(17, 30), 60));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
+
+    // ---------- Integración con createAppointmentForProvider ----------
+
+    private AppointmentCreateDTO buildCreateDto(LocalTime startTime) {
+        return new AppointmentCreateDTO(
+                10L,                  // catalogServiceId
+                null,                 // employeeId
+                LUNES,                // date
+                startTime,            // startTime
+                "Ana",                // clientName
+                "Cliente",            // clientLastName
+                "ana@x.com",          // clientEmail
+                "1234",               // clientPhone
+                null,                 // internalNote
+                null,                 // telegramChatId
+                null,                 // paymentStatus
+                null,                 // amountPaid
+                null,                 // paymentMethod
+                null);                // holdToken
+    }
+
+    private ar.uba.fi.ingsoft1.product_example.catalog.CatalogService buildService() {
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc =
+                new ar.uba.fi.ingsoft1.product_example.catalog.CatalogService();
+        svc.setId(10L);
+        svc.setUser(provider);
+        svc.setActive(true);
+        svc.setDurationMinutes(60);
+        return svc;
+    }
+
+    @Test
+    void createAppointment_fueraDeJornadaLocal_lanza400() {
+        provider.setDiasAtencion("1");
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
+
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc = buildService();
+        lenient().when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(svc));
+
+        // 19:00, fuera del cierre 18:00
+        AppointmentCreateDTO dto = buildCreateDto(LocalTime.of(19, 0));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createAppointmentForProvider(provider, dto, true));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason() != null && ex.getReason().contains("fuera de la jornada"),
+                "esperaba mensaje fuera-jornada, fue: " + ex.getReason());
+    }
+
+    @Test
+    void createAppointment_prestadorSinJornadaConfigurada_lanza400() {
+        // provider con todos los campos de jornada en null
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc = buildService();
+        lenient().when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(svc));
+
+        AppointmentCreateDTO dto = buildCreateDto(LocalTime.of(10, 0));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createAppointmentForProvider(provider, dto, true));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason() != null && ex.getReason().contains("no configuró"),
+                "esperaba mensaje sin-configurar, fue: " + ex.getReason());
+    }
 }

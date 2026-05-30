@@ -128,6 +128,7 @@ public class AppointmentService {
                     "Client must have at least an email or phone number.");
         }
 
+        validateSlotWithinLocalHours(provider, dto.date(), dto.startTime(), service.getDurationMinutes());
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
 
         Employee employee = null;
