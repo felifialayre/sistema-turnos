@@ -3,12 +3,13 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 import { api } from "@/services/apiClient";
+import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 
 type PageState = "loading" | "already_confirmed" | "invalid_token" | "error";
 
 export default function EmailConfirmedPage() {
   const [searchParams] = useSearchParams();
-  const { loginWithTokens } = useAuth();
+  const { loginWithTokens, user } = useAuth();
   const navigate = useNavigate();
   const [state, setState] = useState<PageState>("loading");
 
@@ -27,7 +28,11 @@ export default function EmailConfirmedPage() {
           .then((p) => navigate(p.nombreLocal ? "/?verified=true" : "/onboarding", { replace: true }))
           .catch(() => navigate("/onboarding", { replace: true }));
       } else {
-        navigate("/reservar/servicio?verified=true", { replace: true });
+        const provider = readPublicBookingProvider();
+        const destination = provider?.slug
+          ? `/p/${provider.slug}?verified=true`
+          : "/";
+        navigate(destination, { replace: true });
       }
     } else {
       setState("error");
@@ -86,7 +91,7 @@ export default function EmailConfirmedPage() {
           Este link de confirmación ya fue usado anteriormente. Tu cuenta está activa y podés iniciar sesión normalmente.
         </p>
         <Link
-          to="/login"
+          to={user ? "/" : "/login"}
           className="btn-teal"
           style={{
             display: "inline-block", width: "100%",
@@ -94,7 +99,7 @@ export default function EmailConfirmedPage() {
             borderRadius: 8, textDecoration: "none", textAlign: "center",
           }}
         >
-          Ir al inicio de sesión
+          {user ? "Ir al dashboard" : "Ir al inicio de sesión"}
         </Link>
       </Shell>
     );
@@ -112,10 +117,10 @@ export default function EmailConfirmedPage() {
         Link inválido o expirado
       </h2>
       <p style={{ fontSize: 14, color: "#6c757d", lineHeight: 1.7, marginBottom: 28 }}>
-        El enlace de confirmación no es válido o ya expiró. Iniciá sesión para solicitar un nuevo link de confirmación.
+        El enlace de confirmación no es válido o ya expiró. Si acabás de registrarte, revisá tu casilla de email y buscá el mensaje más reciente.
       </p>
       <Link
-        to="/login"
+        to={user ? "/" : "/login"}
         className="btn-teal"
         style={{
           display: "inline-block", width: "100%",
@@ -123,7 +128,7 @@ export default function EmailConfirmedPage() {
           borderRadius: 8, textDecoration: "none", textAlign: "center",
         }}
       >
-        Ir al inicio de sesión
+        {user ? "Ir al dashboard" : "Ir al inicio de sesión"}
       </Link>
     </Shell>
   );
