@@ -113,6 +113,8 @@ class PublicProviderController {
             } catch (Exception ignored) {}
         }
 
+        boolean bookingReady = hasAnyLocalHoursConfigured(provider);
+
         return new PublicProviderDTO(
                 displayName,
                 provider.getRubro() != null ? provider.getRubro() : "Sin definir",
@@ -123,8 +125,18 @@ class PublicProviderController {
                 provider.getHorarioCierre(),
                 dias,
                 horariosPorDia,
-                provider.getTransferAlias()
+                provider.getTransferAlias(),
+                bookingReady
         );
+    }
+
+    private boolean hasAnyLocalHoursConfigured(User provider) {
+        boolean diasOk = provider.getDiasAtencion() != null && !provider.getDiasAtencion().isBlank();
+        if (!diasOk) return false;
+        boolean perDiaOk = provider.getHorariosPorDia() != null && !provider.getHorariosPorDia().isBlank();
+        boolean generalOk = provider.getHorarioApertura() != null && !provider.getHorarioApertura().isBlank()
+                         && provider.getHorarioCierre()  != null && !provider.getHorarioCierre().isBlank();
+        return perDiaOk || generalOk;
     }
 
     @GetMapping("/{slug}/employees")

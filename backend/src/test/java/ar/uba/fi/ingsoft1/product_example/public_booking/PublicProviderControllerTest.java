@@ -102,6 +102,27 @@ class PublicProviderControllerTest {
     }
 
     @Test
+    void getProvider_conJornadaConfigurada_devuelveBookingReadyTrue() throws Exception {
+        provider.setDiasAtencion("1,2,3,4,5");
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
+        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of(service));
+
+        mockMvc.perform(get("/public/providers/{slug}", "juan"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingReady").value(true));
+    }
+
+    @Test
+    void getProvider_sinJornadaConfigurada_devuelveBookingReadyFalse() throws Exception {
+        // provider con diasAtencion, horariosPorDia, horarioApertura/Cierre todos en null
+        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of(service));
+
+        mockMvc.perform(get("/public/providers/{slug}", "juan"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingReady").value(false));
+    }
+
+    @Test
     void getActiveDaysReturnsListOfWeekDays() throws Exception {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
         ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
