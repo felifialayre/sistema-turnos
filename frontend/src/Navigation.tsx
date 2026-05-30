@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "@/components/Layout/AppLayout";
 import { useAuth } from "@/models/auth/AuthContext";
 import ProtectedRoute from "@/models/auth/ProtectedRoute";
+import ClientProtectedRoute from "@/models/auth/ClientProtectedRoute";
 
 import DashboardPage from "@/screens/Dashboard/DashboardPage";
 import EmailConfirmedPage from "@/screens/EmailConfirmed/EmailConfirmedPage";
@@ -70,18 +71,18 @@ export default function Navigation() {
       <Route path="/reservar" element={<Navigate to="/reservar/servicio" replace />} />
       <Route path="/cliente/login" element={<ClientLogin />} />
       <Route path="/cliente/registro" element={<ClientSignup />} />
-      <Route path="/cliente/perfil" element={<ClientProfile />} />
+      <Route path="/cliente/perfil" element={<ClientProtectedRoute><ClientProfile /></ClientProtectedRoute>} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/cliente/forgot-password" element={<ClientForgotPasswordPage />} />
       <Route path="/cliente/reset-password" element={<ClientResetPasswordPage />} />
-      <Route path="/reservar/servicio" element={<BookService />} />
-      <Route path="/reservar/empleado" element={<BookEmployee />} />
-      <Route path="/reservar/horario" element={<BookSchedule />} />
-      <Route path="/reservar/datos" element={<BookDetails />} />
-      <Route path="/pago" element={<Payment />} />
-      <Route path="/reserva/confirmada" element={<BookingConfirmation />} />
-      <Route path="/mis-turnos" element={<MyAppointments />} />
+      <Route path="/reservar/servicio" element={<ClientProtectedRoute><BookService /></ClientProtectedRoute>} />
+      <Route path="/reservar/empleado" element={<ClientProtectedRoute><BookEmployee /></ClientProtectedRoute>} />
+      <Route path="/reservar/horario" element={<ClientProtectedRoute><BookSchedule /></ClientProtectedRoute>} />
+      <Route path="/reservar/datos" element={<ClientProtectedRoute><BookDetails /></ClientProtectedRoute>} />
+      <Route path="/pago" element={<ClientProtectedRoute><Payment /></ClientProtectedRoute>} />
+      <Route path="/reserva/confirmada" element={<ClientProtectedRoute><BookingConfirmation /></ClientProtectedRoute>} />
+      <Route path="/mis-turnos" element={<ClientProtectedRoute><MyAppointments /></ClientProtectedRoute>} />
       <Route path="/turno/cancelar/:id" element={<CancelAppointmentPage />} />
       <Route path="/prestador/no-encontrado" element={<ProviderNotFoundPage />} />
 
