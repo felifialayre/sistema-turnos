@@ -91,7 +91,7 @@ class UserService implements UserDetailsService {
         user.setEnabled(false);
         userRepository.save(user);
 
-        String confirmationToken = jwtService.createToken(
+        String confirmationToken = jwtService.createConfirmationToken(
                 new JwtUserDetails(
                     user.getUsername(),
                     user.getRole(),
@@ -151,11 +151,14 @@ class UserService implements UserDetailsService {
         User user = userRepository.findByUsername(details.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
 
-        if (user.isEnabled()) {
+        // Punto 1 — token de un solo uso:
+        // si ya tiene confirmedAt el token fue usado antes, aunque el JWT siga siendo válido
+        if (user.getConfirmedAt() != null || user.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta ya fue confirmada anteriormente.");
         }
 
         user.setEnabled(true);
+        user.setConfirmedAt(java.time.Instant.now()); // invalida el token para usos futuros
         userRepository.save(user);
 
         if (user.getRole() == UserRole.ADMIN) {
@@ -165,6 +168,29 @@ class UserService implements UserDetailsService {
         }
 
         return generateTokens(user);
+    }
+
+    void resendConfirmation(String email) {
+        User user = userRepository.findByUsername(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No existe una cuenta con ese email."));
+
+        if (user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La cuenta ya fue confirmada. Podés iniciar sesión directamente.");
+        }
+
+        String confirmationToken = jwtService.createConfirmationToken(
+                new JwtUserDetails(
+                        user.getUsername(),
+                        user.getRole(),
+                        user.getRubro() != null ? user.getRubro() : "",
+                        user.getNombre() != null ? user.getNombre() : "",
+                        null,
+                        null
+                ));
+        boolean isClient = user.getRole() == UserRole.USER;
+        emailService.sendConfirmationEmail(user.getUsername(), confirmationToken, isClient, user.getNombre());
     }
 
 

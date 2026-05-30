@@ -60,7 +60,7 @@ class UserServiceTest {
                 .thenReturn(Optional.of(new User(USERNAME, passwordHash, UserRole.USER)));
 
         userService = new UserService(
-                new JwtService("0".repeat(64), 3_600_000L),
+                new JwtService("0".repeat(64), 3_600_000L, 86_400_000L),
                 passwordEncoder,
                 userRepository,
                 new RefreshTokenService(1L, 20, mock()),

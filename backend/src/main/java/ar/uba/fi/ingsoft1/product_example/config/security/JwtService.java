@@ -22,21 +22,32 @@ public class JwtService {
 
     private final String secret;
     private final Long expiration;
+    private final Long confirmationExpiration;
 
     @Autowired
     public JwtService(
             @Value("${jwt.access.secret}") String secret,
-            @Value("${jwt.access.expiration}") Long expiration
+            @Value("${jwt.access.expiration}") Long expiration,
+            @Value("${jwt.confirmation.expiration:86400000}") Long confirmationExpiration
     ) {
         this.secret = secret;
         this.expiration = expiration;
+        this.confirmationExpiration = confirmationExpiration;
     }
 
     public String createToken(JwtUserDetails claims) {
+        return buildToken(claims, expiration);
+    }
+
+    public String createConfirmationToken(JwtUserDetails claims) {
+        return buildToken(claims, confirmationExpiration);
+    }
+
+    private String buildToken(JwtUserDetails claims, long ttl) {
         return Jwts.builder()
                 .subject(claims.username())
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expiration))
+                .expiration(new Date(System.currentTimeMillis() + ttl))
                 .claim("role", claims.role())
                 .claim("category", claims.category())
                 .claim("name", claims.name())

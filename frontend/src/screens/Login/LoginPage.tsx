@@ -18,6 +18,8 @@ export default function LoginPage() {
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempts, setAttempts] = useState(0);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
   const [showPassword, setShowPassword] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -47,6 +49,9 @@ export default function LoginPage() {
         if (err.status === 423) {
           setError("La cuenta se encuentra bloqueada por varios intentos fallidos. Intente más tarde.");
           setAttempts(MAX_ATTEMPTS);
+        } else if (err.status === 403) {
+          setUnconfirmedEmail(email);
+          setError("Tu cuenta aún no fue confirmada. Revisá tu email o reenviá el link de confirmación.");
         } else if (err.status === 401) {
           const match = err.message?.match(/Intento (\d+) de 5/);
           const realAttempts = match ? parseInt(match[1]) : attempts + 1;
@@ -66,6 +71,18 @@ export default function LoginPage() {
       } else {
         setError("Email o contraseña incorrectos.");
       }
+    }
+  };
+
+  const handleResend = async () => {
+    if (!unconfirmedEmail) return;
+    setResendState("sending");
+    try {
+      await api.post("/users/resend-confirmation", { email: unconfirmedEmail }, { auth: false });
+      setResendState("sent");
+    } catch {
+      setResendState("idle");
+      setError("No se pudo reenviar el email. Intentá de nuevo en unos minutos.");
     }
   };
 
@@ -92,6 +109,25 @@ export default function LoginPage() {
                 <Alert variant="danger" className="py-2" style={{ fontSize: 13 }}>
                   {error}
                 </Alert>
+              )}
+              {unconfirmedEmail && (
+                <div className="mb-3 text-center">
+                  {resendState === "sent" ? (
+                    <p style={{ fontSize: 13, color: "var(--teal-400)" }}>
+                      ✓ Email reenviado. Revisá tu bandeja de entrada.
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-link p-0"
+                      style={{ fontSize: 13, color: "var(--teal-400)" }}
+                      onClick={handleResend}
+                      disabled={resendState === "sending"}
+                    >
+                      {resendState === "sending" ? "Enviando..." : "Reenviar email de confirmación"}
+                    </button>
+                  )}
+                </div>
               )}
 
               <div className="mb-3">
