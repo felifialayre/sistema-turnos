@@ -308,12 +308,27 @@ export default function DashboardPage() {
             <p className="mb-3" style={{ fontSize: 13, color: "var(--gray-400)" }}>
               Link directo a tu catálogo web para compartir en redes sociales o WhatsApp.
             </p>
-            <LinkBox value={user?.publicBookingUrl ?? ""} placeholder="Generando tu URL…" />
-            {user?.publicBookingUrl && (
-              <a href={user.publicBookingUrl} target="_blank" rel="noreferrer"
-                style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}>
-                Ver mi página →
-              </a>
+            {perfilIncompleto ? (
+              <div style={{
+                background: "var(--gray-50)", border: "1.5px dashed var(--gray-200)",
+                borderRadius: 8, padding: "14px 16px", fontSize: 13,
+                color: "var(--gray-400)", display: "flex", alignItems: "center", gap: 8,
+              }}>
+                🔒 El link se genera cuando completás el perfil de tu local.{" "}
+                <a href="/perfil" style={{ color: "var(--teal-400)", fontWeight: 600, textDecoration: "none" }}>
+                  Completar perfil →
+                </a>
+              </div>
+            ) : (
+              <>
+                <LinkBox value={user?.publicBookingUrl ?? ""} placeholder="Generando tu URL…" />
+                {user?.publicBookingUrl && (
+                  <a href={user.publicBookingUrl} target="_blank" rel="noreferrer"
+                    style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}>
+                    Ver mi página →
+                  </a>
+                )}
+              </>
             )}
           </div>
         </div>
