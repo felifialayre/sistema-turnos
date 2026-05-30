@@ -245,4 +245,78 @@ class LocalHoursGateTest {
         assertTrue(ex.getReason() != null && ex.getReason().contains("no configuró"),
                 "esperaba mensaje sin-configurar, fue: " + ex.getReason());
     }
+
+    // ---------- Integración con getAvailableSlotsForProvider ----------
+
+    private ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig buildSchedule(
+            ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc,
+            int dayOfWeek, LocalTime start, LocalTime end) {
+        return new ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig(
+                null, svc, dayOfWeek, true, start, end, 60, 0);
+    }
+
+    private void stubEmptyEnvironment(ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc, LocalDate date) {
+        lenient().when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(svc));
+        lenient().when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true))
+                .thenReturn(java.util.List.of());
+        lenient().when(appointmentRepository.findByProviderAndDate(provider, date))
+                .thenReturn(java.util.List.of());
+        lenient().when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date))
+                .thenReturn(false);
+        lenient().when(blockedTimeRangeRepository.findByProviderAndDate(provider, date))
+                .thenReturn(java.util.List.of());
+        lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(
+                org.mockito.ArgumentMatchers.eq(provider),
+                org.mockito.ArgumentMatchers.eq(date),
+                org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.List.of());
+    }
+
+    @Test
+    void getAvailableSlots_diaCerradoEnElLocal_devuelveListaVacia() {
+        provider.setDiasAtencion("1,2,3,4,5"); // sin sábado
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
+
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc = buildService();
+        // Aunque el servicio configure el sábado abierto, el local lo cierra:
+        lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(svc))
+                .thenReturn(java.util.List.of(buildSchedule(svc, 6, LocalTime.of(9, 0), LocalTime.of(18, 0))));
+        stubEmptyEnvironment(svc, SABADO);
+
+        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+                provider, 10L, SABADO, null, null);
+        assertTrue(slots.isEmpty(), "esperaba lista vacía, fue: " + slots);
+    }
+
+    @Test
+    void getAvailableSlots_servicioSeExtiendeMasQueLocal_recortaAlCierreDelLocal() {
+        provider.setDiasAtencion("1");
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}"); // local cierra 18:00
+
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc = buildService();
+        // Servicio configurado 09–22; local 09–18 → último slot reservable: 17:00.
+        lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(svc))
+                .thenReturn(java.util.List.of(buildSchedule(svc, 1, LocalTime.of(9, 0), LocalTime.of(22, 0))));
+        stubEmptyEnvironment(svc, LUNES);
+
+        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+                provider, 10L, LUNES, null, null);
+
+        assertTrue(slots.contains("17:00"), "esperaba 17:00 incluido, fue: " + slots);
+        assertTrue(slots.stream().noneMatch(s -> s.compareTo("18:00") >= 0),
+                "esperaba sin slots >= 18:00, fue: " + slots);
+    }
+
+    @Test
+    void getAvailableSlots_prestadorSinJornada_devuelveListaVacia() {
+        // provider con todos los campos de jornada en null
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService svc = buildService();
+        lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(svc))
+                .thenReturn(java.util.List.of(buildSchedule(svc, 1, LocalTime.of(9, 0), LocalTime.of(18, 0))));
+        stubEmptyEnvironment(svc, LUNES);
+
+        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+                provider, 10L, LUNES, null, null);
+        assertTrue(slots.isEmpty(), "esperaba [], fue: " + slots);
+    }
 }

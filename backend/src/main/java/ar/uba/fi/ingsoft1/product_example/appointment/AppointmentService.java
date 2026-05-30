@@ -513,6 +513,13 @@ public class AppointmentService {
 
         int duration = service.getDurationMinutes();
 
+        // Filtro de jornada del local: si está cerrado o sin configurar, no hay slots.
+        Optional<TimeWindow> localWindowOpt = computeLocalWindow(provider, date);
+        if (localWindowOpt.isEmpty())
+            return List.of();
+        int localOpenMin = toMinutes(localWindowOpt.get().open());
+        int localCloseMin = toMinutes(localWindowOpt.get().close());
+
         if (employeeId != null) {
             Employee employee = employeeRepository.findById(employeeId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
@@ -543,8 +550,12 @@ public class AppointmentService {
                 return List.of();
             }
 
-            int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime()));
-            int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime()));
+            int startMin = Math.max(
+                    Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime())),
+                    localOpenMin);
+            int endMin = Math.min(
+                    Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime())),
+                    localCloseMin);
             if (startMin >= endMin)
                 return List.of();
 
@@ -601,8 +612,10 @@ public class AppointmentService {
                         .toList();
                 List<SlotHold> globalHolds = holdsForEmployee(activeHolds, null);
 
-                int startMin = toMinutes(scheduleConfig.getStartTime());
-                int endMin = toMinutes(scheduleConfig.getEndTime());
+                int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), localOpenMin);
+                int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), localCloseMin);
+                if (startMin >= endMin)
+                    return List.of();
                 List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
                 List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
                         .stream().filter(a -> a.getEmployee() == null).toList();
@@ -629,8 +642,10 @@ public class AppointmentService {
 
             List<Appointment> allExisting = appointmentRepository.findByProviderAndDate(provider, date);
 
-            int schedStart = toMinutes(scheduleConfig.getStartTime());
-            int schedEnd = toMinutes(scheduleConfig.getEndTime());
+            int schedStart = Math.max(toMinutes(scheduleConfig.getStartTime()), localOpenMin);
+            int schedEnd = Math.min(toMinutes(scheduleConfig.getEndTime()), localCloseMin);
+            if (schedStart >= schedEnd)
+                return List.of();
             List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
 
             return filterPastSlots(allSlots.stream().filter(slot -> {
