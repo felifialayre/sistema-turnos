@@ -26,6 +26,7 @@ public class ClientAppointmentController {
 
     private final AppointmentRepository appointmentRepository;
     private final NotificationService notificationService;
+    private final ClientCancellationCounterService cancellationCounterService;
 
     @Transactional(readOnly = true)
     @GetMapping("/appointments")
@@ -49,11 +50,18 @@ public class ClientAppointmentController {
         if (Boolean.TRUE.equals(appointment.getCancelled())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno ya está cancelado.");
         }
+
         appointment.setCancelled(true);
         appointment.setCancellationReason("Cancelado por el cliente");
         appointment.setCancelledAt(java.time.LocalDateTime.now());
         appointment.setCancelledBy("CLIENT");
         appointmentRepository.save(appointment);
+
+        cancellationCounterService.increment(
+                appointment.getProvider(),
+                appointment.getClientEmail(),
+                "CLIENT"
+        );
 
         notifyProvider(appointment);
 
@@ -63,9 +71,7 @@ public class ClientAppointmentController {
     private void notifyProvider(Appointment appointment) {
         try {
             Long providerId = appointment.getProvider() != null ? appointment.getProvider().getId() : null;
-            if (providerId == null) {
-                return;
-            }
+            if (providerId == null) return;
             String serviceName = appointment.getCatalogService() != null
                     ? appointment.getCatalogService().getName()
                     : null;
