@@ -25,6 +25,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.ClientSearchDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -90,7 +92,8 @@ public class ClientServiceTest {
                 appointment("Ana", "Gómez", "ana@test.com", "222", anaVisit, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
 
         assertEquals(2, clients.size());
 
@@ -119,7 +122,8 @@ public class ClientServiceTest {
                 appointment("Carlos", "Ruiz", null, "555", second, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
 
         assertEquals(1, clients.size()); // las dos reservas son el mismo walk-in
         ClientSummaryDTO carlos = clients.get(0);
@@ -138,7 +142,8 @@ public class ClientServiceTest {
                 appointment("Lucía", "Díaz", "lucia@test.com", "777", future, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
 
         // Todavía no visitó (0 visitas reales) => no aparece en la lista.
         assertTrue(clients.isEmpty());
@@ -152,7 +157,8 @@ public class ClientServiceTest {
                 appointment("Pedro", "López", "pedro@test.com", "888", pastCancelled, true)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
 
         // Su único turno pasado fue cancelado => 0 visitas => no aparece.
         assertTrue(clients.isEmpty());
@@ -168,7 +174,8 @@ public class ClientServiceTest {
                 appointment("Sofía", "Mar", "sofia@test.com", "999", future, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
 
         assertEquals(1, clients.size());
         ClientSummaryDTO sofia = clients.get(0);
@@ -180,7 +187,7 @@ public class ClientServiceTest {
     void queriesAppointmentsScopedToCurrentProvider() {
         when(appointmentRepository.findByProvider(mockProvider)).thenReturn(List.of());
 
-        clientService.getClients();
+        clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
 
         // El listado se arma solo con los turnos del prestador logueado, no con todos.
         verify(appointmentRepository).findByProvider(mockProvider);
@@ -194,7 +201,8 @@ public class ClientServiceTest {
                 appointment("Carlos", "Ruiz", null, "222", past, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
         assertEquals(2, clients.size());
     }
 
@@ -210,7 +218,8 @@ public class ClientServiceTest {
                 appointment("C", "C", "c@t.com", "3", d3, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
         assertEquals("C C", clients.get(0).name());
         assertEquals("B B", clients.get(1).name());
         assertEquals("A A", clients.get(2).name());
@@ -219,7 +228,7 @@ public class ClientServiceTest {
     @Test
     void providerWithoutAppointmentsReturnsEmptyList() {
         when(appointmentRepository.findByProvider(mockProvider)).thenReturn(List.of());
-        assertTrue(clientService.getClients().isEmpty());
+        assertTrue(clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty())).content().isEmpty());
     }
 
     @Test
@@ -230,7 +239,8 @@ public class ClientServiceTest {
                 appointment("Juan", "P", "JUAN@TEST.COM", "111", past, false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
         assertEquals(1, clients.size());
         assertEquals(2, clients.get(0).visits());
     }
@@ -247,7 +257,8 @@ public class ClientServiceTest {
                 appointment("Ana", "G", "ana@test.com", "1", f5,  false)
         ));
 
-        List<ClientSummaryDTO> clients = clientService.getClients();
+        PageResponse<ClientSummaryDTO> response = clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty()));
+        List<ClientSummaryDTO> clients = response.content();
         assertEquals(1, clients.size());
         assertEquals(p3.format(DATE_FORMAT), clients.get(0).lastVisit());
         assertEquals(2, clients.get(0).visits());
@@ -258,7 +269,7 @@ public class ClientServiceTest {
         when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> clientService.getClients());
+                () -> clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty())));
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 }

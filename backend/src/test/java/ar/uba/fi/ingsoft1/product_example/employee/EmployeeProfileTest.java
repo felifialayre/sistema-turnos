@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -165,8 +166,8 @@ public class EmployeeProfileTest {
         when(employeeRepository.findByUserAndDeletedFalse(mockUser))
                 .thenReturn(List.of(activeEmp, inactiveEmp));
 
-        List<EmployeeDTO> result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()));
-        
+        List<EmployeeDTO> result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty(), 0, 10, Optional.empty())).content();
+
         assertEquals(2, result.size());
         assertTrue(result.get(0).active());
         assertFalse(result.get(1).active());        

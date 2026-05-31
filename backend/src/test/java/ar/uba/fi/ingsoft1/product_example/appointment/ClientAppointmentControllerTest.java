@@ -90,8 +90,8 @@ class ClientAppointmentControllerTest {
 
         mockMvc.perform(get("/client/appointments").with(jwtUser()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].clientEmail").value(CLIENT_EMAIL));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].clientEmail").value(CLIENT_EMAIL));
     }
 
     @Test
@@ -155,8 +155,8 @@ class ClientAppointmentControllerTest {
 
         mockMvc.perform(get("/client/appointments").with(jwtUser()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(2))
-                .andExpect(jsonPath("$[1].id").value(1));
+                .andExpect(jsonPath("$.content[0].id").value(2))
+                .andExpect(jsonPath("$.content[1].id").value(1));
     }
 
     @Test

@@ -200,9 +200,9 @@ class CatalogServiceServiceTest {
         var s2 = new CatalogService(2L, adminUser, "Tinte", 60, new BigDecimal("2500"), false);
         when(catalogServiceRepository.findByUser(adminUser)).thenReturn(List.of(s1, s2));
 
-        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty()));
+        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty(), 0, 10, Optional.empty()));
 
-        assertEquals(2, result.size());
+        assertEquals(2, result.content().size());
         verify(catalogServiceRepository).findByUser(adminUser);
     }
 
@@ -211,10 +211,10 @@ class CatalogServiceServiceTest {
         var s1 = new CatalogService(1L, adminUser, "Corte", 30, new BigDecimal("1200"), true);
         when(catalogServiceRepository.findByUserAndActive(adminUser, true)).thenReturn(List.of(s1));
 
-        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(true)));
+        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(true), 0, 10, Optional.empty()));
 
-        assertEquals(1, result.size());
-        assertTrue(result.get(0).active());
+        assertEquals(1, result.content().size());
+        assertTrue(result.content().get(0).active());
         verify(catalogServiceRepository).findByUserAndActive(adminUser, true);
     }
 
@@ -223,19 +223,19 @@ class CatalogServiceServiceTest {
         var s2 = new CatalogService(2L, adminUser, "Tinte", 60, new BigDecimal("2500"), false);
         when(catalogServiceRepository.findByUserAndActive(adminUser, false)).thenReturn(List.of(s2));
 
-        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(false)));
+        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(false), 0, 10, Optional.empty()));
 
-        assertEquals(1, result.size());
-        assertFalse(result.get(0).active());
+        assertEquals(1, result.content().size());
+        assertFalse(result.content().get(0).active());
     }
 
     @Test
     void adminGetServicesReturnsEmptyList() {
         when(catalogServiceRepository.findByUser(adminUser)).thenReturn(List.of());
 
-        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty()));
+        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty(), 0, 10, Optional.empty()));
 
-        assertTrue(result.isEmpty());
+        assertTrue(result.content().isEmpty());
     }
 
     @Test
@@ -245,9 +245,9 @@ class CatalogServiceServiceTest {
         var active = new CatalogService(1L, adminUser, "Corte", 30, new BigDecimal("1200"), true);
         when(catalogServiceRepository.findByActive(true)).thenReturn(List.of(active));
 
-        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty()));
+        var result = catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty(), 0, 10, Optional.empty()));
 
-        assertEquals(1, result.size());
+        assertEquals(1, result.content().size());
         verify(catalogServiceRepository).findByActive(true);
     }
 

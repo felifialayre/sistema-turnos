@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,17 +33,17 @@ class ClientControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getClientsAsAdminReturns200WithList() throws Exception {
-        when(clientService.getClients()).thenReturn(List.of(
-                new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 2, "20/05/2026")
-        ));
+        var dto = new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 2, "20/05/2026");
+        var response = new PageResponse<>(List.of(dto), 0, 10, 1L, 1);
+        when(clientService.getClients(org.mockito.ArgumentMatchers.any())).thenReturn(response);
 
         mockMvc.perform(get("/clients").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("Juan Pérez"))
-                .andExpect(jsonPath("$[0].email").value("juan@test.com"))
-                .andExpect(jsonPath("$[0].visits").value(2))
-                .andExpect(jsonPath("$[0].lastVisit").value("20/05/2026"));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Juan Pérez"))
+                .andExpect(jsonPath("$.content[0].email").value("juan@test.com"))
+                .andExpect(jsonPath("$.content[0].visits").value(2))
+                .andExpect(jsonPath("$.content[0].lastVisit").value("20/05/2026"));
     }
 
     @Test
@@ -61,27 +62,28 @@ class ClientControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void adminWithEmptyListReturns200WithEmptyArray() throws Exception {
-        when(clientService.getClients()).thenReturn(List.of());
+        var response = new PageResponse<ClientSummaryDTO>(List.of(), 0, 10, 0L, 0);
+        when(clientService.getClients(org.mockito.ArgumentMatchers.any())).thenReturn(response);
 
         mockMvc.perform(get("/clients").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void responseContainsAllDtoFields() throws Exception {
-        when(clientService.getClients()).thenReturn(List.of(
-                new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 3, "20/05/2026")
-        ));
+        var dto = new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 3, "20/05/2026");
+        var response = new PageResponse<>(List.of(dto), 0, 10, 1L, 1);
+        when(clientService.getClients(org.mockito.ArgumentMatchers.any())).thenReturn(response);
 
         mockMvc.perform(get("/clients").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").exists())
-                .andExpect(jsonPath("$[0].name").exists())
-                .andExpect(jsonPath("$[0].email").exists())
-                .andExpect(jsonPath("$[0].phone").exists())
-                .andExpect(jsonPath("$[0].visits").exists())
-                .andExpect(jsonPath("$[0].lastVisit").exists());
+                .andExpect(jsonPath("$.content[0].id").exists())
+                .andExpect(jsonPath("$.content[0].name").exists())
+                .andExpect(jsonPath("$.content[0].email").exists())
+                .andExpect(jsonPath("$.content[0].phone").exists())
+                .andExpect(jsonPath("$.content[0].visits").exists())
+                .andExpect(jsonPath("$.content[0].lastVisit").exists());
     }
 }

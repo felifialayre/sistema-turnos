@@ -153,8 +153,8 @@ class PublicProviderControllerTest {
 
         mockMvc.perform(get("/public/providers/{slug}/employees", "juan").param("serviceId", "10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("Ana"));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Ana"));
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,16 +39,17 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getAllEmployeesReturnsListWhenAuthenticated() throws Exception {
         var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
-        when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()))).thenReturn(List.of(employee));
+        PageResponse<EmployeeDTO> response = PageResponse.of(List.of(employee), 0, 10, 1L);
+        when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty(), 0, 10, Optional.empty()))).thenReturn(response);
 
         mockMvc.perform(get("/employees").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
-                        jsonPath("$.length()").value(1),
-                        jsonPath("$[0].name").value("Maria Lopez"),
-                        jsonPath("$[0].role").value("Recepcionista"),
-                        jsonPath("$[0].email").value("maria@mail.com"),
-                        jsonPath("$[0].active").value(true)
+                        jsonPath("$.content.length()").value(1),
+                        jsonPath("$.content[0].name").value("Maria Lopez"),
+                        jsonPath("$.content[0].role").value("Recepcionista"),
+                        jsonPath("$.content[0].email").value("maria@mail.com"),
+                        jsonPath("$.content[0].active").value(true)
                 );
     }
 
@@ -55,13 +57,14 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getEmployeesFilteredByActiveFalse() throws Exception {
         var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
-        when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false)))).thenReturn(List.of(employee));
+        PageResponse<EmployeeDTO> response = PageResponse.of(List.of(employee), 0, 10, 1L);
+        when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false), 0, 10, Optional.empty()))).thenReturn(response);
 
         mockMvc.perform(get("/employees").param("active", "false").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
-                        jsonPath("$.length()").value(1),
-                        jsonPath("$[0].active").value(false)
+                        jsonPath("$.content.length()").value(1),
+                        jsonPath("$.content[0].active").value(false)
                 );
     }
 

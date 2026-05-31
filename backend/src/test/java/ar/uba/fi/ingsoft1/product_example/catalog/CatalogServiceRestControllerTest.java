@@ -12,6 +12,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -68,15 +69,16 @@ class CatalogServiceRestControllerTest {
     void getAllServicesReturnsListWhenAuthenticated() throws Exception {
         var s1 = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true, false, null, null, null);
         var s2 = new CatalogServiceDTO(2L, "Tinte", 60, "2500.00", false, false, null, null, null);
-        when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty())))
-                .thenReturn(List.of(s1, s2));
+        var response = new PageResponse<>(List.of(s1, s2), 0, 10, 2L, 1);
+        when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty(), 0, 10, Optional.empty())))
+                .thenReturn(response);
 
         mockMvc.perform(get("/catalog-services").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
-                        jsonPath("$.length()").value(2),
-                        jsonPath("$[0].name").value("Corte"),
-                        jsonPath("$[1].name").value("Tinte")
+                        jsonPath("$.content.length()").value(2),
+                        jsonPath("$.content[0].name").value("Corte"),
+                        jsonPath("$.content[1].name").value("Tinte")
                 );
     }
 
@@ -84,28 +86,30 @@ class CatalogServiceRestControllerTest {
     @WithMockUser
     void getServicesFilteredByActiveTrue() throws Exception {
         var active = new CatalogServiceDTO(1L, "Corte", 30, "1200.50", true, false, null, null, null);
-        when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(true))))
-                .thenReturn(List.of(active));
+        var response = new PageResponse<>(List.of(active), 0, 10, 1L, 1);
+        when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.of(true), 0, 10, Optional.empty())))
+                .thenReturn(response);
 
         mockMvc.perform(get("/catalog-services").param("active", "true")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
-                        jsonPath("$.length()").value(1),
-                        jsonPath("$[0].active").value(true)
+                        jsonPath("$.content.length()").value(1),
+                        jsonPath("$.content[0].active").value(true)
                 );
     }
 
     @Test
     @WithMockUser
     void getServicesReturnsEmptyList() throws Exception {
-        when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty())))
-                .thenReturn(List.of());
+        var response = new PageResponse<CatalogServiceDTO>(List.of(), 0, 10, 0L, 0);
+        when(catalogServiceService.getServices(new CatalogServiceSearchDTO(Optional.empty(), 0, 10, Optional.empty())))
+                .thenReturn(response);
 
         mockMvc.perform(get("/catalog-services").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
-                        jsonPath("$.length()").value(0)
+                        jsonPath("$.content.length()").value(0)
                 );
     }
 

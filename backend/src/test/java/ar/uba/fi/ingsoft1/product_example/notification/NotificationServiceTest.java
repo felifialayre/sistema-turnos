@@ -29,6 +29,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -167,12 +168,12 @@ class NotificationServiceTest {
         when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
                 .thenReturn(List.of(notification));
 
-        List<NotificationDTO> result = notificationService.listForCurrentUser();
+        PageResponse<NotificationDTO> result = notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty()));
 
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).id()).isEqualTo("7");
-        assertThat(result.get(0).type()).isEqualTo("turno");
-        assertThat(result.get(0).read()).isFalse();
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().get(0).id()).isEqualTo("7");
+        assertThat(result.content().get(0).type()).isEqualTo("turno");
+        assertThat(result.content().get(0).read()).isFalse();
     }
 
     @Test
@@ -181,9 +182,9 @@ class NotificationServiceTest {
         when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
                 .thenReturn(Collections.emptyList());
 
-        List<NotificationDTO> result = notificationService.listForCurrentUser();
+        PageResponse<NotificationDTO> result = notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty()));
 
-        assertThat(result).isEmpty();
+        assertThat(result.content()).isEmpty();
     }
 
     @Test
@@ -192,16 +193,16 @@ class NotificationServiceTest {
         Notification notification1 = createNotification(1L, "Título 1", "Cuerpo 1", false);
         Notification notification2 = createNotification(2L, "Título 2", "Cuerpo 2", true);
         Notification notification3 = createNotification(3L, "Título 3", "Cuerpo 3", false);
-        
+
         when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
                 .thenReturn(List.of(notification3, notification2, notification1));
 
-        List<NotificationDTO> result = notificationService.listForCurrentUser();
+        PageResponse<NotificationDTO> result = notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty()));
 
-        assertThat(result).hasSize(3);
-        assertThat(result.get(0).id()).isEqualTo("3");
-        assertThat(result.get(1).id()).isEqualTo("2");
-        assertThat(result.get(2).id()).isEqualTo("1");
+        assertThat(result.content()).hasSize(3);
+        assertThat(result.content().get(0).id()).isEqualTo("3");
+        assertThat(result.content().get(1).id()).isEqualTo("2");
+        assertThat(result.content().get(2).id()).isEqualTo("1");
     }
 
     @Test
@@ -214,7 +215,7 @@ class NotificationServiceTest {
         SecurityContextHolder.setContext(ctx);
         when(userRepository.findByUsername("unknown@test.com")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> notificationService.listForCurrentUser())
+        assertThatThrownBy(() -> notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty())))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -301,10 +302,10 @@ class NotificationServiceTest {
         when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
                 .thenReturn(List.of(notification));
 
-        List<NotificationDTO> result = notificationService.listForCurrentUser();
+        PageResponse<NotificationDTO> result = notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty()));
 
-        assertThat(result).hasSize(1);
-        NotificationDTO dto = result.get(0);
+        assertThat(result.content()).hasSize(1);
+        NotificationDTO dto = result.content().get(0);
         assertThat(dto.id()).isEqualTo("99");
         assertThat(dto.title()).isEqualTo("Test Title");
         assertThat(dto.body()).isEqualTo("Test Body");

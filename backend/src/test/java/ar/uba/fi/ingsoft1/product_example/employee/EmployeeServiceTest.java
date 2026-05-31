@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.employee;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -93,10 +94,10 @@ class EmployeeServiceTest {
         var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, true);
         when(employeeRepository.findByUserAndDeletedFalse(adminUser)).thenReturn(List.of(employee));
 
-        var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty()));
+        var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty(), 0, 10, Optional.empty()));
 
-        assertEquals(1, result.size());
-        assertEquals(NAME, result.get(0).name());
+        assertEquals(1, result.content().size());
+        assertEquals(NAME, result.content().get(0).name());
         verify(employeeRepository).findByUserAndDeletedFalse(adminUser);
     }
 
@@ -105,10 +106,10 @@ class EmployeeServiceTest {
         var employee = new Employee(ID, adminUser, NAME, null, ROLE, PHONE, EMAIL, false);
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(adminUser, false)).thenReturn(List.of(employee));
 
-        var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false)));
+        var result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false), 0, 10, Optional.empty()));
 
-        assertEquals(1, result.size());
-        assertFalse(result.get(0).active());
+        assertEquals(1, result.content().size());
+        assertFalse(result.content().get(0).active());
         verify(employeeRepository).findByUserAndActiveAndDeletedFalse(adminUser, false);
     }
 

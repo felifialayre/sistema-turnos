@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.notification;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -52,27 +54,29 @@ class NotificationControllerTest {
                 LocalDateTime.of(2026, 5, 25, 15, 30), true, "reserva"
         );
 
-        when(notificationService.listForCurrentUser()).thenReturn(List.of(notification1, notification2));
+        PageResponse<NotificationDTO> response = PageResponse.of(List.of(notification1, notification2), 0, 10, 2L);
+        when(notificationService.listForCurrentUser(org.mockito.ArgumentMatchers.any(NotificationSearchDTO.class))).thenReturn(response);
 
         mockMvc.perform(get("/notifications").with(jwtProvider()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].id").value("1"))
-                .andExpect(jsonPath("$[0].title").value("Turno cancelado"))
-                .andExpect(jsonPath("$[0].body").value("Juan canceló su turno"))
-                .andExpect(jsonPath("$[0].read").value(false))
-                .andExpect(jsonPath("$[0].type").value("turno"))
-                .andExpect(jsonPath("$[1].id").value("2"))
-                .andExpect(jsonPath("$[1].read").value(true));
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value("1"))
+                .andExpect(jsonPath("$.content[0].title").value("Turno cancelado"))
+                .andExpect(jsonPath("$.content[0].body").value("Juan canceló su turno"))
+                .andExpect(jsonPath("$.content[0].read").value(false))
+                .andExpect(jsonPath("$.content[0].type").value("turno"))
+                .andExpect(jsonPath("$.content[1].id").value("2"))
+                .andExpect(jsonPath("$.content[1].read").value(true));
     }
 
     @Test
     void listNotificationsReturnsEmptyArrayWhenNoNotifications() throws Exception {
-        when(notificationService.listForCurrentUser()).thenReturn(List.of());
+        PageResponse<NotificationDTO> response = PageResponse.of(List.of(), 0, 10, 0L);
+        when(notificationService.listForCurrentUser(org.mockito.ArgumentMatchers.any(NotificationSearchDTO.class))).thenReturn(response);
 
         mockMvc.perform(get("/notifications").with(jwtProvider()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     @Test
@@ -99,12 +103,13 @@ class NotificationControllerTest {
 
     @Test
     void listNotificationsCallsServiceOnce() throws Exception {
-        when(notificationService.listForCurrentUser()).thenReturn(List.of());
+        PageResponse<NotificationDTO> response = PageResponse.of(List.of(), 0, 10, 0L);
+        when(notificationService.listForCurrentUser(org.mockito.ArgumentMatchers.any(NotificationSearchDTO.class))).thenReturn(response);
 
         mockMvc.perform(get("/notifications").with(jwtProvider()))
                 .andExpect(status().isOk());
 
-        verify(notificationService, times(1)).listForCurrentUser();
+        verify(notificationService, times(1)).listForCurrentUser(org.mockito.ArgumentMatchers.any(NotificationSearchDTO.class));
     }
 
     @Test
@@ -123,10 +128,11 @@ class NotificationControllerTest {
                 "1", "Test", "Test body",
                 LocalDateTime.of(2026, 5, 26, 14, 30, 0), false, "turno"
         );
-        when(notificationService.listForCurrentUser()).thenReturn(List.of(notification));
+        PageResponse<NotificationDTO> response = PageResponse.of(List.of(notification), 0, 10, 1L);
+        when(notificationService.listForCurrentUser(org.mockito.ArgumentMatchers.any(NotificationSearchDTO.class))).thenReturn(response);
 
         mockMvc.perform(get("/notifications").with(jwtProvider()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].date").exists());
+                .andExpect(jsonPath("$.content[0].date").exists());
     }
 }
