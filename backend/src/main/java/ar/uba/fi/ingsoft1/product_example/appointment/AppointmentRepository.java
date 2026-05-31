@@ -124,4 +124,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         @Param("cutoff") LocalDateTime cutoff,
         @Param("cutoffDate") LocalDate cutoffDate
     );
+
+    @Modifying
+    @Query("""
+        DELETE FROM Appointment a
+        WHERE (a.cancelled = false OR a.cancelled IS NULL)
+        AND a.date < :cutoffDate
+    """)
+    int deleteCompletedOlderThan(@Param("cutoffDate") LocalDate cutoffDate);
 }
