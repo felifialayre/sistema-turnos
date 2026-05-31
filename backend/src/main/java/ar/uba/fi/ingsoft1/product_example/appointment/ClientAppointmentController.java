@@ -1,6 +1,8 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -62,6 +64,19 @@ public class ClientAppointmentController {
         }
         if (Boolean.TRUE.equals(appointment.getCancelled())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno ya está cancelado.");
+        }
+
+        ZonedDateTime nowZoned = ZonedDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires"));
+        ZonedDateTime appointmentStart = appointment.getDate()
+                .atTime(appointment.getStartTime())
+                .atZone(nowZoned.getZone());
+        if (!appointmentStart.isAfter(nowZoned)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "No podés cancelar un turno que ya empezó.");
+        }
+        if (appointmentStart.minusHours(2).isBefore(nowZoned)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Solo podés cancelar hasta 2 horas antes del turno.");
         }
 
         appointment.setCancelled(true);
