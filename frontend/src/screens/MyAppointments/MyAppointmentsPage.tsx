@@ -19,8 +19,14 @@ function formatDate(dateStr: string): string {
   }).format(new Date(`${dateStr}T00:00:00`));
 }
 
+const CANCEL_MIN_HOURS = 2;
+
 function AppointmentCard({ appointment }: { appointment: Appointment }) {
-  const isPast = appointment.cancelled || appointment.date < new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const startDateTime = new Date(`${appointment.date}T${appointment.startTime}`);
+  const isPast = appointment.cancelled || startDateTime <= now;
+  const hoursToStart = (startDateTime.getTime() - now.getTime()) / 36e5;
+  const withinPolicyWindow = !isPast && hoursToStart < CANCEL_MIN_HOURS;
 
   return (
     <div
@@ -50,10 +56,26 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
             </div>
           )}
         </div>
-        {!appointment.cancelled && !isPast && (
+        {!appointment.cancelled && !isPast && !withinPolicyWindow && (
           <Link to={`/turno/cancelar/${appointment.id}`} className="pt-btn pt-btn-danger pt-btn-sm">
             Cancelar turno
           </Link>
+        )}
+        {!appointment.cancelled && !isPast && withinPolicyWindow && (
+          <button
+            type="button"
+            className="pt-btn pt-btn-sm"
+            disabled
+            title={`Solo podés cancelar hasta ${CANCEL_MIN_HOURS} horas antes del turno.`}
+            style={{
+              background: "var(--pt-gray-100)",
+              color: "var(--pt-gray-500)",
+              borderColor: "var(--pt-gray-200)",
+              cursor: "not-allowed",
+            }}
+          >
+            Cancelar turno
+          </button>
         )}
       </div>
       <span

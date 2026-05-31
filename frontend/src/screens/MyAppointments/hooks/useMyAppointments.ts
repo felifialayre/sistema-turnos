@@ -30,11 +30,11 @@ export function useMyAppointments() {
   const now = new Date();
 
   const upcoming = appointments
-    .filter((a) => !a.cancelled && new Date(`${a.date}T${a.endTime}`) >= now)
+    .filter((a) => !a.cancelled && new Date(`${a.date}T${a.startTime}`) > now)
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 
   const past = appointments
-    .filter((a) => a.cancelled || new Date(`${a.date}T${a.endTime}`) < now)
+    .filter((a) => a.cancelled || new Date(`${a.date}T${a.startTime}`) <= now)
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
 
   return { upcoming, past, loading, error, refetch, page, setPage, totalPages, totalElements };
