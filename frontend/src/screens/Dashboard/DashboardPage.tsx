@@ -63,11 +63,14 @@ export default function DashboardPage() {
   const { user, updateHasEmployees } = useAuth();
   const [perfilIncompleto, setPerfilIncompleto] = useState(false);
 
+  // Lo necesito solo para gatear la tarjeta "Página de Reservas" (oculta el link
+  // mientras el perfil esté incompleto). El cartel amarillo global vive en AppLayout.
   useEffect(() => {
     api.get<{ nombreLocal: string | null }>("/profile")
       .then((p) => setPerfilIncompleto(!p.nombreLocal))
       .catch(() => {});
   }, []);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const [showVerified, setShowVerified] = useState(false);
   const [showSetup, setShowSetup] = useState<"done" | "skip" | null>(null);
@@ -239,20 +242,7 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="d-flex flex-wrap align-items-end justify-content-between mb-4 gap-2">
         <div>
-          {perfilIncompleto && (
-        <div className="alert d-flex align-items-center justify-content-between gap-3 mb-4 py-3 px-4" style={{
-          background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10,
-        }}>
-          <div style={{ fontSize: 14, color: "#92400e" }}>
-            <strong>⚠️ Completá el perfil de tu local</strong>
-            <span style={{ marginLeft: 8, fontWeight: 400 }}>Tus clientes aún no pueden ver el nombre ni el horario de tu local.</span>
-          </div>
-          <Link to="/perfil" className="btn btn-sm fw-semibold" style={{ background: "#f59e0b", color: "white", border: "none", whiteSpace: "nowrap", fontSize: 13 }}>
-            Completar perfil
-          </Link>
-        </div>
-      )}
-      <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1 text-dark">
+          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1 text-dark">
             Dashboard
           </h1>
           <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>

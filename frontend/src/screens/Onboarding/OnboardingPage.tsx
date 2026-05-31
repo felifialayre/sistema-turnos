@@ -29,11 +29,29 @@ export default function OnboardingPage() {
   const [saving, setSaving] = useState(false);
 
   const [nombreLocal, setNombreLocal] = useState("");
+  const [nombreError, setNombreError] = useState<string | null>(null);
   const [diasAtencion, setDiasAtencion] = useState([1, 2, 3, 4, 5]);
   const [horariosPorDia, setHorariosPorDia] = useState<Record<number, DaySchedule>>(
     buildDefaultSchedule([1, 2, 3, 4, 5])
   );
   const [horarioError, setHorarioError] = useState<string | null>(null);
+
+  // Persiste el nombre apenas se confirma el paso 1: así no se pierde si el usuario
+  // saltea el paso 2 o se va del browser. Si falla, no avanzamos al paso 2.
+  const handleContinueStep1 = async () => {
+    const nombre = nombreLocal.trim();
+    if (!nombre) return;
+    setNombreError(null);
+    setSaving(true);
+    try {
+      await api.put("/profile", { nombreLocal: nombre });
+      setStep(2);
+    } catch {
+      setNombreError("No se pudo guardar el nombre. Intentá de nuevo.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const toggleDia = (num: number) => {
     setDiasAtencion((prev) => {
@@ -150,13 +168,16 @@ export default function OnboardingPage() {
                   autoFocus
                 />
               </div>
+              {nombreError && (
+                <div className="alert alert-danger py-2 mb-3" style={{ fontSize: 13 }}>{nombreError}</div>
+              )}
               <button
                 className="btn btn-primary w-100"
                 style={{ background: "#2a9d8f", borderColor: "#2a9d8f", padding: "11px", fontSize: 15, fontWeight: 600 }}
-                onClick={() => setStep(2)}
-                disabled={!nombreLocal.trim()}
+                onClick={handleContinueStep1}
+                disabled={!nombreLocal.trim() || saving}
               >
-                Continuar →
+                {saving ? "Guardando..." : "Continuar →"}
               </button>
               <button className="btn btn-link w-100 mt-2" style={{ color: "#9ba3ac", fontSize: 13 }} onClick={handleSkip}>
                 Completar después

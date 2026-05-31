@@ -124,6 +124,13 @@ class PublicProviderControllerTest {
 
     @Test
     void getActiveDaysReturnsListOfWeekDays() throws Exception {
+        // El provider necesita jornada del local que cubra los días que el servicio activa,
+        // si no la intersección los recorta.
+        provider.setDiasAtencion("1,2,3,4,5,6,7");
+        provider.setHorariosPorDia(
+                "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
+              + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
+
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
         ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
         ScheduleConfig c2 = new ScheduleConfig(); c2.setDayOfWeek(7); c2.setActive(true); // Sunday → 0
@@ -136,6 +143,67 @@ class PublicProviderControllerTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0]").value(1))
                 .andExpect(jsonPath("$[1]").value(0));
+    }
+
+    @Test
+    void getActiveDays_intersectaConJornadaDelLocal() throws Exception {
+        // Local abierto Lu-Vi; servicio activo todos los días (Lu-Do).
+        provider.setDiasAtencion("1,2,3,4,5");
+        provider.setHorariosPorDia(
+                "{\"1\":\"09:00-18:00\",\"2\":\"09:00-18:00\",\"3\":\"09:00-18:00\","
+              + "\"4\":\"09:00-18:00\",\"5\":\"09:00-18:00\"}");
+
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        List<ScheduleConfig> allWeek = new java.util.ArrayList<>();
+        for (int i = 1; i <= 7; i++) {
+            ScheduleConfig c = new ScheduleConfig();
+            c.setDayOfWeek(i);
+            c.setActive(true);
+            allWeek.add(c);
+        }
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(allWeek);
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0]").value(1))
+                .andExpect(jsonPath("$[1]").value(2))
+                .andExpect(jsonPath("$[2]").value(3))
+                .andExpect(jsonPath("$[3]").value(4))
+                .andExpect(jsonPath("$[4]").value(5));
+    }
+
+    @Test
+    void getActiveDays_localSinJornada_devuelveListaVacia() throws Exception {
+        // provider sin diasAtencion / horariosPorDia / horarioApertura/Cierre.
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(List.of(c1));
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void getActiveDays_diaListadoSinHorasNiPerDiaNiGeneral_seExcluye() throws Exception {
+        // diasAtencion incluye Lu y Ma, pero solo Lu tiene per-día y no hay general.
+        // Ma debería quedar excluido aunque el servicio lo tenga activo.
+        provider.setDiasAtencion("1,2");
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
+
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
+        ScheduleConfig c2 = new ScheduleConfig(); c2.setDayOfWeek(2); c2.setActive(true);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(List.of(c1, c2));
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value(1));
     }
 
     @Test

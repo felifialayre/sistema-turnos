@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dropdown, Offcanvas } from "react-bootstrap";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { api } from "@/services/apiClient";
 
 import NotificationToasts from "./NotificationToasts";
 import { useNotificationsWatcher } from "./useNotificationsWatcher";
@@ -10,8 +11,20 @@ import { useNotificationsWatcher } from "./useNotificationsWatcher";
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { unread, toasts, dismissToast } = useNotificationsWatcher();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [perfilIncompleto, setPerfilIncompleto] = useState(false);
+
+  // Re-chequea el perfil cada vez que cambia la ruta dentro de la admin.
+  // Así, si el prestador completa el perfil en /perfil y vuelve a /agenda, el
+  // cartel se actualiza solo. Y si llega de cualquier forma (saltó onboarding,
+  // entró por URL directa, refresh), igual aparece el aviso si no configuró.
+  useEffect(() => {
+    api.get<{ nombreLocal: string | null }>("/profile")
+      .then((p) => setPerfilIncompleto(!p.nombreLocal))
+      .catch(() => {});
+  }, [location.pathname]);
 
   const navItems = [
     { to: "/", label: "Dashboard", icon: "🏠", ready: true },
@@ -141,6 +154,37 @@ export default function AppLayout() {
           </div>
         </header>
         <main className="app-content flex-grow-1">
+          {perfilIncompleto && (
+            <div
+              role="status"
+              className="alert d-flex align-items-center justify-content-between gap-3 mb-4 py-3 px-4"
+              style={{
+                background: "#fffbeb",
+                border: "1px solid #fde68a",
+                borderRadius: 10,
+              }}
+            >
+              <div style={{ fontSize: 14, color: "#92400e" }}>
+                <strong>⚠️ Completá el perfil de tu local</strong>
+                <span style={{ marginLeft: 8, fontWeight: 400 }}>
+                  Tus clientes aún no pueden ver el nombre ni el horario de tu local.
+                </span>
+              </div>
+              <Link
+                to="/perfil"
+                className="btn btn-sm fw-semibold"
+                style={{
+                  background: "#f59e0b",
+                  color: "white",
+                  border: "none",
+                  whiteSpace: "nowrap",
+                  fontSize: 13,
+                }}
+              >
+                Completar perfil
+              </Link>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
