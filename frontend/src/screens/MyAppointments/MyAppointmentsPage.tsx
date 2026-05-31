@@ -62,20 +62,25 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
           </Link>
         )}
         {!appointment.cancelled && !isPast && withinPolicyWindow && (
-          <button
-            type="button"
-            className="pt-btn pt-btn-sm"
-            disabled
-            title={`Solo podés cancelar hasta ${CANCEL_MIN_HOURS} horas antes del turno.`}
-            style={{
-              background: "var(--pt-gray-100)",
-              color: "var(--pt-gray-500)",
-              borderColor: "var(--pt-gray-200)",
-              cursor: "not-allowed",
-            }}
-          >
-            Cancelar turno
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="pt-btn pt-btn-sm"
+              disabled
+              title={`Solo podés cancelar hasta ${CANCEL_MIN_HOURS} horas antes del turno.`}
+              style={{
+                background: "var(--pt-gray-100)",
+                color: "var(--pt-gray-500)",
+                borderColor: "var(--pt-gray-200)",
+                cursor: "not-allowed",
+              }}
+            >
+              Cancelar turno
+            </button>
+            <span style={{ fontSize: 12, color: "var(--pt-gray-500)" }}>
+              ⓘ Solo podés cancelar hasta {CANCEL_MIN_HOURS}hs antes del turno.
+            </span>
+          </div>
         )}
       </div>
       <span
