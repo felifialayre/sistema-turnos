@@ -11,6 +11,7 @@ import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -40,6 +41,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RestController
@@ -141,17 +143,27 @@ class PublicProviderController {
 
     @GetMapping("/{slug}/employees")
     @Transactional(readOnly = true)
-    List<PublicEmployeeDTO> getEmployeesForService(
+    PageResponse<PublicEmployeeDTO> getEmployeesForService(
             @PathVariable String slug,
-            @RequestParam Long serviceId
+            @RequestParam Long serviceId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort
     ) {
         User provider = findProviderBySlug(slug);
 
-        return employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+        List<PublicEmployeeDTO> allItems = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(emp -> emp.getAssignedServices().stream().anyMatch(s -> s.getId().equals(serviceId)))
                 .map(emp -> new PublicEmployeeDTO(emp.getId(), emp.getName(), emp.getRole()))
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = page * size;
+        int endIdx = Math.min(startIdx + size, allItems.size());
+
+        List<PublicEmployeeDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, page, size, totalElements);
     }
 
     @GetMapping("/{slug}/available-slots")

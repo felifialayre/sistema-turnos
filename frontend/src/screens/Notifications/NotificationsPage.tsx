@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { notificationsApi } from "@/services/dataApi";
+import { type PageResponse } from "@/services/pagination";
 import type { AppNotification } from "@/services/types";
 import Pagination from "@/components/Pagination/Pagination";
 
@@ -7,21 +8,29 @@ const PAGE_SIZE = 10;
 
 export default function NotificationsPage() {
   const [items, setItems] = useState<AppNotification[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [page, setPage] = useState(0);
 
+  const reload = (pageNum: number) => {
+    notificationsApi.list(pageNum, PAGE_SIZE).then((response: PageResponse<AppNotification>) => {
+      setItems(response.content);
+      setTotalItems(response.totalElements);
+    });
+  };
+
   useEffect(() => {
-    notificationsApi.list().then(setItems);
-  }, []);
+    reload(page);
+  }, [page]);
 
   const unread = items.filter((n) => !n.read).length;
 
   const markAll = async () => {
     await notificationsApi.markAllRead();
-    notificationsApi.list().then(setItems);
+    reload(0);
+    setPage(0);
   };
 
-  const totalPages = Math.ceil(items.length / PAGE_SIZE);
-  const paged = items.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
@@ -42,7 +51,7 @@ export default function NotificationsPage() {
             className="mb-0"
             style={{ color: "var(--gray-400)", fontSize: 14 }}
           >
-            {unread > 0 ? `${unread} sin leer` : "Estás al día"} · {items.length} en total
+            {unread > 0 ? `${unread} sin leer` : "Estás al día"} · {totalItems} en total
           </p>
         </div>
         {unread > 0 && (
@@ -53,12 +62,12 @@ export default function NotificationsPage() {
       </div>
 
       <div className="card-soft p-0">
-        {items.length === 0 && (
+        {totalItems === 0 && (
           <div className="p-4 text-center" style={{ color: "var(--gray-400)" }}>
             Sin notificaciones.
           </div>
         )}
-        {paged.map((n) => (
+        {items.map((n) => (
           <div
             key={n.id}
             className="d-flex gap-3 p-3"
@@ -93,7 +102,7 @@ export default function NotificationsPage() {
       <Pagination
         page={page}
         totalPages={totalPages}
-        totalElements={items.length}
+        totalElements={totalItems}
         pageSize={PAGE_SIZE}
         onPageChange={handlePageChange}
       />

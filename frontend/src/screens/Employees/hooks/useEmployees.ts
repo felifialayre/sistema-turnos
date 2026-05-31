@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
+import { type PageResponse } from "@/services/pagination";
 import type { Employee } from "@/services/types";
 
 import {
@@ -9,8 +10,9 @@ import {
   getErrorMessage,
 } from "../../../components/EmployeesComponents/utils/utils";
 
-export function useEmployees() {
+export function useEmployees(page: number, pageSize: number) {
   const [items, setItems] = useState<Employee[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -21,7 +23,10 @@ export function useEmployees() {
   const [cargandoPreview, setCargandoPreview] = useState(false);
   const isSubmittingRef = useRef(false);
 
-  const reload = () => employeesApi.list().then(setItems);
+  const reload = (pageNum = page) => employeesApi.list(pageNum, pageSize).then((response: PageResponse<Employee>) => {
+    setItems(response.content);
+    setTotalItems(response.totalElements);
+  });
 
   useEffect(() => {
     reload().catch((err) => setError(getErrorMessage(err, "Error al cargar empleados")));
@@ -34,7 +39,7 @@ export function useEmployees() {
 
     window.addEventListener("storage", handleSync);
     return () => window.removeEventListener("storage", handleSync);
-  }, []);
+  }, [page, pageSize]);
 
   const openCreate = () => {
     setEditing(null);
@@ -150,6 +155,7 @@ export function useEmployees() {
 
   return {
     items,
+    totalItems,
     sortedItems,
     showModal,
     editing,

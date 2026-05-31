@@ -72,6 +72,7 @@ export default function DashboardPage() {
   const [showVerified, setShowVerified] = useState(false);
   const [showSetup, setShowSetup] = useState<"done" | "skip" | null>(null);
   const [services, setServices] = useState<Service[]>([]);
+  const [totalServices, setTotalServices] = useState(0);
   const [providerProfile, setProviderProfile] = useState<Employee | null>(null);
   const [providerProfileLoading, setProviderProfileLoading] = useState(false);
   const [providerProfileError, setProviderProfileError] = useState<string | null>(null);
@@ -89,7 +90,13 @@ export default function DashboardPage() {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
-    servicesApi.list().then(setServices).catch(() => setServices([]));
+    servicesApi.list(0, 1000).then((response) => {
+      setServices(response.content);
+      setTotalServices(response.totalElements);
+    }).catch(() => {
+      setServices([]);
+      setTotalServices(0);
+    });
   }, []);
 
   useEffect(() => {
@@ -257,7 +264,7 @@ export default function DashboardPage() {
       {/* Stats */}
       <div className="row g-3 mb-4">
         <div className="col-6 col-xl-3">
-          <StatCard icon="🛎️" label="Servicios activos" value={activeServices} hint={`${services.length} en total`} />
+          <StatCard icon="🛎️" label="Servicios activos" value={activeServices} hint={`${totalServices} en total`} />
         </div>
         <div className="col-6 col-xl-3">
           <StatCard icon="📅" label="Turnos hoy" value={0} hint="sin turnos pendientes" />

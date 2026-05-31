@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { clientsApi, type ClientCancellationHistory } from "@/services/dataApi";
+import { type PageResponse } from "@/services/pagination";
 import type { Client } from "@/services/types";
 import Pagination from "@/components/Pagination/Pagination";
 
-const PAGE_SIZE = 15;
-const HISTORY_PAGE_SIZE = 10;
+const PAGE_SIZE = 10;
+const HISTORY_PAGE_SIZE = 5;
 
 export default function ClientsPage() {
   const [items, setItems] = useState<Client[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
 
@@ -15,9 +17,16 @@ export default function ClientsPage() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyPage, setHistoryPage] = useState(0);
 
+  const reload = (pageNum: number) => {
+    clientsApi.list(pageNum, PAGE_SIZE).then((response: PageResponse<Client>) => {
+      setItems(response.content);
+      setTotalItems(response.totalElements);
+    });
+  };
+
   useEffect(() => {
-    clientsApi.list().then(setItems);
-  }, []);
+    reload(page);
+  }, [page]);
 
   const filtered = useMemo(
     () =>
@@ -27,8 +36,7 @@ export default function ClientsPage() {
     [items, query],
   );
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paged = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
 
   const handleSearch = (value: string) => {
     setQuery(value);
@@ -85,7 +93,7 @@ export default function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {paged.map((c) => (
+              {filtered.map((c) => (
                 <tr key={c.id}>
                   <td className="ps-4 fw-medium">{c.name}</td>
                   <td>{c.email}</td>
@@ -99,7 +107,7 @@ export default function ClientsPage() {
                   </td>
                 </tr>
               ))}
-              {paged.length === 0 && (
+              {filtered.length === 0 && (
                 <tr><td colSpan={6} className="text-center py-4" style={{ color: "var(--gray-400)" }}>Sin resultados.</td></tr>
               )}
             </tbody>
@@ -110,7 +118,7 @@ export default function ClientsPage() {
       <Pagination
         page={page}
         totalPages={totalPages}
-        totalElements={filtered.length}
+        totalElements={totalItems}
         pageSize={PAGE_SIZE}
         onPageChange={(p) => {
           setPage(p);

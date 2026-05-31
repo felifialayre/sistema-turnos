@@ -26,9 +26,10 @@ export function useNotificationsWatcher() {
 
     const poll = async () => {
       try {
-        const list = await notificationsApi.list();
+        const response = await notificationsApi.list();
         if (!active) return;
 
+        const list = response.content;
         setUnread(list.filter((notification) => !notification.read).length);
 
         const fresh = list.filter((notification) => !knownIds.current.has(notification.id));

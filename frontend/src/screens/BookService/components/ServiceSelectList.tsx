@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { type PublicService } from "@/screens/PublicHome/publicMockData";
+
 import Pagination from "@/components/Pagination/Pagination";
+import { type PublicService } from "@/screens/PublicHome/publicMockData";
 
 const PAGE_SIZE = 6;
 
@@ -55,10 +56,10 @@ export default function ServiceSelectList({ services, selectedId, onSelect }: Se
                 </div>
               </div>
               <div className="text-end flex-shrink-0">
-                <div className="fw-bold" style={{ color: "var(--pt-teal-dark)", fontSize: 16 }}>{s.price}</div>
-                {s.depositLabel && (
-                  <span className="pt-badge pt-badge-teal mt-1 d-inline-block">{s.depositLabel}</span>
-                )}
+                <div className="fw-bold" style={{ color: "var(--pt-teal-dark)", fontSize: 16 }}>
+                  {s.price}
+                </div>
+                {s.depositLabel && <span className="pt-badge pt-badge-teal mt-1 d-inline-block">{s.depositLabel}</span>}
               </div>
             </div>
           );

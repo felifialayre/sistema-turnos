@@ -24,9 +24,9 @@ export function useServicesModal() {
     setError(null);
 
     Promise.all([servicesApi.list(), employeesApi.assignedServices(employee.id)])
-      .then(([services, assignedServices]) => {
+      .then(([servicesResponse, assignedServices]) => {
         setCatalogServices(
-          services
+          servicesResponse.content
             .filter((service) => service.active)
             .sort((firstService, secondService) => firstService.name.localeCompare(secondService.name)),
         );

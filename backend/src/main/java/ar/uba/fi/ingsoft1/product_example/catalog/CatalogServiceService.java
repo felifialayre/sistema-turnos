@@ -9,6 +9,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,24 +32,32 @@ class CatalogServiceService {
     private final AppointmentRepository appointmentRepository;
     private final ScheduleService scheduleService;
 
-    public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
+    public PageResponse<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
         User currentUser = getCurrentUser();
 
+        List<CatalogServiceDTO> allItems;
         if (currentUser.getRole() == UserRole.ADMIN) {
-            return filter.active()
+            allItems = filter.active()
                     .map(active -> catalogServiceRepository.findByUserAndActive(currentUser, active))
                     .orElseGet(() -> catalogServiceRepository.findByUser(currentUser))
                     .stream()
                     .map(CatalogServiceDTO::new)
                     .toList();
+        } else {
+            allItems = filter.active()
+                    .map(catalogServiceRepository::findByActive)
+                    .orElseGet(() -> catalogServiceRepository.findByActive(true))
+                    .stream()
+                    .map(CatalogServiceDTO::new)
+                    .toList();
         }
 
-        return filter.active()
-                .map(catalogServiceRepository::findByActive)
-                .orElseGet(() -> catalogServiceRepository.findByActive(true))
-                .stream()
-                .map(CatalogServiceDTO::new)
-                .toList();
+        long totalElements = allItems.size();
+        int startIdx = filter.page() * filter.size();
+        int endIdx = Math.min(startIdx + filter.size(), allItems.size());
+
+        List<CatalogServiceDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, filter.page(), filter.size(), totalElements);
     }
 
     public Optional<CatalogServiceDTO> getServiceById(long id) {

@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,12 +32,23 @@ public class ClientAppointmentController {
 
     @Transactional(readOnly = true)
     @GetMapping("/appointments")
-    public List<AppointmentDTO> getMyAppointments() {
+    public PageResponse<AppointmentDTO> getMyAppointments(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort
+    ) {
         String email = getCurrentEmail();
-        return appointmentRepository.findByClientEmailOrderByDateDescStartTimeDesc(email)
+        List<AppointmentDTO> allItems = appointmentRepository.findByClientEmailOrderByDateDescStartTimeDesc(email)
                 .stream()
                 .map(AppointmentDTO::from)
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = page * size;
+        int endIdx = Math.min(startIdx + size, allItems.size());
+
+        List<AppointmentDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, page, size, totalElements);
     }
 
     @Transactional

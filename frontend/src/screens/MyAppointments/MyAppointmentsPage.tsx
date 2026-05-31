@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import Pagination from "@/components/Pagination/Pagination";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import { useClientAuth as useAuth } from "@/models/auth/AuthContext";
 import { type Appointment } from "@/services/appointmentsApi";
-import Pagination from "@/components/Pagination/Pagination";
 
 import AppointmentsTabs, { type AppointmentsTab } from "./components/AppointmentsTabs";
 import { useMyAppointments } from "./hooks/useMyAppointments";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 5;
 
 function formatDate(dateStr: string): string {
   return new Intl.DateTimeFormat("es-AR", {
-    weekday: "long", day: "numeric", month: "long",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
   }).format(new Date(`${dateStr}T00:00:00`));
 }
 
@@ -80,8 +82,13 @@ export default function MyAppointmentsPage() {
   };
 
   const initials = user?.nombre
-    ? user.nombre.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()
-    : user?.username?.[0]?.toUpperCase() ?? "?";
+    ? user.nombre
+        .split(" ")
+        .map((n: string) => n[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : (user?.username?.[0]?.toUpperCase() ?? "?");
 
   return (
     <PublicShell authenticated userInitials={initials}>
@@ -91,17 +98,21 @@ export default function MyAppointmentsPage() {
             <h1 style={{ fontSize: 28, fontWeight: 700, color: "var(--pt-navy)" }}>Mis turnos</h1>
             <div className="pt-text-muted">{user?.username}</div>
           </div>
-          <Link to="/reservar" className="pt-btn pt-btn-primary pt-btn-lg">+ Reservar nuevo turno</Link>
+          <Link to="/reservar" className="pt-btn pt-btn-primary pt-btn-lg">
+            + Reservar nuevo turno
+          </Link>
         </div>
 
         <AppointmentsTabs active={tab} upcomingCount={upcoming.length} onChange={handleTabChange} />
 
-        {loading && <p className="pt-text-muted" style={{ fontSize: 14 }}>Cargando tus turnos...</p>}
+        {loading && (
+          <p className="pt-text-muted" style={{ fontSize: 14 }}>
+            Cargando tus turnos...
+          </p>
+        )}
         {error && <p style={{ fontSize: 14, color: "#dc3545" }}>{error}</p>}
 
-        {!loading && !error && paged.map((appt) => (
-          <AppointmentCard key={appt.id} appointment={appt} />
-        ))}
+        {!loading && !error && paged.map((appt) => <AppointmentCard key={appt.id} appointment={appt} />)}
 
         {!loading && !error && list.length === 0 && (
           <div className="pt-card pt-text-center" style={{ color: "var(--pt-gray-500)" }}>

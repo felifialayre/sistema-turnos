@@ -53,7 +53,7 @@ export default function AgendaPage() {
   useEffect(() => {
     servicesApi
       .list()
-      .then((response) => setServices(response.filter((service) => service.active)))
+      .then((response) => setServices(response.content.filter((service) => service.active)))
       .catch(() => setServices([]));
   }, []);
 

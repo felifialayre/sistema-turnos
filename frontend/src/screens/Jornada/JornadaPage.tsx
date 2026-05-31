@@ -4,11 +4,12 @@ import { Alert } from "react-bootstrap";
 import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
 import { api } from "@/services/apiClient";
 import { servicesApi, LS_SERVICES_SYNC } from "@/services/servicesApi";
+import { type PageResponse } from "@/services/pagination";
 import type { Service } from "@/services/types";
 import Pagination from "@/components/Pagination/Pagination";
 
 const DAY_LABELS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 function generatePreviewSlots(start: string, end: string, duration: number, pause: number) {
   const slots: string[] = [];
@@ -29,6 +30,7 @@ function generatePreviewSlots(start: string, end: string, duration: number, paus
 
 export default function WorkdayPage() {
   const [services, setServices] = useState<Service[]>([]);
+  const [totalServices, setTotalServices] = useState(0);
   const [loadingServices, setLoadingServices] = useState(true);
   const [errorServices, setErrorServices] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -47,16 +49,17 @@ export default function WorkdayPage() {
 
   const loadServices = useCallback(() => {
     servicesApi
-      .list()
-      .then((response) => {
-        setServices(response);
+      .list(page, PAGE_SIZE)
+      .then((response: PageResponse<Service>) => {
+        setServices(response.content);
+        setTotalServices(response.totalElements);
         setLoadingServices(false);
       })
       .catch(() => {
         setErrorServices("Error al cargar los servicios.");
         setLoadingServices(false);
       });
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     loadServices();
@@ -128,8 +131,8 @@ export default function WorkdayPage() {
     return firstService.name.localeCompare(secondService.name);
   });
 
-  const totalPages = Math.ceil(sortedServices.length / PAGE_SIZE);
-  const pagedServices = sortedServices.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const totalPages = Math.ceil(totalServices / PAGE_SIZE);
+  const pagedServices = sortedServices;
 
   const selectedOnCurrentPage = pagedServices.some((s) => s.id === selectedServiceId);
   const selectedService = selectedServiceId ? services.find((s) => s.id === selectedServiceId) : null;
@@ -205,10 +208,11 @@ export default function WorkdayPage() {
           <Pagination
             page={page}
             totalPages={totalPages}
-            totalElements={sortedServices.length}
+            totalElements={totalServices}
             pageSize={PAGE_SIZE}
             onPageChange={(p) => {
               setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
         </div>

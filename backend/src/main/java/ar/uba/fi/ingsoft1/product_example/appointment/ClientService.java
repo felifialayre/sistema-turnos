@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -29,20 +30,26 @@ public class ClientService {
     private final UserRepository userRepository;
     private final ClientCancellationCounterRepository counterRepository;
 
-    public List<ClientSummaryDTO> getClients() {
+    public PageResponse<ClientSummaryDTO> getClients(ClientSearchDTO filter) {
         User provider = getCurrentUser();
         LocalDate today = LocalDate.now();
 
-        Map<String, List<Appointment>> grouped = appointmentRepository.findByProvider(provider).stream()
-                .collect(Collectors.groupingBy(ClientService::groupingKey));
-
-        return grouped.values().stream()
+        List<ClientSummaryDTO> allItems = appointmentRepository.findByProvider(provider).stream()
+                .collect(Collectors.groupingBy(ClientService::groupingKey))
+                .values().stream()
                 .map(appointments -> toClientSummary(appointments, today))
                 .filter(client -> client.visits() >= 1)
                 .sorted(Comparator.comparing(
                         ClientService::parseLastVisit,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = filter.page() * filter.size();
+        int endIdx = Math.min(startIdx + filter.size(), allItems.size());
+
+        List<ClientSummaryDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, filter.page(), filter.size(), totalElements);
     }
 
     @Transactional(readOnly = true)

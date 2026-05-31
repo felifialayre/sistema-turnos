@@ -3,6 +3,7 @@ import { Alert, Modal } from "react-bootstrap";
 
 import { LS_SERVICES_SYNC, servicesApi, type ServiceInput } from "@/services/servicesApi";
 import type { Service } from "@/services/types";
+import { type PageResponse } from "@/services/pagination";
 import Pagination from "@/components/Pagination/Pagination";
 
 interface FormState {
@@ -26,6 +27,7 @@ const PAGE_SIZE = 10;
 
 export default function ServicesPage() {
   const [items, setItems] = useState<Service[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShow] = useState(false);
   const [editing, setEditing] = useState<Service | null>(null);
   const [form, setForm] = useState<FormState>(empty);
@@ -35,20 +37,26 @@ export default function ServicesPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
-  const reload = () => servicesApi.list().then(setItems);
+  const reload = (pageNum: number) => {
+    servicesApi.list(pageNum, PAGE_SIZE).then((response: PageResponse<Service>) => {
+      setItems(response.content);
+      setTotalItems(response.totalElements);
+    });
+  };
 
   useEffect(() => {
-    reload();
+    reload(page);
 
     const handleSync = (event: StorageEvent) => {
       if (event.key === LS_SERVICES_SYNC) {
-        reload();
+        reload(0);
+        setPage(0);
       }
     };
 
     window.addEventListener("storage", handleSync);
     return () => window.removeEventListener("storage", handleSync);
-  }, []);
+  }, [page]);
 
   const openCreate = () => {
     setEditing(null);
@@ -102,9 +110,9 @@ export default function ServicesPage() {
     try {
       if (editing) await servicesApi.update(editing.id, payload);
       else await servicesApi.create(payload);
-      await reload();
-      setShow(false);
+      await reload(0);
       setPage(0);
+      setShow(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar el servicio");
     } finally {
@@ -114,7 +122,7 @@ export default function ServicesPage() {
 
   const toggle = async (service: Service) => {
     await servicesApi.toggleActive(service.id);
-    reload();
+    reload(page);
   };
 
   const handleDelete = (service: Service) => {
@@ -129,7 +137,7 @@ export default function ServicesPage() {
     try {
       await servicesApi.del(deleteTarget.id);
       setDeleteTarget(null);
-      await reload();
+      await reload(0);
       setPage(0);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Error al eliminar el servicio");
@@ -143,8 +151,7 @@ export default function ServicesPage() {
     return firstService.name.localeCompare(secondService.name);
   });
 
-  const totalPages = Math.ceil(sortedItems.length / PAGE_SIZE);
-  const paged = sortedItems.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
 
   const depositLabel = (service: Service) => {
     if (!service.depositRequired || !service.depositPercentage) return "—";
@@ -160,7 +167,7 @@ export default function ServicesPage() {
             Servicios
           </h1>
           <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
-            {items.length} {items.length === 1 ? "servicio" : "servicios"} · {items.filter((service) => service.active).length}{" "}
+            {totalItems} {totalItems === 1 ? "servicio" : "servicios"} · {items.filter((service) => service.active).length}{" "}
             activos
           </p>
         </div>
@@ -169,7 +176,7 @@ export default function ServicesPage() {
         </button>
       </div>
 
-      {items.length === 0 ? (
+      {totalItems === 0 ? (
         <div className="card-soft p-4 text-center">
           <p className="mb-3 text-muted">Todavía no creaste ningún servicio.</p>
           <button className="btn-teal" onClick={openCreate}>
@@ -192,7 +199,7 @@ export default function ServicesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paged.map((service) => (
+                  {sortedItems.map((service) => (
                     <tr key={service.id}>
                       <td className={`ps-4 fw-medium ${!service.active && "opacity-50"}`}>{service.name}</td>
                       <td className={`${!service.active && "opacity-50"}`}>{service.durationMinutes} min</td>
@@ -238,7 +245,7 @@ export default function ServicesPage() {
           <Pagination
             page={page}
             totalPages={totalPages}
-            totalElements={sortedItems.length}
+            totalElements={totalItems}
             pageSize={PAGE_SIZE}
             onPageChange={(p) => {
               setPage(p);

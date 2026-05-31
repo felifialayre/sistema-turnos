@@ -6,6 +6,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -37,15 +38,22 @@ public class EmployeeService {
     private final AppointmentRepository appointmentRepository;
     private final UserRepository userRepository;
 
-    public List<EmployeeDTO> getEmployees(EmployeeSearchDTO filter) {
+    public PageResponse<EmployeeDTO> getEmployees(EmployeeSearchDTO filter) {
         User currentUser = getCurrentUser();
 
-        return filter.active()
+        List<EmployeeDTO> allItems = filter.active()
                 .map(active -> employeeRepository.findByUserAndActiveAndDeletedFalse(currentUser, active))
                 .orElseGet(() -> employeeRepository.findByUserAndDeletedFalse(currentUser))
                 .stream()
                 .map(EmployeeDTO::new)
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = filter.page() * filter.size();
+        int endIdx = Math.min(startIdx + filter.size(), allItems.size());
+
+        List<EmployeeDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, filter.page(), filter.size(), totalElements);
     }
 
     public Optional<EmployeeDTO> getEmployeeById(Long id) {

@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,12 +29,19 @@ public class NotificationService {
     private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
-    public List<NotificationDTO> listForCurrentUser() {
+    public PageResponse<NotificationDTO> listForCurrentUser(NotificationSearchDTO filter) {
         User user = getCurrentUser();
-        return notificationRepository.findByProviderOrderByCreatedAtDesc(user)
+        List<NotificationDTO> allItems = notificationRepository.findByProviderOrderByCreatedAtDesc(user)
                 .stream()
                 .map(NotificationDTO::from)
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = filter.page() * filter.size();
+        int endIdx = Math.min(startIdx + filter.size(), allItems.size());
+
+        List<NotificationDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, filter.page(), filter.size(), totalElements);
     }
 
     @Transactional

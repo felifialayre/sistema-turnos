@@ -21,7 +21,7 @@ export function useEmployeesAgenda(hasEmployees: boolean) {
     }
 
     const response = await employeesApi.list();
-    const activeEmployees = response.filter((employee) => employee.active);
+    const activeEmployees = response.content.filter((employee: Employee) => employee.active);
     setEmployees(activeEmployees);
 
     const assignments = await Promise.all(
