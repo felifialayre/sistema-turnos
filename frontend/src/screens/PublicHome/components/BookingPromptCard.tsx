@@ -25,7 +25,13 @@ export default function BookingPromptCard({ slug, disabled = false }: Props) {
           type="button"
           disabled
           aria-disabled
-          className="pt-btn pt-btn-primary pt-btn-full pt-btn-lg"
+          className="pt-btn pt-btn-full pt-btn-lg"
+          style={{
+            background: "var(--pt-gray-200, #e9ecef)",
+            color: "var(--pt-gray-500, #6b7280)",
+            border: "1px solid var(--pt-gray-200, #e9ecef)",
+            cursor: "not-allowed",
+          }}
         >
           Reservar ahora
         </button>
