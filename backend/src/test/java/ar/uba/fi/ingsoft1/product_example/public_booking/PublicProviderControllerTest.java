@@ -49,7 +49,7 @@ import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = PublicProviderController.class)
-@Import({SecurityConfig.class, JwtService.class})
+@Import({SecurityConfig.class, JwtService.class, ar.uba.fi.ingsoft1.product_example.appointment.LocalScheduleService.class})
 class PublicProviderControllerTest {
 
     @Autowired private MockMvc mockMvc;

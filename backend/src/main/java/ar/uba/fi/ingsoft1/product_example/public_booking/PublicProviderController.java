@@ -56,6 +56,7 @@ class PublicProviderController {
     private final SlotHoldService slotHoldService;
     private final EmployeeRepository employeeRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
+    private final ar.uba.fi.ingsoft1.product_example.appointment.LocalScheduleService localScheduleService;
 
     @GetMapping("/{slug}/services/{serviceId}/active-days")
     List<Integer> getActiveDays(
@@ -68,7 +69,7 @@ class PublicProviderController {
                         .filter(s -> s.getUser().getId().equals(provider.getId()))
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
 
-        java.util.Set<Integer> localOpenDays = computeLocalOpenDays(provider);
+        java.util.Set<Integer> localOpenDays = localScheduleService.getOpenDays(provider);
 
         return scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service)
                 .stream()
@@ -76,39 +77,6 @@ class PublicProviderController {
                 .filter(c -> localOpenDays.contains(c.getDayOfWeek()))
                 .map(c -> c.getDayOfWeek() == 7 ? 0 : c.getDayOfWeek())
                 .toList();
-    }
-
-    private java.util.Set<Integer> computeLocalOpenDays(User provider) {
-        String diasAtencionStr = provider.getDiasAtencion();
-        if (diasAtencionStr == null || diasAtencionStr.isBlank()) {
-            return java.util.Collections.emptySet();
-        }
-        java.util.Set<Integer> diasListados = Arrays.stream(diasAtencionStr.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(Integer::parseInt)
-                .collect(java.util.stream.Collectors.toSet());
-
-        boolean generalOk = provider.getHorarioApertura() != null && !provider.getHorarioApertura().isBlank()
-                         && provider.getHorarioCierre()  != null && !provider.getHorarioCierre().isBlank();
-
-        java.util.Set<Integer> diasConPerDia = java.util.Collections.emptySet();
-        String horariosPorDiaStr = provider.getHorariosPorDia();
-        if (horariosPorDiaStr != null && !horariosPorDiaStr.isBlank()) {
-            try {
-                Map<String, String> raw = new ObjectMapper().readValue(
-                        horariosPorDiaStr, new TypeReference<Map<String, String>>() {});
-                diasConPerDia = raw.entrySet().stream()
-                        .filter(e -> e.getValue() != null && e.getValue().contains("-"))
-                        .map(e -> Integer.parseInt(e.getKey()))
-                        .collect(java.util.stream.Collectors.toSet());
-            } catch (Exception ignored) {}
-        }
-
-        final java.util.Set<Integer> perDia = diasConPerDia;
-        return diasListados.stream()
-                .filter(d -> perDia.contains(d) || generalOk)
-                .collect(java.util.stream.Collectors.toSet());
     }
 
     @GetMapping("/{slug}")
@@ -151,7 +119,7 @@ class PublicProviderController {
             } catch (Exception ignored) {}
         }
 
-        boolean bookingReady = hasAnyLocalHoursConfigured(provider);
+        boolean bookingReady = localScheduleService.hasAnyHoursConfigured(provider);
 
         return new PublicProviderDTO(
                 displayName,
@@ -166,15 +134,6 @@ class PublicProviderController {
                 provider.getTransferAlias(),
                 bookingReady
         );
-    }
-
-    private boolean hasAnyLocalHoursConfigured(User provider) {
-        boolean diasOk = provider.getDiasAtencion() != null && !provider.getDiasAtencion().isBlank();
-        if (!diasOk) return false;
-        boolean perDiaOk = provider.getHorariosPorDia() != null && !provider.getHorariosPorDia().isBlank();
-        boolean generalOk = provider.getHorarioApertura() != null && !provider.getHorarioApertura().isBlank()
-                         && provider.getHorarioCierre()  != null && !provider.getHorarioCierre().isBlank();
-        return perDiaOk || generalOk;
     }
 
     @GetMapping("/{slug}/employees")

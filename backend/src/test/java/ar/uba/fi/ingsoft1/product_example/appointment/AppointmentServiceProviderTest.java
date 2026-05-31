@@ -59,6 +59,7 @@ class AppointmentServiceProviderTest {
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramBotService telegramBotService;
+    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
 
     @InjectMocks private AppointmentService appointmentService;
 

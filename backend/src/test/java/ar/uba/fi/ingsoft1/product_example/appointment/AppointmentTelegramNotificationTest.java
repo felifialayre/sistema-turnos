@@ -65,6 +65,8 @@ class AppointmentTelegramNotificationTest {
 
     @Mock private ClientCancellationCounterService cancellationCounterService;
 
+    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+
     @InjectMocks
     private AppointmentService appointmentService;
 

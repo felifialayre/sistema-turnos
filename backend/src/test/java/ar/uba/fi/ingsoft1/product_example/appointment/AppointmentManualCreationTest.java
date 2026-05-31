@@ -70,6 +70,8 @@ public class AppointmentManualCreationTest {
     @Mock
     private SlotHoldRepository slotHoldRepository;
 
+    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+
     @InjectMocks
     private AppointmentService appointmentService;
 
