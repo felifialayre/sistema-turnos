@@ -34,6 +34,7 @@ type PublicProvider = {
   horarioCierre?: string | null;
   diasAtencion?: number[] | null;
   horariosPorDia?: Record<number, { apertura: string; cierre: string }> | null;
+  bookingReady?: boolean;
 };
 
 export default function PublicHomePage() {
@@ -82,6 +83,7 @@ export default function PublicHomePage() {
             horarioCierre: data.horarioCierre,
             diasAtencion: data.diasAtencion,
             horariosPorDia: data.horariosPorDia,
+            bookingReady: data.bookingReady,
           });
         }
       } catch (error) {
@@ -155,6 +157,22 @@ export default function PublicHomePage() {
         horariosPorDia={provider.horariosPorDia}
       />
       <div className="pt-container">
+        {provider.bookingReady === false && (
+          <div
+            role="status"
+            style={{
+              background: "var(--pt-yellow-50, #fef9c3)",
+              border: "1px solid var(--pt-yellow-200, #fde68a)",
+              color: "var(--pt-gray-700, #374151)",
+              padding: "12px 16px",
+              borderRadius: 8,
+              marginBottom: 20,
+              fontSize: 14,
+            }}
+          >
+            El prestador todavía no configuró sus días y horarios de atención. No hay turnos disponibles por ahora.
+          </div>
+        )}
         <div className="pt-grid-wizard-narrow">
           <div>
             <div
@@ -206,7 +224,7 @@ export default function PublicHomePage() {
               }}
             />
           </div>
-          <BookingPromptCard slug={slug ?? ""} />
+          <BookingPromptCard slug={slug ?? ""} disabled={provider.bookingReady === false} />
         </div>
       </div>
     </PublicShell>
