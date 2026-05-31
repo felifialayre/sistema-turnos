@@ -31,11 +31,11 @@ export default function BookEmployeePage() {
       return;
     }
 
-    api.get<PublicEmployee[]>(`/public/providers/${provider.slug}/employees?serviceId=${draft.serviceId}`)
-      .then((data) => {
+    api.get<{ content: PublicEmployee[] }>(`/public/providers/${provider.slug}/employees?serviceId=${draft.serviceId}`)
+      .then((response) => {
         setEmployees([
           { id: "any", name: "Cualquier disponible", role: "Te asignaremos el primero disponible" },
-          ...data,
+          ...response.content,
         ]);
       })
       .catch((err) => console.error("Error cargando empleados:", err))
