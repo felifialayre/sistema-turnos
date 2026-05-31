@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import { api } from "@/services/apiClient";
 import { type Appointment } from "@/services/appointmentsApi";
+import { type PageResponse } from "@/services/pagination";
 
 import CancelAppointmentDetails from "./components/CancelAppointmentDetails";
 import CancellationPolicyNotice from "./components/CancellationPolicyNotice";
@@ -17,9 +18,9 @@ export default function CancelAppointmentPage() {
 
   useEffect(() => {
     if (!id) return;
-    api.get<Appointment[]>("/client/appointments")
-      .then((list) => {
-        const found = list.find((a) => String(a.id) === id);
+    api.get<PageResponse<Appointment>>("/client/appointments?page=0&size=100")
+      .then((response) => {
+        const found = response.content.find((a) => String(a.id) === id);
         if (!found) navigate("/mis-turnos", { replace: true });
         else setAppointment(found);
       })
