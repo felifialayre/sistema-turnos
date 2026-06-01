@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert } from "react-bootstrap";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { api } from "@/services/apiClient";
 
 function copyToClipboard(text: string, onCopied: () => void) {
   navigator.clipboard
@@ -24,8 +25,9 @@ export default function TelegramPage() {
     setLoading(true);
     setError(null);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 800)); // Simulated until the real integration exists.
-      updateUser?.({ telegramBotLink: `t.me/turnosapp_bot?start=${token.trim().slice(0, 8)}` });
+      await api.post("/user/telegram-token", { token: token.trim() });
+      const updated = await api.get<{ telegramBotLink: string }>("/user/me");
+      updateUser?.({ telegramBotLink: updated.telegramBotLink });
       setToken("");
     } catch {
       setError("No se pudo vincular el bot. Verificá el token e intentá de nuevo.");

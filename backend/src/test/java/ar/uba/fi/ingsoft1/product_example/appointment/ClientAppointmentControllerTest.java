@@ -40,7 +40,7 @@ import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = ClientAppointmentController.class)
-@Import({SecurityConfig.class, JwtService.class, RefundCalculator.class})
+@Import({SecurityConfig.class, JwtService.class, ClientAppointmentService.class, RefundCalculator.class})
 class ClientAppointmentControllerTest {
 
     @Autowired private MockMvc mockMvc;

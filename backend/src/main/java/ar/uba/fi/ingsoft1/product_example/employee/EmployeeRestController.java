@@ -167,4 +167,11 @@ class EmployeeRestController {
     public void deleteEmployee(@PathVariable Long id) {
         employeeService.deleteEmployee(id);
     }
+
+    @GetMapping("/{id}/deactivation-impact")
+    public ResponseEntity<EmployeeAvailabilityImpactDTO> getDeactivationImpact(@PathVariable Long id) {
+        return employeeService.getDeactivationImpact(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
 }

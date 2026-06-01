@@ -380,4 +380,21 @@ public class EmployeeService {
         return userRepository.findByUsername(userDetails.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
+
+    public Optional<EmployeeAvailabilityImpactDTO> getDeactivationImpact(Long id) {
+        User currentUser = getCurrentUser();
+        return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
+                .map(employee -> {
+                    List<AppointmentDTO> affectedAppointments = appointmentRepository.findFutureAppointmentsForEmployee(
+                                    currentUser,
+                                    employee,
+                                    LocalDate.now(),
+                                    LocalTime.now()
+                            )
+                            .stream()
+                            .map(AppointmentDTO::from)
+                            .toList();
+                    return new EmployeeAvailabilityImpactDTO(affectedAppointments.size(), affectedAppointments);
+                });
+    }
 }

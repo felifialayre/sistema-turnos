@@ -12,6 +12,7 @@ import { EmployeesTable } from "../../components/EmployeesComponents/EmployeesTa
 import { useAvailabilityModal } from "./hooks/useAvailabilityModal";
 import { useEmployees } from "./hooks/useEmployees";
 import { useServicesModal } from "./hooks/useServicesModal";
+import { EmployeeToggleModal } from "../../components/EmployeesComponents/EmployeeToggleModal";
 
 const PAGE_SIZE = 10;
 
@@ -80,7 +81,7 @@ export default function EmployeesPage() {
             onOpenAvailability={availability.open}
             onEdit={employees.openEdit}
             onDelete={employees.requestDelete}
-            onToggle={employees.toggle}
+            onToggle={employees.requestToggle}
           />
           <Pagination
             page={page}
@@ -130,6 +131,15 @@ export default function EmployeesPage() {
         onCancelRemoval={services.cancelRemoval}
         onSave={services.save}
       />
+      
+      <EmployeeToggleModal
+        employee={employees.toggleTarget}
+        impact={employees.toggleImpact}
+        checking={employees.checkingToggle}
+        loading={employees.loading}
+        onConfirm={employees.confirmToggle}
+        onClose={employees.cancelToggle}
+      />
 
       <EmployeeAvailabilityModal
         employee={availability.employee}
@@ -139,11 +149,11 @@ export default function EmployeesPage() {
         checkingImpact={availability.checkingImpact}
         impact={availability.impact}
         error={availability.error}
-        onClose={availability.close}
-        onUpdate={availability.updateConfig}
-        onSave={availability.save}
         apertura={localProfile?.horarioApertura}
         cierre={localProfile?.horarioCierre}
+        onUpdate={availability.updateConfig}
+        onSave={availability.save}
+        onClose={availability.close}
       />
     </div>
   );

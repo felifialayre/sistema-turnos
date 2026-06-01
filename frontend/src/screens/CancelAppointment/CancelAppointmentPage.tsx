@@ -4,9 +4,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import PublicShell from "@/components/PublicLayout/PublicShell";
 import { api } from "@/services/apiClient";
 import { type Appointment } from "@/services/appointmentsApi";
+import { type PageResponse } from "@/services/pagination";
 
 import CancelAppointmentDetails from "./components/CancelAppointmentDetails";
 import CancellationPolicyNotice from "./components/CancellationPolicyNotice";
+
+const CANCEL_MIN_HOURS = 2;
 
 export default function CancelAppointmentPage() {
   const { id } = useParams<{ id: string }>();
@@ -17,9 +20,9 @@ export default function CancelAppointmentPage() {
 
   useEffect(() => {
     if (!id) return;
-    api.get<Appointment[]>("/client/appointments")
-      .then((list) => {
-        const found = list.find((a) => String(a.id) === id);
+    api.get<PageResponse<Appointment>>("/client/appointments?page=0&size=100")
+      .then((response) => {
+        const found = response.content.find((a) => String(a.id) === id);
         if (!found) navigate("/mis-turnos", { replace: true });
         else setAppointment(found);
       })
@@ -41,6 +44,21 @@ export default function CancelAppointmentPage() {
 
   if (loading) return <PublicShell authenticated><div className="pt-container pt-text-muted">Cargando...</div></PublicShell>;
 
+  const now = new Date();
+  const startDateTime = appointment
+    ? new Date(`${appointment.date}T${appointment.startTime}`)
+    : null;
+  const hoursToStart = startDateTime
+    ? (startDateTime.getTime() - now.getTime()) / 36e5
+    : Infinity;
+  const alreadyStarted = startDateTime ? startDateTime <= now : false;
+  const withinPolicyWindow = !alreadyStarted && hoursToStart < CANCEL_MIN_HOURS;
+  const blockedReason = alreadyStarted
+    ? "Este turno ya empezó o finalizó, no podés cancelarlo."
+    : withinPolicyWindow
+      ? `Solo podés cancelar hasta ${CANCEL_MIN_HOURS} horas antes del turno.`
+      : null;
+
   return (
     <PublicShell authenticated>
       <div style={{ maxWidth: 560, margin: "80px auto", padding: "0 24px" }}>
@@ -56,21 +74,30 @@ export default function CancelAppointmentPage() {
             </svg>
           </div>
           <div style={{ fontSize: 24, fontWeight: 700, color: "var(--pt-navy)", marginBottom: 8 }}>
-            ¿Cancelar este turno?
+            {blockedReason ? "No se puede cancelar" : "¿Cancelar este turno?"}
           </div>
-          <div className="pt-text-muted" style={{ marginBottom: 28 }}>Esta acción no se puede deshacer</div>
+          <div className="pt-text-muted" style={{ marginBottom: 28 }}>
+            {blockedReason ?? "Esta acción no se puede deshacer"}
+          </div>
           {appointment && <CancelAppointmentDetails appointment={appointment} />}
-          {appointment && <CancellationPolicyNotice appointment={appointment} />}
+          {appointment && !blockedReason && <CancellationPolicyNotice appointment={appointment} />}
           <div style={{ display: "flex", gap: 12 }}>
-            <Link to="/mis-turnos" className="pt-btn pt-btn-ghost pt-btn-full pt-btn-lg">No, mantener mi turno</Link>
-            <button
-              type="button"
-              className="pt-btn pt-btn-danger pt-btn-full pt-btn-lg"
-              onClick={handleCancel}
-              disabled={cancelling}
+            <Link
+              to="/mis-turnos"
+              className={`pt-btn ${blockedReason ? "pt-btn-primary" : "pt-btn-ghost"} pt-btn-full pt-btn-lg`}
             >
-              {cancelling ? "Cancelando..." : "Sí, cancelar"}
-            </button>
+              {blockedReason ? "Volver a mis turnos" : "No, mantener mi turno"}
+            </Link>
+            {!blockedReason && (
+              <button
+                type="button"
+                className="pt-btn pt-btn-danger pt-btn-full pt-btn-lg"
+                onClick={handleCancel}
+                disabled={cancelling}
+              >
+                {cancelling ? "Cancelando..." : "Sí, cancelar"}
+              </button>
+            )}
           </div>
         </div>
       </div>
