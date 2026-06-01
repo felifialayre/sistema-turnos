@@ -8,8 +8,8 @@ export default function PaymentOptionsCard() {
   const serviceDetail = provider?.services.find(s => s.id === draft.serviceId) ?? provider?.services[0];
   const isDepositRequired = serviceDetail?.depositRequired === true;
 
-  const [selectedOption, setSelectedOption] = useState<"deposit" | "full">(
-    draft.payOption ?? (isDepositRequired ? "deposit" : "full")
+  const [selectedOption, setSelectedOption] = useState<"deposit" | "full" | "local">(
+    draft.payOption ?? (isDepositRequired ? "deposit" : "local")
   );
 
   useEffect(() => {
@@ -76,15 +76,43 @@ export default function PaymentOptionsCard() {
           </div>
         </>
       ) : (
-        <div style={{ marginBottom: 12 }}>
-          <label style={{ display: "flex", gap: 10, cursor: "pointer" }}>
-            <input type="radio" name="paymentOption" defaultChecked />
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Pagar al llegar</div>
-              <div className="pt-text-muted" style={{ fontSize: 13 }}>Sin pago previo. Efectivo o digital al momento del turno.</div>
-            </div>
-          </label>
-        </div>
+        <>
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ display: "flex", gap: 10, cursor: "pointer" }}>
+              <input
+                type="radio"
+                name="paymentOption"
+                checked={selectedOption === "local"}
+                onChange={() => setSelectedOption("local")}
+              />
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Reservar (pagar en el local)</div>
+                <div className="pt-text-muted" style={{ fontSize: 13 }}>
+                  Sin pago previo. Efectivo o digital al momento del turno.
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <div style={{ borderTop: "1px solid var(--pt-gray-200)", paddingTop: 12, marginTop: 12 }}>
+            <label style={{ display: "flex", gap: 10, cursor: "pointer" }}>
+              <input
+                type="radio"
+                name="paymentOption"
+                checked={selectedOption === "full"}
+                onChange={() => setSelectedOption("full")}
+              />
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>
+                  Pagar total ahora — ${totalPrice.toLocaleString("es-AR")}
+                </div>
+                <div className="pt-text-muted" style={{ fontSize: 13 }}>
+                  Pago por adelantado. Asegurá tu turno ya.
+                </div>
+              </div>
+            </label>
+          </div>
+        </>
       )}
     </div>
   );
