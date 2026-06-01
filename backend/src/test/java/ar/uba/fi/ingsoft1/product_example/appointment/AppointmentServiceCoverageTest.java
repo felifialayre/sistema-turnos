@@ -64,6 +64,7 @@ public class AppointmentServiceCoverageTest {
     private SlotHoldRepository slotHoldRepository;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+    @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks
     private AppointmentService appointmentService;

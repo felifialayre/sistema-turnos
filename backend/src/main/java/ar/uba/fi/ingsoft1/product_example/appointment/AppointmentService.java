@@ -47,6 +47,7 @@ public class AppointmentService {
     private final SlotHoldRepository slotHoldRepository;
     private final ClientCancellationCounterService cancellationCounterService;
     private final LocalScheduleService localScheduleService;
+    private final RefundCalculator refundCalculator;
 
     private final TelegramBotService telegramBotService;
     @Value("${app.frontend.url:http://localhost:20000}")
@@ -731,10 +732,12 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel a past appointment.");
         }
 
+        LocalDateTime cancelMoment = LocalDateTime.now();
         appointment.setCancelled(true);
         appointment.setCancellationReason("cancelación del prestador");
-        appointment.setCancelledAt(LocalDateTime.now());
+        appointment.setCancelledAt(cancelMoment);
         appointment.setCancelledBy("PROVIDER");
+        appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
         cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), "PROVIDER");
         boolean notified = false;

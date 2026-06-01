@@ -56,6 +56,7 @@ class LocalHoursGateTest {
     // LocalScheduleService va como Spy: usa la lógica real, no un mock,
     // así los tests de acá ejercitan la cascada completa (Appointment → Local).
     @Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+    @Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
 

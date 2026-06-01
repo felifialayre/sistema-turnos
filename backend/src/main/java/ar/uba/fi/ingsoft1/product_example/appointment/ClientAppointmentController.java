@@ -29,6 +29,7 @@ public class ClientAppointmentController {
     private final AppointmentRepository appointmentRepository;
     private final NotificationService notificationService;
     private final ClientCancellationCounterService cancellationCounterService;
+    private final RefundCalculator refundCalculator;
 
     @Transactional(readOnly = true)
     @GetMapping("/appointments")
@@ -38,9 +39,10 @@ public class ClientAppointmentController {
             @RequestParam(required = false) String sort
     ) {
         String email = getCurrentEmail();
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
         List<AppointmentDTO> allItems = appointmentRepository.findByClientEmailOrderByDateDescStartTimeDesc(email)
                 .stream()
-                .map(AppointmentDTO::from)
+                .map(a -> AppointmentDTO.from(a, refundCalculator, now))
                 .toList();
 
         long totalElements = allItems.size();
@@ -64,10 +66,12 @@ public class ClientAppointmentController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno ya está cancelado.");
         }
 
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
         appointment.setCancelled(true);
         appointment.setCancellationReason("Cancelado por el cliente");
-        appointment.setCancelledAt(java.time.LocalDateTime.now());
+        appointment.setCancelledAt(now);
         appointment.setCancelledBy("CLIENT");
+        appointment.setRefundAmount(refundCalculator.calculate(appointment, now));
         appointmentRepository.save(appointment);
 
         cancellationCounterService.increment(

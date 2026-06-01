@@ -260,7 +260,7 @@ class PublicProviderControllerTest {
         AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
                 LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
                 "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false,
-                null, null, null, null);
+                null, null, null, null, null, null, null);
 
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
@@ -274,7 +274,7 @@ class PublicProviderControllerTest {
         AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
                 LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
                 "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false,
-                null, null, null, null);
+                null, null, null, null, null, null, null);
         when(appointmentService.createPublicAppointment(eq(provider), any(), eq("TKN"))).thenReturn(returned);
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
