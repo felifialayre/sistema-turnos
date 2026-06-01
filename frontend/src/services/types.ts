@@ -8,6 +8,7 @@ export interface Service {
   depositPercentage: string | null;
   depositRefundable: boolean | null;
   depositAmount: string | null;
+  cancellationWindowHours: number | null;
 }
  
 export interface Employee {

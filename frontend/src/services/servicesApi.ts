@@ -13,6 +13,7 @@ export interface ServiceInput {
   depositRequired?: boolean;
   depositPercentage?: number | null;
   depositRefundable?: boolean | null;
+  cancellationWindowHours?: number | null;
 }
 
 export const servicesApi = {

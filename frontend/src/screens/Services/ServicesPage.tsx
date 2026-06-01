@@ -13,6 +13,7 @@ interface FormState {
   depositRequired: boolean;
   depositPercentage: string;
   depositRefundable: boolean;
+  cancellationWindowHours: string;
 }
 const empty: FormState = {
   name: "",
@@ -21,6 +22,7 @@ const empty: FormState = {
   depositRequired: false,
   depositPercentage: "",
   depositRefundable: false,
+  cancellationWindowHours: "24",
 };
 
 const PAGE_SIZE = 10;
@@ -74,6 +76,7 @@ export default function ServicesPage() {
       depositRequired: service.depositRequired,
       depositPercentage: service.depositPercentage ?? "",
       depositRefundable: service.depositRefundable ?? false,
+      cancellationWindowHours: service.cancellationWindowHours != null ? String(service.cancellationWindowHours) : "24",
     });
     setError(null);
     setShow(true);
@@ -97,6 +100,11 @@ export default function ServicesPage() {
         return setError("El porcentaje de seña debe ser un número entre 1 y 100.");
     }
 
+    const windowHours = Number(form.cancellationWindowHours);
+    if (!Number.isFinite(windowHours) || windowHours < 0 || windowHours > 720) {
+      return setError("El plazo de cancelación debe ser entre 0 y 720 horas (30 días).");
+    }
+
     const payload: ServiceInput = {
       name,
       durationMinutes: duration,
@@ -104,6 +112,7 @@ export default function ServicesPage() {
       depositRequired: form.depositRequired,
       depositPercentage: form.depositRequired ? Number(form.depositPercentage) : null,
       depositRefundable: form.depositRequired ? form.depositRefundable : null,
+      cancellationWindowHours: windowHours,
     };
 
     setLoading(true);
@@ -379,6 +388,22 @@ export default function ServicesPage() {
                 </div>
               </div>
             )}
+
+            <div className="mt-3">
+              <label className="form-label" style={{ fontSize: 12 }}>Plazo de cancelación con reembolso (horas)</label>
+              <input
+                type="number"
+                min={0}
+                max={720}
+                className="form-control"
+                placeholder="24"
+                value={form.cancellationWindowHours}
+                onChange={(event) => setForm({ ...form, cancellationWindowHours: event.target.value })}
+              />
+              <div className="form-text" style={{ fontSize: 11 }}>
+                Cuántas horas antes del turno el cliente puede cancelar y recibir reembolso. Default: 24h.
+              </div>
+            </div>
           </Modal.Body>
           <Modal.Footer>
             <button
