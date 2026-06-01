@@ -30,7 +30,7 @@ export interface PublicAppointmentCreatePayload {
   holdToken?: string;
   paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
   amountPaid?: number;
-  paymentMethod?: "MERCADO_PAGO" | "TRANSFER" | "CASH";
+  paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
 }
 
 export const publicBookingApi = {

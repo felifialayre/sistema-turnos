@@ -27,7 +27,7 @@ public class SlotHoldService {
     private final EmployeeRepository employeeRepository;
     private final AppointmentService appointmentService;
 
-    @Value("${app.booking.hold-minutes:10}")
+    @Value("${app.booking.hold-minutes:5}")
     private int holdMinutes;
 
     public SlotHoldDTO createHold(User provider, SlotHoldCreateDTO dto) {

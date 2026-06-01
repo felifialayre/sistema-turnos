@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Alert, Modal } from "react-bootstrap";
 
+import Pagination from "@/components/Pagination/Pagination";
 import type { Employee, EmployeeServiceRemovalImpact, Service } from "@/services/types";
 
 interface Props {
@@ -31,7 +33,22 @@ export function EmployeeServicesModal({
   onToggle,
   onSave,
 }: Props) {
+  const PAGE_SIZE = 8;
+  const [page, setPage] = useState(0);
   const disabled = saving || checkingImpact;
+  const totalPages = Math.ceil(services.length / PAGE_SIZE);
+  const visibleServices = services.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(0);
+  }, [employee?.id, services.length]);
+
+  useEffect(() => {
+    if (totalPages > 0 && page >= totalPages) {
+      setPage(totalPages - 1);
+    }
+  }, [page, totalPages]);
+
   return (
     <Modal show={Boolean(employee)} onHide={onClose} centered>
       <Modal.Header closeButton>
@@ -61,34 +78,45 @@ export function EmployeeServicesModal({
             No hay servicios activos para asignar.
           </p>
         ) : (
-          <div className="d-grid gap-2">
-            {services.map((service) => (
-              <div
-                key={service.id}
-                className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
-                style={{ cursor: saving || checkingImpact ? "default" : "pointer" }}
-                onClick={() => !(saving || checkingImpact) && onToggle(service.id)}
-              >
-                <span>
-                  <span className="d-block fw-medium">{service.name}</span>
-                  <span style={{ color: "var(--gray-500)", fontSize: 12 }}>
-                    {service.durationMinutes} min · ${service.price}
+          <>
+            <div className="d-grid gap-2">
+              {visibleServices.map((service) => (
+                <div
+                  key={service.id}
+                  className="d-flex align-items-center justify-content-between border rounded px-3 py-2"
+                  style={{ cursor: saving || checkingImpact ? "default" : "pointer" }}
+                  onClick={() => !(saving || checkingImpact) && onToggle(service.id)}
+                >
+                  <span>
+                    <span className="d-block fw-medium">{service.name}</span>
+                    <span style={{ color: "var(--gray-500)", fontSize: 12 }}>
+                      {service.durationMinutes} min · ${service.price}
+                    </span>
                   </span>
-                </span>
-                <div className="form-check form-switch mb-0">
-                  <input
-                    className="form-check-input"
-                    type="checkbox"
-                    role="switch"
-                    checked={assignedIds.has(service.id)}
-                    onChange={() => onToggle(service.id)}
-                    disabled={saving || checkingImpact}
-                    onClick={(e) => e.stopPropagation()}
-                  />
+                  <div className="form-check form-switch mb-0">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      role="switch"
+                      checked={assignedIds.has(service.id)}
+                      onChange={() => onToggle(service.id)}
+                      disabled={saving || checkingImpact}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              totalElements={services.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              className="mt-3"
+            />
+          </>
         )}
       </Modal.Body>
       <Modal.Footer>

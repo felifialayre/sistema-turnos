@@ -25,6 +25,7 @@ import BookEmployee from "@/screens/BookEmployee/BookEmployeePage";
 import BookSchedule from "@/screens/BookSchedule/BookSchedulePage";
 import BookDetails from "@/screens/BookDetails/BookDetailsPage";
 import Payment from "@/screens/Payment/PaymentPage";
+import MockMercadoPago from "@/screens/MockMercadoPago/MockMercadoPagoPage";
 import BookingConfirmation from "@/screens/BookingConfirmation/BookingConfirmationPage";
 import MyAppointments from "@/screens/MyAppointments/MyAppointmentsPage";
 import ClientProfile from "@/screens/ClientProfile/ClientProfilePage";
@@ -81,6 +82,7 @@ export default function Navigation() {
       <Route path="/reservar/horario" element={<ClientProtectedRoute><BookSchedule /></ClientProtectedRoute>} />
       <Route path="/reservar/datos" element={<ClientProtectedRoute><BookDetails /></ClientProtectedRoute>} />
       <Route path="/pago" element={<ClientProtectedRoute><Payment /></ClientProtectedRoute>} />
+      <Route path="/pago/mercado-pago" element={<ClientProtectedRoute><MockMercadoPago /></ClientProtectedRoute>} />
       <Route path="/reserva/confirmada" element={<ClientProtectedRoute><BookingConfirmation /></ClientProtectedRoute>} />
       <Route path="/mis-turnos" element={<ClientProtectedRoute><MyAppointments /></ClientProtectedRoute>} />
       <Route path="/turno/cancelar/:id" element={<CancelAppointmentPage />} />
