@@ -17,13 +17,13 @@ interface Props {
 export function EmployeeFormModal({ show, editing, form, error, loading, onChange, onClose, onSubmit }: Props) {
 
   const handleTextChange = (field: "name" | "lastName" | "role", value: string) => {
-    if (/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s\'-]*$/.test(value)) {
+    if (/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s'-]*$/.test(value)) {
       onChange({ ...form, [field]: value });
     }
   };
 
   const handlePhoneChange = (value: string) => {
-    if (/^[0-9+\-() ]*$/.test(value)) {
+    if (/^[0-9+() -]*$/.test(value)) {
       onChange({ ...form, phone: value });
     }
   };
