@@ -70,12 +70,13 @@ export default function BookDetailsPage() {
   }, [provider?.slug, draft.holdToken, handleExpire]);
 
   const handleContinue = async () => {
-    if (isDepositRequired) {
+    const freshDraft = readPublicBookingDraft();
+    const shouldPay = isDepositRequired || freshDraft.payOption === "full";
+
+    if (shouldPay) {
       keepHoldRef.current = true;
       navigate("/pago");
     } else {
-      const freshDraft = readPublicBookingDraft();
-
       if (!provider?.slug || !freshDraft.serviceId || !freshDraft.date || !freshDraft.time || !freshDraft.clientName) {
         alert("Faltan datos obligatorios para confirmar la reserva. Por favor, completá tus datos.");
         return;
