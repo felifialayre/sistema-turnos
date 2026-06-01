@@ -17,6 +17,7 @@
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^5.0.4",
     "bootstrap": "^5.3.8",
+    "jspdf": "^4.2.1",
     "react": "^19.0.0",
     "react-bootstrap": "^2.10.10",
     "react-datepicker": "^9.1.0",
