@@ -27,14 +27,16 @@ public class ClientAppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final NotificationService notificationService;
     private final ClientCancellationCounterService cancellationCounterService;
+    private final RefundCalculator refundCalculator;
 
     @Transactional(readOnly = true)
     public PageResponse<AppointmentDTO> getMyAppointments(int page, int size) {
         String email = getCurrentEmail();
+        LocalDateTime now = LocalDateTime.now();
         List<AppointmentDTO> allItems = appointmentRepository
                 .findByClientEmailOrderByDateDescStartTimeDesc(email)
                 .stream()
-                .map(AppointmentDTO::from)
+                .map(a -> AppointmentDTO.from(a, refundCalculator, now))
                 .toList();
 
         long totalElements = allItems.size();
@@ -70,10 +72,12 @@ public class ClientAppointmentService {
                     "Solo podés cancelar hasta " + CANCEL_MIN_HOURS + " horas antes del turno.");
         }
 
+        LocalDateTime cancelMoment = LocalDateTime.now();
         appointment.setCancelled(true);
         appointment.setCancellationReason("Cancelado por el cliente");
-        appointment.setCancelledAt(LocalDateTime.now());
+        appointment.setCancelledAt(cancelMoment);
         appointment.setCancelledBy("CLIENT");
+        appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
 
         cancellationCounterService.increment(

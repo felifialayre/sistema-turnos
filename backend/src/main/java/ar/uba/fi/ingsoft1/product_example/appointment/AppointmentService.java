@@ -46,6 +46,8 @@ public class AppointmentService {
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
     private final SlotHoldRepository slotHoldRepository;
     private final ClientCancellationCounterService cancellationCounterService;
+    private final LocalScheduleService localScheduleService;
+    private final RefundCalculator refundCalculator;
 
     private final TelegramBotService telegramBotService;
     @Value("${app.frontend.url:http://localhost:20000}")
@@ -128,7 +130,7 @@ public class AppointmentService {
                     "Client must have at least an email or phone number.");
         }
 
-        validateSlotWithinLocalHours(provider, dto.date(), dto.startTime(), service.getDurationMinutes());
+        localScheduleService.validateSlotWithinLocalHours(provider, dto.date(), dto.startTime(), service.getDurationMinutes());
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
 
         Employee employee = null;
@@ -514,7 +516,7 @@ public class AppointmentService {
         int duration = service.getDurationMinutes();
 
         // Filtro de jornada del local: si está cerrado o sin configurar, no hay slots.
-        Optional<TimeWindow> localWindowOpt = computeLocalWindow(provider, date);
+        Optional<LocalScheduleService.TimeWindow> localWindowOpt = localScheduleService.computeLocalWindow(provider, date);
         if (localWindowOpt.isEmpty())
             return List.of();
         int localOpenMin = toMinutes(localWindowOpt.get().open());
@@ -730,10 +732,12 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel a past appointment.");
         }
 
+        LocalDateTime cancelMoment = LocalDateTime.now();
         appointment.setCancelled(true);
         appointment.setCancellationReason("cancelación del prestador");
-        appointment.setCancelledAt(LocalDateTime.now());
+        appointment.setCancelledAt(cancelMoment);
         appointment.setCancelledBy("PROVIDER");
+        appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
         cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), "PROVIDER");
         boolean notified = false;
@@ -933,86 +937,4 @@ public class AppointmentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    private record TimeWindow(LocalTime open, LocalTime close) {}
-
-    private Optional<TimeWindow> computeLocalWindow(User provider, LocalDate date) {
-        String diasAtencionStr = provider.getDiasAtencion();
-        String horariosPorDiaStr = provider.getHorariosPorDia();
-        String aperturaGeneral = provider.getHorarioApertura();
-        String cierreGeneral = provider.getHorarioCierre();
-
-        boolean nadaConfigurado =
-                (diasAtencionStr == null || diasAtencionStr.isBlank())
-                && (horariosPorDiaStr == null || horariosPorDiaStr.isBlank())
-                && (aperturaGeneral == null || aperturaGeneral.isBlank())
-                && (cierreGeneral == null || cierreGeneral.isBlank());
-        if (nadaConfigurado) return Optional.empty();
-
-        int dayOfWeek = date.getDayOfWeek().getValue();
-
-        if (diasAtencionStr != null && !diasAtencionStr.isBlank()) {
-            boolean diaListado = java.util.Arrays.stream(diasAtencionStr.split(","))
-                    .map(String::trim)
-                    .filter(s -> !s.isEmpty())
-                    .map(Integer::parseInt)
-                    .anyMatch(d -> d == dayOfWeek);
-            if (!diaListado) return Optional.empty();
-        }
-
-        if (horariosPorDiaStr != null && !horariosPorDiaStr.isBlank()) {
-            try {
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                java.util.Map<String, String> raw = mapper.readValue(
-                        horariosPorDiaStr,
-                        new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, String>>() {});
-                String entry = raw.get(String.valueOf(dayOfWeek));
-                if (entry != null && entry.contains("-")) {
-                    String[] parts = entry.split("-");
-                    return Optional.of(new TimeWindow(
-                            LocalTime.parse(parts[0].trim()),
-                            LocalTime.parse(parts[1].trim())));
-                }
-            } catch (Exception ignored) {}
-        }
-
-        if (aperturaGeneral != null && !aperturaGeneral.isBlank()
-                && cierreGeneral != null && !cierreGeneral.isBlank()) {
-            try {
-                return Optional.of(new TimeWindow(
-                        LocalTime.parse(aperturaGeneral.trim()),
-                        LocalTime.parse(cierreGeneral.trim())));
-            } catch (Exception ignored) {}
-        }
-
-        return Optional.empty();
-    }
-
-    private void validateSlotWithinLocalHours(User provider, LocalDate date,
-                                              LocalTime startTime, int durationMinutes) {
-        String diasAtencionStr = provider.getDiasAtencion();
-        String horariosPorDiaStr = provider.getHorariosPorDia();
-        String aperturaGeneral = provider.getHorarioApertura();
-        String cierreGeneral = provider.getHorarioCierre();
-        boolean nadaConfigurado =
-                (diasAtencionStr == null || diasAtencionStr.isBlank())
-                && (horariosPorDiaStr == null || horariosPorDiaStr.isBlank())
-                && (aperturaGeneral == null || aperturaGeneral.isBlank())
-                && (cierreGeneral == null || cierreGeneral.isBlank());
-        if (nadaConfigurado) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El prestador todavía no configuró el horario del local.");
-        }
-
-        Optional<TimeWindow> windowOpt = computeLocalWindow(provider, date);
-        if (windowOpt.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El horario está fuera de la jornada del local.");
-        }
-        TimeWindow window = windowOpt.get();
-        LocalTime endTime = startTime.plusMinutes(durationMinutes);
-        if (startTime.isBefore(window.open()) || endTime.isAfter(window.close())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El horario está fuera de la jornada del local.");
-        }
-    }
 }

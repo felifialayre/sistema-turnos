@@ -108,7 +108,7 @@ class CatalogServiceServiceDeleteTest {
         cs.setDepositPercentage(new BigDecimal("20"));
 
         CatalogServiceUpdateDTO update = new CatalogServiceUpdateDTO(
-                null, null, null, null, true, new BigDecimal("30"), null);
+                null, null, null, null, true, new BigDecimal("30"), null, null);
         when(catalogServiceRepository.save(cs)).thenReturn(cs);
 
         service.updateService(10L, update);

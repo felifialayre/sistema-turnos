@@ -97,6 +97,9 @@ public class Appointment {
     @Column(length = 64)
     private String mpPaymentId;
 
+    @Column(precision = 12, scale = 2)
+    private BigDecimal refundAmount;
+
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
                        String clientName, String clientLastName, String clientEmail, String clientPhone,

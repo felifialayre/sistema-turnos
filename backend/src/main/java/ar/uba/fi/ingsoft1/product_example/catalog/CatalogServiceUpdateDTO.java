@@ -2,6 +2,8 @@ package ar.uba.fi.ingsoft1.product_example.catalog;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -24,7 +26,11 @@ record CatalogServiceUpdateDTO(
     @DecimalMax(value = "100", inclusive = true, message = "El porcentaje de seña no puede superar 100")
     BigDecimal depositPercentage,
 
-    Boolean depositRefundable
+    Boolean depositRefundable,
+
+    @Min(value = 0, message = "El plazo de cancelación no puede ser negativo")
+    @Max(value = 720, message = "El plazo de cancelación no puede superar 720 horas (30 días)")
+    Integer cancellationWindowHours
 ) {
     public CatalogService applyTo(CatalogService service) {
         if (name != null) {
@@ -51,6 +57,9 @@ record CatalogServiceUpdateDTO(
         }
         if (depositRefundable != null) {
             service.setDepositRefundable(depositRefundable);
+        }
+        if (cancellationWindowHours != null) {
+            service.setCancellationWindowHours(cancellationWindowHours);
         }
         return service;
     }

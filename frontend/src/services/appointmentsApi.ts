@@ -25,6 +25,9 @@ export interface Appointment {
   amountPaid: string | null;
   amountRemaining: string | null;
   paymentMethod: string | null;
+  refundAmount: string | null;
+  previewRefundAmount: string | null;
+  cancellationWindowHours: number | null;
 }
 
 export interface AppointmentCreatePayload {

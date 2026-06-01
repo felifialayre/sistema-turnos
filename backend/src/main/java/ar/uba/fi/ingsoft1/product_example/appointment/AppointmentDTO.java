@@ -30,9 +30,16 @@ public record AppointmentDTO(
     String paymentStatus,
     String amountPaid,
     String amountRemaining,
-    String paymentMethod
+    String paymentMethod,
+    String refundAmount,
+    String previewRefundAmount,
+    Integer cancellationWindowHours
 ) {
     public static AppointmentDTO from(Appointment a) {
+        return from(a, null, null);
+    }
+
+    public static AppointmentDTO from(Appointment a, RefundCalculator refundCalculator, LocalDateTime now) {
         var service = a.getCatalogService();
         
         Boolean depositRequired = false;
@@ -65,31 +72,41 @@ public record AppointmentDTO(
         BigDecimal paid = a.getAmountPaid() == null ? BigDecimal.ZERO : a.getAmountPaid();
         BigDecimal remaining = price.subtract(paid).max(BigDecimal.ZERO);
 
+        String refundAmountStr = a.getRefundAmount() == null ? null : a.getRefundAmount().toPlainString();
+        String previewRefundStr = null;
+        if (refundCalculator != null && now != null && !Boolean.TRUE.equals(a.getCancelled())) {
+            previewRefundStr = refundCalculator.calculate(a, now).toPlainString();
+        }
+        Integer windowHours = service != null ? service.getCancellationWindowHours() : null;
+
         return new AppointmentDTO(
             a.getId(),
             serviceId,
             serviceName,
             a.getEmployee() != null ? a.getEmployee().getId() : null,
             a.getEmployee() != null ? a.getEmployee().getName() : null,
-            a.getDate(), 
-            a.getStartTime(), 
+            a.getDate(),
+            a.getStartTime(),
             a.getEndTime(),
-            a.getClientName(), 
-            a.getClientLastName(), 
-            a.getClientEmail(), 
+            a.getClientName(),
+            a.getClientLastName(),
+            a.getClientEmail(),
             a.getClientPhone(),
-            a.getInternalNote(), 
+            a.getInternalNote(),
             a.getCreatedManually(),
             a.getCancelled() != null ? a.getCancelled() : false,
-            a.getCancellationReason(), 
+            a.getCancellationReason(),
             a.getCancelledAt(),
-            depositRequired, 
-            depositAmount, 
+            depositRequired,
+            depositAmount,
             depositRefundable,
             a.getPaymentStatus() == null ? "NONE" : a.getPaymentStatus(),
             paid.toPlainString(),
             remaining.toPlainString(),
-            a.getPaymentMethod()
+            a.getPaymentMethod(),
+            refundAmountStr,
+            previewRefundStr,
+            windowHours
         );
     }
 }

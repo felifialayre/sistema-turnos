@@ -89,6 +89,9 @@ class CatalogServiceService {
             newService.setDepositPercentage(data.depositPercentage());
             newService.setDepositRefundable(data.depositRefundable());
         }
+        if (data.cancellationWindowHours() != null) {
+            newService.setCancellationWindowHours(data.cancellationWindowHours());
+        }
         CatalogService savedService = catalogServiceRepository.save(newService);
         scheduleService.createDefaultSchedule(savedService);
         assignToActiveProviderProfile(currentUser, savedService);

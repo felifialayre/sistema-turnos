@@ -86,8 +86,8 @@ public class CatalogServiceDepositTest {
         });
 
         CatalogServiceCreateDTO createDTO = new CatalogServiceCreateDTO(
-                "Balayage", 180, BigDecimal.valueOf(10000), 
-                true, BigDecimal.valueOf(50), false
+                "Balayage", 180, BigDecimal.valueOf(10000),
+                true, BigDecimal.valueOf(50), false, null
         );
 
         CatalogServiceDTO result = catalogServiceService.createService(createDTO);
@@ -109,8 +109,8 @@ public class CatalogServiceDepositTest {
         when(catalogServiceRepository.save(any(CatalogService.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CatalogServiceUpdateDTO updateDTO = new CatalogServiceUpdateDTO(
-                null, null, null, null, 
-                true, BigDecimal.valueOf(30), true
+                null, null, null, null,
+                true, BigDecimal.valueOf(30), true, null
         );
 
         Optional<CatalogServiceDTO> result = catalogServiceService.updateService(10L, updateDTO);
@@ -135,8 +135,8 @@ public class CatalogServiceDepositTest {
         when(catalogServiceRepository.save(any(CatalogService.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CatalogServiceUpdateDTO updateDTO = new CatalogServiceUpdateDTO(
-                null, null, null, null, 
-                false, null, null
+                null, null, null, null,
+                false, null, null, null
         );
 
         Optional<CatalogServiceDTO> result = catalogServiceService.updateService(10L, updateDTO);
@@ -151,8 +151,8 @@ public class CatalogServiceDepositTest {
                 .thenReturn(Optional.of(existingService));
 
         CatalogServiceUpdateDTO updateDTO = new CatalogServiceUpdateDTO(
-                null, null, null, null, 
-                true, null, false
+                null, null, null, null,
+                true, null, false, null
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
