@@ -91,4 +91,7 @@ export const employeesApi = {
     syncEmployees();
     return response;
   },
+
+  deactivationImpact: (id: string) =>
+    api.get<EmployeeAvailabilityImpact>(`/employees/${id}/deactivation-impact`),
 };

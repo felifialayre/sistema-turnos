@@ -5,7 +5,8 @@ import { useAuth } from "@/models/auth/AuthContext";
 import { api, ApiError } from "@/services/apiClient";
 import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Employee, Service } from "@/services/types";
+import type { Employee, Service, EmployeeAvailabilityImpact } from "@/services/types";
+import { EmployeeToggleModal } from "@/components/EmployeesComponents/EmployeeToggleModal";
 
 function copyToClipboard(text: string, onCopied: () => void) {
   navigator.clipboard
@@ -63,8 +64,6 @@ export default function DashboardPage() {
   const { user, updateHasEmployees } = useAuth();
   const [perfilIncompleto, setPerfilIncompleto] = useState(false);
 
-  // Lo necesito solo para gatear la tarjeta "Página de Reservas" (oculta el link
-  // mientras el perfil esté incompleto). El cartel amarillo global vive en AppLayout.
   useEffect(() => {
     api.get<{ nombreLocal: string | null }>("/profile")
       .then((p) => setPerfilIncompleto(!p.nombreLocal))
@@ -79,6 +78,9 @@ export default function DashboardPage() {
   const [providerProfile, setProviderProfile] = useState<Employee | null>(null);
   const [providerProfileLoading, setProviderProfileLoading] = useState(false);
   const [providerProfileError, setProviderProfileError] = useState<string | null>(null);
+  const [showToggleModal, setShowToggleModal] = useState(false);
+  const [toggleImpact, setToggleImpact] = useState<EmployeeAvailabilityImpact | null>(null);
+  const [checkingToggle, setCheckingToggle] = useState(false);
 
   useEffect(() => {
     if (searchParams.get("verified") === "true") {
@@ -128,16 +130,41 @@ export default function DashboardPage() {
 
   const toggleProviderProfile = async () => {
     setProviderProfileError(null);
-    setProviderProfileLoading(true);
-    try {
-      if (providerProfile?.active) {
-        const updated = await employeesApi.deactivateProviderProfile();
-        setProviderProfile(updated);
-      } else {
+
+    if (!providerProfile?.active) {
+      setProviderProfileLoading(true);
+      try {
         const updated = await employeesApi.activateProviderProfile();
         setProviderProfile(updated);
         updateHasEmployees?.(true);
+      } catch (err) {
+        setProviderProfileError(err instanceof Error ? err.message : "No se pudo actualizar tu perfil de atención.");
+      } finally {
+        setProviderProfileLoading(false);
       }
+    } else {
+      setShowToggleModal(true);
+      setCheckingToggle(true);
+      try {
+        const impact = await employeesApi.deactivationImpact(String(providerProfile.id));
+        setToggleImpact(impact);
+      } catch (err) {
+        setProviderProfileError("Error al consultar impacto de desactivación.");
+        setShowToggleModal(false);
+      } finally {
+        setCheckingToggle(false);
+      }
+    }
+  };
+
+  const confirmToggleProviderProfile = async () => {
+    setProviderProfileLoading(true);
+    setProviderProfileError(null);
+    try {
+      const updated = await employeesApi.deactivateProviderProfile();
+      setProviderProfile(updated);
+      setShowToggleModal(false);
+      setToggleImpact(null);
     } catch (err) {
       setProviderProfileError(err instanceof Error ? err.message : "No se pudo actualizar tu perfil de atención.");
     } finally {
@@ -396,6 +423,19 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      {showToggleModal && providerProfile && (
+        <EmployeeToggleModal
+          employee={providerProfile}
+          impact={toggleImpact}
+          checking={checkingToggle}
+          loading={providerProfileLoading}
+          onConfirm={confirmToggleProviderProfile}
+          onClose={() => {
+            setShowToggleModal(false);
+            setToggleImpact(null);
+          }}
+        />
+      )}
     </div>
   );
 }

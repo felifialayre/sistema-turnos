@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { LS_EMPLOYEES_SYNC, employeesApi } from "@/services/employeesApi";
 import { type PageResponse } from "@/services/pagination";
-import type { Employee } from "@/services/types";
+import type { Employee, EmployeeAvailabilityImpact } from "@/services/types";
 
 import {
   type FormState,
@@ -22,6 +22,9 @@ export function useEmployees(page: number, pageSize: number) {
   const [turnosFuturos, setTurnosFuturos] = useState<number | null>(null);
   const [cargandoPreview, setCargandoPreview] = useState(false);
   const isSubmittingRef = useRef(false);
+  const [toggleTarget, setToggleTarget] = useState<Employee | null>(null);
+  const [toggleImpact, setToggleImpact] = useState<EmployeeAvailabilityImpact | null>(null);
+  const [checkingToggle, setCheckingToggle] = useState(false);
 
   const reload = (pageNum = page) => employeesApi.list(pageNum, pageSize).then((response: PageResponse<Employee>) => {
     setItems(response.content);
@@ -101,18 +104,56 @@ export function useEmployees(page: number, pageSize: number) {
     }
   };
 
-  const toggle = async (employee: Employee) => {
+  const requestToggle = async (employee: Employee) => {
+    if (!employee.active) {
+      // Si está inactivo, lo activamos directamente
+      setError(null);
+      setLoading(true);
+      try {
+        await employeesApi.activate(employee.id);
+        await reload();
+      } catch (err) {
+        setError(getErrorMessage(err, "Error al actualizar la persona"));
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Si está activo, revisamos el impacto de desactivarlo
+    setToggleTarget(employee);
+    setCheckingToggle(true);
+    setError(null);
+    try {
+      const impact = await employeesApi.deactivationImpact(employee.id);
+      setToggleImpact(impact);
+    } catch (err) {
+      setError(getErrorMessage(err, "Error al consultar impacto"));
+      setToggleTarget(null);
+    } finally {
+      setCheckingToggle(false);
+    }
+  };
+
+  const confirmToggle = async () => {
+    if (!toggleTarget) return;
     setError(null);
     setLoading(true);
     try {
-      if (employee.active) await employeesApi.deactivate(employee.id);
-      else await employeesApi.activate(employee.id);
+      await employeesApi.deactivate(toggleTarget.id);
       await reload();
+      setToggleTarget(null);
+      setToggleImpact(null);
     } catch (err) {
-      setError(getErrorMessage(err, "Error al actualizar el empleado"));
+      setError(getErrorMessage(err, "Error al actualizar la persona"));
     } finally {
       setLoading(false);
     }
+  };
+
+  const cancelToggle = () => {
+    setToggleTarget(null);
+    setToggleImpact(null);
   };
 
   const requestDelete = async (employee: Employee) => {
@@ -170,7 +211,12 @@ export function useEmployees(page: number, pageSize: number) {
     openEdit,
     closeModal,
     submit,
-    toggle,
+    toggleTarget,
+    toggleImpact,
+    checkingToggle,
+    requestToggle,
+    confirmToggle,
+    cancelToggle,
     requestDelete,
     cancelDelete,
     confirmDelete,
