@@ -23,6 +23,7 @@ import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshToken;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 
+
 @Service
 @Transactional(noRollbackFor = ResponseStatusException.class)
 class UserService implements UserDetailsService {
@@ -33,6 +34,9 @@ class UserService implements UserDetailsService {
     private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final String frontendUrl;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ar.uba.fi.ingsoft1.product_example.payment.WalletRepository walletRepository;
+
 
     @Lazy
     @Autowired
@@ -160,6 +164,16 @@ class UserService implements UserDetailsService {
         user.setEnabled(true);
         user.setConfirmedAt(java.time.Instant.now()); // invalida el token para usos futuros
         userRepository.save(user);
+
+        try {
+            walletRepository.findByEmail(user.getUsername())
+                .orElseGet(() -> walletRepository.save(
+                    new ar.uba.fi.ingsoft1.product_example.payment.Wallet(
+                        user.getUsername(), java.math.BigDecimal.ZERO)));
+        } catch (Exception ex) {
+            System.err.println("No se pudo crear wallet para " + user.getUsername() + ": " + ex.getMessage());
+        }
+
 
         if (user.getRole() == UserRole.ADMIN) {
             try {
