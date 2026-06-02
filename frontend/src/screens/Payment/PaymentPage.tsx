@@ -349,7 +349,6 @@ export default function PaymentPage() {
       }
       setIsSubmitting(true);
       try {
-        const resolvedPaymentStatus: "DEPOSIT_PAID" | "FULL_PAID" = payingDeposit ? "DEPOSIT_PAID" : "FULL_PAID";
         await publicBookingApi.createAppointment(provider.slug, {
           catalogServiceId: draft.serviceId,
           employeeId: draft.employeeId ?? null,
@@ -361,16 +360,16 @@ export default function PaymentPage() {
           clientPhone: draft.clientPhone,
           telegramChatId: draft.telegramChatId,
           holdToken: draft.holdToken,
-          paymentStatus: resolvedPaymentStatus,
-          amountPaid: amountToPay,
+          paymentStatus: "PENDING",          // <-- clave
+          amountPaid: amountToPay,            // monto declarado, el back lo guarda como 0 hasta confirmar
           paymentMethod: "TRANSFER",
         });
 
         const txId = `TRF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
         saveAndNavigate({
           id: txId,
-          status: "APPROVED",
-          message: "Transferencia bancaria informada. Sujeta a revisión manual del comercio.",
+          status: "APPROVED",   // mantenemos APPROVED en el draft para que la vista igual muestre algo
+          message: "Reserva registrada. Queda PENDIENTE hasta que el prestador confirme la transferencia.",
           method: "TRANSFER",
         });
       } catch {

@@ -163,14 +163,25 @@ export default function MockMercadoPagoPage() {
     <>
       <PublicShell authenticated>
         <div className="pt-container">
-          <div style={{ marginBottom: 28, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+          <div
+            style={{
+              marginBottom: 28,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <Link to="/pago" className="pt-btn pt-btn-ghost pt-btn-sm">
                 ← Volver
               </Link>
               <div>
                 <div style={{ fontSize: 13, color: "var(--pt-gray-400)" }}>{providerName} › Mercado Pago</div>
-                <h1 style={{ fontSize: 24, fontWeight: 700, color: "var(--pt-navy)", margin: 0 }}>Checkout de Mercado Pago</h1>
+                <h1 style={{ fontSize: 24, fontWeight: 700, color: "var(--pt-navy)", margin: 0 }}>
+                  Checkout de Mercado Pago
+                </h1>
               </div>
             </div>
             {draft.holdExpiresAt && (
@@ -183,14 +194,30 @@ export default function MockMercadoPagoPage() {
           <div className="pt-grid-wizard">
             <div>
               <div className="pt-card" style={{ marginBottom: 20 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    marginBottom: 16,
+                  }}
+                >
                   <div>
                     <div style={{ fontSize: 15, fontWeight: 700, color: "var(--pt-navy)" }}>Tu billetera</div>
-                    <div style={{ fontSize: 13, color: "var(--pt-gray-400)" }}>{walletEmail ?? draft.clientEmail ?? "Cuenta mock"}</div>
+                    <div style={{ fontSize: 13, color: "var(--pt-gray-400)" }}>
+                      {walletEmail ?? draft.clientEmail ?? "Cuenta mock"}
+                    </div>
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 12, color: "var(--pt-gray-400)" }}>Saldo disponible</div>
-                    <div style={{ fontSize: 28, fontWeight: 800, color: walletBalance >= amountToPay ? "var(--pt-teal-dark)" : "#b02a37" }}>
+                    <div
+                      style={{
+                        fontSize: 28,
+                        fontWeight: 800,
+                        color: walletBalance >= amountToPay ? "var(--pt-teal-dark)" : "#b02a37",
+                      }}
+                    >
                       ${walletBalance.toLocaleString("es-AR")}
                     </div>
                   </div>
@@ -231,7 +258,17 @@ export default function MockMercadoPagoPage() {
                       <span>${depositAmount.toLocaleString("es-AR")}</span>
                     </div>
                   )}
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 700, color: "var(--pt-teal-dark)", paddingTop: 8, borderTop: "1px solid var(--pt-gray-200)" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 18,
+                      fontWeight: 700,
+                      color: "var(--pt-teal-dark)",
+                      paddingTop: 8,
+                      borderTop: "1px solid var(--pt-gray-200)",
+                    }}
+                  >
                     <span>Total a pagar ahora</span>
                     <span>${amountToPay.toLocaleString("es-AR")}</span>
                   </div>
@@ -258,7 +295,15 @@ export default function MockMercadoPagoPage() {
                 Detalle del pago
               </div>
 
-              <div style={{ background: "var(--pt-teal-light)", borderRadius: "var(--pt-radius-sm)", padding: 14, marginBottom: 16, borderLeft: "3px solid var(--pt-teal)" }}>
+              <div
+                style={{
+                  background: "var(--pt-teal-light)",
+                  borderRadius: "var(--pt-radius-sm)",
+                  padding: 14,
+                  marginBottom: 16,
+                  borderLeft: "3px solid var(--pt-teal)",
+                }}
+              >
                 <div style={{ fontWeight: 700, color: "var(--pt-teal-dark)", marginBottom: 4 }}>
                   {draft.serviceName ?? service?.name ?? "Servicio"}
                 </div>
@@ -280,13 +325,15 @@ export default function MockMercadoPagoPage() {
               </div>
 
               <div style={{ borderTop: "1px solid var(--pt-gray-200)", paddingTop: 12 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: "#856404", marginBottom: 4 }}>
-                  Flujo mock tipo Mercado Pago
-                </div>
-                <div style={{ fontSize: 13, color: "var(--pt-gray-600)" }}>
-                  Podés simular una redirección a checkout y recargar saldo. Si luego integrás MP real, este paso es el que se reemplaza.
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, fontSize: 12, color: "var(--pt-gray-500)" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    marginTop: 12,
+                    fontSize: 12,
+                    color: "var(--pt-gray-500)",
+                  }}
+                >
                   <span>Modo activo</span>
                   <span style={{ fontWeight: 700, color: "var(--pt-navy)" }}>Saldo de billetera</span>
                 </div>
