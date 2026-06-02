@@ -43,6 +43,9 @@ public class ClientServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ClientCancellationCounterRepository counterRepository;
+
     @InjectMocks
     private ClientService clientService;
 
@@ -271,5 +274,36 @@ public class ClientServiceTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty())));
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+    }
+
+    @Test
+    void cancellationHistoryByEmailOnlyIncludesAppointmentsOfTheLoggedProvider() {
+        User otroProvider = new User();
+        otroProvider.setId(2L);
+        otroProvider.setUsername("otro@test.com");
+
+        Appointment cancelMia = appointment("Juan", "Pérez", "juan@test.com", "111",
+                LocalDate.now().minusDays(2), true);
+        cancelMia.setId(10L);
+        cancelMia.setProvider(mockProvider);
+        cancelMia.setCancelledBy("CLIENT");
+
+        Appointment cancelDeOtro = appointment("Juan", "Pérez", "juan@test.com", "111",
+                LocalDate.now().minusDays(1), true);
+        cancelDeOtro.setId(11L);
+        cancelDeOtro.setProvider(otroProvider);
+        cancelDeOtro.setCancelledBy("CLIENT");
+
+        // La query ya scopea por prestador: solo cancelMia es del provider logueado.
+        // cancelDeOtro queda fuera porque pertenece a otro provider.
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("juan@test.com", mockProvider))
+                .thenReturn(List.of(cancelMia));
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "juan@test.com"))
+                .thenReturn(Optional.empty());
+
+        ClientCancellationHistoryDTO history = clientService.getCancellationHistory("email:juan@test.com");
+
+        assertEquals(1, history.cancellations().size());
+        assertEquals(10L, history.cancellations().get(0).appointmentId());
     }
 }

@@ -62,7 +62,7 @@ public class ClientService {
 
         List<Appointment> cancelled;
         if (email != null && email.contains("@")) {
-            cancelled = appointmentRepository.findCancellationsByClientEmail(email);
+            cancelled = appointmentRepository.findCancellationsByClientEmailAndProvider(email, provider);
         } else {
             cancelled = appointmentRepository.findByProvider(provider).stream()
                     .filter(a -> Boolean.TRUE.equals(a.getCancelled()))

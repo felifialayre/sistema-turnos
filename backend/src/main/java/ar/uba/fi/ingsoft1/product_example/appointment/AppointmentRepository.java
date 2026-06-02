@@ -106,9 +106,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("SELECT a FROM Appointment a " +
            "WHERE LOWER(a.clientEmail) = LOWER(:clientEmail) " +
+           "AND a.provider = :provider " +
            "AND (a.cancelled = true OR a.cancelledBy IS NOT NULL) " +
            "ORDER BY a.cancelledAt DESC NULLS LAST, a.date DESC")
-    List<Appointment> findCancellationsByClientEmail(@Param("clientEmail") String clientEmail);
+    List<Appointment> findCancellationsByClientEmailAndProvider(
+            @Param("clientEmail") String clientEmail,
+            @Param("provider") User provider);
 
     @Modifying
     @Query("""
