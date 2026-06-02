@@ -277,6 +277,70 @@ class AppointmentServiceTransferTest {
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 
+    // -------- Resiliencia a fallos de Telegram (criterio "no bloquea el flujo principal") --------
+
+    @Test
+    void confirmTransfer_completesSuccessfullyEvenIfTelegramFails() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("1500"));
+        a.setClientTelegramChatId(123456L);
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+        org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
+                .when(telegramBotService)
+                .sendTransferConfirmedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
+        AppointmentDTO result = appointmentService.confirmTransfer(77L);
+
+        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(new BigDecimal("1500"), a.getAmountPaid());
+        assertEquals(77L, result.id());
+        verify(appointmentRepository).save(a);
+        verify(notificationService).resolveTransferNotifications(77L);
+    }
+
+    @Test
+    void confirmTransfer_completesSuccessfullyEvenIfNotificationServiceFails() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("1500"));
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+        org.mockito.Mockito.doThrow(new RuntimeException("BD caída"))
+                .when(notificationService).resolveTransferNotifications(77L);
+
+        AppointmentDTO result = appointmentService.confirmTransfer(77L);
+
+        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(77L, result.id());
+    }
+
+    @Test
+    void rejectTransfer_completesSuccessfullyEvenIfTelegramFails() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
+        a.setClientTelegramChatId(123456L);
+        provider.setPublicBookingUrl("http://localhost:20000/reservar/x");
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+        org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
+                .when(telegramBotService)
+                .sendTransferRejectedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
+        appointmentService.rejectTransfer(77L, "no llegó");
+
+        assertTrue(Boolean.TRUE.equals(a.getCancelled()));
+        assertEquals("PROVIDER", a.getCancelledBy());
+        assertEquals("no llegó", a.getCancellationReason());
+        verify(appointmentRepository).save(a);
+    }
+
+    @Test
+    void rejectTransfer_completesSuccessfullyEvenIfNotificationServiceFails() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+        org.mockito.Mockito.doThrow(new RuntimeException("BD caída"))
+                .when(notificationService).resolveTransferNotifications(77L);
+
+        appointmentService.rejectTransfer(77L, null);
+
+        assertTrue(Boolean.TRUE.equals(a.getCancelled()));
+    }
+
     private static Long eqLong(Long v) { return org.mockito.ArgumentMatchers.eq(v); }
     private static Appointment eqAppointment(Appointment a) { return org.mockito.ArgumentMatchers.eq(a); }
     private static String eqLink(String s) { return org.mockito.ArgumentMatchers.eq(s); }
