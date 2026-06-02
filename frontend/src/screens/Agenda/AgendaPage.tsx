@@ -31,6 +31,7 @@ export default function AgendaPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
+  const [selectedServiceFilter, setSelectedServiceFilter] = useState<string>("todos");
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
@@ -138,12 +139,16 @@ export default function AgendaPage() {
     };
   }, [openBlockedInfo]);
 
-  const filteredAppointments =
-    selectedEmployeeFilter === "todos"
-      ? appointments
-      : selectedEmployeeFilter === "prestador"
-        ? appointments.filter((appointment) => !appointment.employeeId)
-        : appointments.filter((appointment) => String(appointment.employeeId) === selectedEmployeeFilter);
+  const filteredAppointments = appointments
+    .filter((appointment) => {
+      if (selectedEmployeeFilter === "todos") return true;
+      if (selectedEmployeeFilter === "prestador") return !appointment.employeeId;
+      return String(appointment.employeeId) === selectedEmployeeFilter;
+    })
+    .filter((appointment) => {
+      if (selectedServiceFilter === "todos") return true;
+      return String(appointment.catalogServiceId) === selectedServiceFilter;
+    });
 
   let minHour = 7;
   let maxHour = 19;
@@ -256,6 +261,9 @@ export default function AgendaPage() {
         employees={employees}
         employeeFilter={selectedEmployeeFilter}
         setEmployeeFilter={setSelectedEmployeeFilter}
+        services={services}
+        serviceFilter={selectedServiceFilter}
+        setServiceFilter={setSelectedServiceFilter}
       />
 
       {error && <Alert variant="danger">{error}</Alert>}
