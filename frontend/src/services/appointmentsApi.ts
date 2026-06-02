@@ -135,4 +135,11 @@ export const appointmentsApi = {
 
   getById: (id: number): Promise<Appointment> => 
     api.get<Appointment>(`/appointments/${id}`),
+
+  confirmTransfer: (id: number) =>
+    api.post<Appointment>(`/appointments/${id}/confirm-transfer`),
+
+  rejectTransfer: (id: number, reason?: string) =>
+    api.post<Appointment>(`/appointments/${id}/reject-transfer`, { reason: reason ?? "" }),
+
 };
