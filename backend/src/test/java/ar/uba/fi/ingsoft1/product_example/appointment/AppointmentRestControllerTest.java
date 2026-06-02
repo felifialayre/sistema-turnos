@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -418,6 +419,72 @@ class AppointmentRestControllerTest {
         mockMvc.perform(post("/appointments/7/reject-transfer"))
                 .andExpect(status().isOk());
         verify(appointmentService).rejectTransfer(7L, null);
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void updatePaymentReturns200WithUpdatedDto() throws Exception {
+        AppointmentDTO updated = new AppointmentDTO(
+                5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, false, false, null, null, false, null, null,
+                "FULL_PAID", "1500", "0", "TRANSFER", null, null, null
+        );
+        when(appointmentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
+                .thenReturn(updated);
+
+        mockMvc.perform(patch("/appointments/5/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"paymentStatus": "FULL_PAID", "amountPaid": 1500, "paymentMethod": "TRANSFER"}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("FULL_PAID"))
+                .andExpect(jsonPath("$.amountPaid").value("1500"))
+                .andExpect(jsonPath("$.amountRemaining").value("0"))
+                .andExpect(jsonPath("$.paymentMethod").value("TRANSFER"));
+    }
+
+    @Test
+    void updatePaymentUnauthenticatedReturns401() throws Exception {
+        mockMvc.perform(patch("/appointments/5/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"paymentStatus": "FULL_PAID"}
+                            """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void updatePaymentOnNonExistentAppointmentReturns404() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: 999"))
+                .when(appointmentService).updatePayment(eq(999L), any(AppointmentPaymentUpdateDTO.class));
+
+        mockMvc.perform(patch("/appointments/999/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"paymentStatus": "FULL_PAID"}
+                            """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void updatePaymentWithEmptyBodyReturns200_dtoFieldsAllNull() throws Exception {
+        AppointmentDTO unchanged = new AppointmentDTO(
+                5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", null,
+                "ana@mail.com", null, null, false, false, null, null, false, null, null,
+                "NONE", "0", null, null, null, null, null
+        );
+        when(appointmentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
+                .thenReturn(unchanged);
+
+        mockMvc.perform(patch("/appointments/5/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
     }
 
     @Test
