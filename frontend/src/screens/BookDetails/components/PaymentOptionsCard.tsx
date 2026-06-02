@@ -1,22 +1,34 @@
 import { useEffect, useState } from "react";
-import { readPublicBookingDraft, readPublicBookingProvider, savePublicBookingDraft } from "@/screens/PublicHome/publicBookingStorage";
+
+import {
+  readPublicBookingDraft,
+  readPublicBookingProvider,
+  savePublicBookingDraft,
+} from "@/screens/PublicHome/publicBookingStorage";
 
 export default function PaymentOptionsCard() {
   const provider = readPublicBookingProvider();
   const draft = readPublicBookingDraft();
 
-  const serviceDetail = provider?.services.find(s => s.id === draft.serviceId) ?? provider?.services[0];
+  const serviceDetail = provider?.services.find((s) => s.id === draft.serviceId) ?? provider?.services[0];
   const isDepositRequired = serviceDetail?.depositRequired === true;
 
   const [selectedOption, setSelectedOption] = useState<"deposit" | "full" | "local">(
-    draft.payOption ?? (isDepositRequired ? "deposit" : "local")
+    draft.payOption ?? (isDepositRequired ? "deposit" : "local"),
   );
+
+  useEffect(() => {
+    if (!draft.payOption) {
+      savePublicBookingDraft({ payOption: selectedOption });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     savePublicBookingDraft({ payOption: selectedOption });
   }, [selectedOption]);
 
   const totalPrice = serviceDetail ? Number(serviceDetail.price) : 0;
+
   const depositAmount = serviceDetail?.depositAmount
     ? Number(serviceDetail.depositAmount)
     : serviceDetail?.depositPercentage
@@ -39,11 +51,11 @@ export default function PaymentOptionsCard() {
         <>
           <div style={{ marginBottom: 12 }}>
             <label style={{ display: "flex", gap: 10, cursor: "pointer" }}>
-              <input 
-                type="radio" 
-                name="paymentOption" 
-                checked={selectedOption === "deposit"} 
-                onChange={() => setSelectedOption("deposit")} 
+              <input
+                type="radio"
+                name="paymentOption"
+                checked={selectedOption === "deposit"}
+                onChange={() => setSelectedOption("deposit")}
               />
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>
@@ -58,11 +70,11 @@ export default function PaymentOptionsCard() {
 
           <div style={{ borderTop: "1px solid var(--pt-gray-200)", paddingTop: 12, marginTop: 12 }}>
             <label style={{ display: "flex", gap: 10, cursor: "pointer" }}>
-              <input 
-                type="radio" 
-                name="paymentOption" 
-                checked={selectedOption === "full"} 
-                onChange={() => setSelectedOption("full")} 
+              <input
+                type="radio"
+                name="paymentOption"
+                checked={selectedOption === "full"}
+                onChange={() => setSelectedOption("full")}
               />
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>
@@ -88,7 +100,7 @@ export default function PaymentOptionsCard() {
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>Reservar (pagar en el local)</div>
                 <div className="pt-text-muted" style={{ fontSize: 13 }}>
-                  Sin pago previo. Efectivo o digital al momento del turno.
+                  Sin pago previo. El total de ${totalPrice.toLocaleString("es-AR")} se abona al llegar.
                 </div>
               </div>
             </label>
