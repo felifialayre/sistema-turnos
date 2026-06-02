@@ -349,4 +349,86 @@ class AppointmentRestControllerTest {
         mockMvc.perform(delete("/appointments/{id}", 99L))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void confirmTransferReturns200WithUpdatedAppointment() throws Exception {
+        AppointmentDTO confirmed = new AppointmentDTO(
+                7L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, false, false, null, null, false, null,
+                null, null, null, null, null, null, null, null
+        );
+        when(appointmentService.confirmTransfer(7L)).thenReturn(confirmed);
+
+        mockMvc.perform(post("/appointments/7/confirm-transfer"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.clientName").value("Ana"));
+        verify(appointmentService).confirmTransfer(7L);
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void confirmTransferOnAnotherProvidersAppointmentReturns403() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+                .when(appointmentService).confirmTransfer(7L);
+
+        mockMvc.perform(post("/appointments/7/confirm-transfer"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void confirmTransferUnauthenticatedReturns401() throws Exception {
+        mockMvc.perform(post("/appointments/7/confirm-transfer"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectTransferReturns200AndForwardsReason() throws Exception {
+        AppointmentDTO rejected = new AppointmentDTO(
+                7L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, true, false, null, null, false, null,
+                null, null, null, null, null, null, null, null
+        );
+        when(appointmentService.rejectTransfer(eq(7L), eq("no encontré el depósito")))
+                .thenReturn(rejected);
+
+        mockMvc.perform(post("/appointments/7/reject-transfer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\": \"no encontré el depósito\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7));
+        verify(appointmentService).rejectTransfer(7L, "no encontré el depósito");
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectTransferWithoutBodyForwardsNullReason() throws Exception {
+        AppointmentDTO rejected = new AppointmentDTO(
+                7L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, true, false, null, null, false, null,
+                null, null, null, null, null, null, null, null
+        );
+        when(appointmentService.rejectTransfer(eq(7L), isNull())).thenReturn(rejected);
+
+        mockMvc.perform(post("/appointments/7/reject-transfer"))
+                .andExpect(status().isOk());
+        verify(appointmentService).rejectTransfer(7L, null);
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectTransferOnNonPendingReturns409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia."))
+                .when(appointmentService).rejectTransfer(eq(7L), org.mockito.ArgumentMatchers.anyString());
+
+        mockMvc.perform(post("/appointments/7/reject-transfer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\": \"x\"}"))
+                .andExpect(status().isConflict());
+    }
 }

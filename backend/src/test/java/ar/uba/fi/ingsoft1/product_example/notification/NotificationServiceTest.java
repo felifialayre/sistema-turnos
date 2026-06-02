@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -312,6 +313,198 @@ class NotificationServiceTest {
         assertThat(dto.type()).isEqualTo("custom_type");
         assertThat(dto.read()).isTrue();
         assertThat(dto.date()).isEqualTo(createdAt);
+    }
+
+    @Test
+    void notifyTransferPendingStoresNotificationWithAllRequiredFields() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyTransferPending(
+                1L, 77L, "Ana", "Gómez", "Corte",
+                LocalDate.of(2026, 6, 10), LocalTime.of(14, 30),
+                new BigDecimal("1500.50"));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        Notification saved = captor.getValue();
+
+        assertThat(saved.getProvider()).isSameAs(provider);
+        assertThat(saved.getType()).isEqualTo("transfer_pending");
+        assertThat(saved.getTitle()).isEqualTo("Transferencia pendiente de verificación");
+        assertThat(saved.isRead()).isFalse();
+        assertThat(saved.isActionRequired()).isTrue();
+        assertThat(saved.getAppointmentId()).isEqualTo(77L);
+        assertThat(saved.getCreatedAt()).isNotNull();
+        assertThat(saved.getBody())
+                .contains("Ana Gómez")
+                .contains("Corte")
+                .contains("10/06/2026")
+                .contains("14:30")
+                .contains("1500.5");
+    }
+
+    @Test
+    void notifyTransferPendingWithoutLastNameUsesOnlyName() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyTransferPending(
+                1L, 1L, "Ana", null, "Corte",
+                LocalDate.of(2026, 6, 10), LocalTime.of(14, 30),
+                new BigDecimal("500"));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody())
+                .startsWith("Ana reservó")
+                .doesNotContain("null");
+    }
+
+    @Test
+    void notifyTransferPendingWithBlankLastNameUsesOnlyName() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyTransferPending(
+                1L, 1L, "Ana", "   ", "Corte",
+                LocalDate.of(2026, 6, 10), LocalTime.of(14, 30),
+                new BigDecimal("500"));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody()).startsWith("Ana reservó");
+    }
+
+    @Test
+    void notifyTransferPendingWithNullServiceFallsBackToDefaultText() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyTransferPending(
+                1L, 1L, "Ana", "Gómez", null,
+                LocalDate.of(2026, 6, 10), LocalTime.of(14, 30),
+                new BigDecimal("500"));
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody()).contains("un servicio");
+    }
+
+    @Test
+    void notifyTransferPendingWithNullAmountUsesZero() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(provider));
+
+        notificationService.notifyTransferPending(
+                1L, 1L, "Ana", "Gómez", "Corte",
+                LocalDate.of(2026, 6, 10), LocalTime.of(14, 30),
+                null);
+
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository).save(captor.capture());
+        assertThat(captor.getValue().getBody()).contains("$0");
+    }
+
+    @Test
+    void notifyTransferPendingDoesNothingWhenProviderMissing() {
+        when(userRepository.findById(404L)).thenReturn(Optional.empty());
+
+        notificationService.notifyTransferPending(
+                404L, 1L, "Ana", "Gómez", "Corte",
+                LocalDate.of(2026, 6, 10), LocalTime.of(14, 30),
+                new BigDecimal("500"));
+
+        verify(notificationRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void resolveTransferNotificationsMarksMatchingPendingAsResolvedAndRead() {
+        Notification pending = new Notification();
+        pending.setId(1L);
+        pending.setType("transfer_pending");
+        pending.setAppointmentId(42L);
+        pending.setActionRequired(true);
+        pending.setRead(false);
+
+        when(notificationRepository.findAll()).thenReturn(List.of(pending));
+
+        notificationService.resolveTransferNotifications(42L);
+
+        assertThat(pending.isActionRequired()).isFalse();
+        assertThat(pending.isRead()).isTrue();
+    }
+
+    @Test
+    void resolveTransferNotificationsIgnoresOtherAppointmentIds() {
+        Notification other = new Notification();
+        other.setId(2L);
+        other.setType("transfer_pending");
+        other.setAppointmentId(99L);
+        other.setActionRequired(true);
+        other.setRead(false);
+
+        when(notificationRepository.findAll()).thenReturn(List.of(other));
+
+        notificationService.resolveTransferNotifications(42L);
+
+        assertThat(other.isActionRequired()).isTrue();
+        assertThat(other.isRead()).isFalse();
+    }
+
+    @Test
+    void resolveTransferNotificationsIgnoresOtherTypes() {
+        Notification turno = new Notification();
+        turno.setId(3L);
+        turno.setType("turno");
+        turno.setAppointmentId(42L);
+        turno.setActionRequired(true);
+        turno.setRead(false);
+
+        when(notificationRepository.findAll()).thenReturn(List.of(turno));
+
+        notificationService.resolveTransferNotifications(42L);
+
+        assertThat(turno.isActionRequired()).isTrue();
+        assertThat(turno.isRead()).isFalse();
+    }
+
+    @Test
+    void resolveTransferNotificationsIgnoresAlreadyResolvedOnes() {
+        Notification done = new Notification();
+        done.setId(4L);
+        done.setType("transfer_pending");
+        done.setAppointmentId(42L);
+        done.setActionRequired(false);
+        done.setRead(true);
+
+        when(notificationRepository.findAll()).thenReturn(List.of(done));
+
+        notificationService.resolveTransferNotifications(42L);
+
+        assertThat(done.isActionRequired()).isFalse();
+        assertThat(done.isRead()).isTrue();
+    }
+
+    @Test
+    void notificationDTOExposesAppointmentIdAndActionRequiredForTransferPending() {
+        mockCurrentUser();
+        Notification n = new Notification();
+        n.setId(55L);
+        n.setProvider(provider);
+        n.setTitle("Transferencia pendiente de verificación");
+        n.setBody("body");
+        n.setType("transfer_pending");
+        n.setRead(false);
+        n.setCreatedAt(LocalDateTime.of(2026, 6, 1, 9, 0));
+        n.setAppointmentId(123L);
+        n.setActionRequired(true);
+
+        when(notificationRepository.findByProviderOrderByCreatedAtDesc(provider))
+                .thenReturn(List.of(n));
+
+        PageResponse<NotificationDTO> result = notificationService.listForCurrentUser(
+                new NotificationSearchDTO(0, 10, Optional.empty()));
+
+        NotificationDTO dto = result.content().get(0);
+        assertThat(dto.appointmentId()).isEqualTo(123L);
+        assertThat(dto.actionRequired()).isTrue();
+        assertThat(dto.type()).isEqualTo("transfer_pending");
     }
 
     private void mockCurrentUser() {
