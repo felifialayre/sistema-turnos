@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
@@ -275,6 +276,50 @@ class AppointmentServiceTransferTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> appointmentService.rejectTransfer(77L, null));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+    }
+
+    @Test
+    void rejectTransfer_conflictWhenPaymentMethodIsNotTransfer() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
+        a.setPaymentMethod("CASH");
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.rejectTransfer(77L, "x"));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertTrue(ex.getReason().toLowerCase().contains("transferencia"));
+        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void rejectTransfer_conflictWhenPaymentStatusIsNotPending() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
+        a.setPaymentStatus("FULL_PAID");
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.rejectTransfer(77L, "x"));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void rejectTransfer_notFoundWhenAppointmentMissing() {
+        when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.rejectTransfer(99L, "x"));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void rejectTransfer_setsCancelledAtTimestamp() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+
+        appointmentService.rejectTransfer(77L, "motivo");
+
+        assertNotNull(a.getCancelledAt(), "rejectTransfer debe sellar cancelledAt para que la cancelación quede auditable");
     }
 
     // -------- Resiliencia a fallos de Telegram (criterio "no bloquea el flujo principal") --------
