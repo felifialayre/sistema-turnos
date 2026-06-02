@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 
+import ActionErrorModal from "@/components/Notifications/ActionErrorModal";
 import RejectTransferModal from "@/components/Notifications/RejectTransferModal";
 import Pagination from "@/components/Pagination/Pagination";
+import { ApiError } from "@/services/apiClient";
 import { appointmentsApi } from "@/services/appointmentsApi";
 import { notificationsApi } from "@/services/dataApi";
 import { type PageResponse } from "@/services/pagination";
 import type { AppNotification } from "@/services/types";
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return "Ocurrió un error inesperado. Intentá nuevamente.";
+}
 
 const PAGE_SIZE = 10;
 
@@ -16,6 +24,7 @@ export default function NotificationsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<AppNotification | null>(null);
   const [rejecting, setRejecting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const reload = (pageNum: number) => {
     notificationsApi.list(pageNum, PAGE_SIZE).then((response: PageResponse<AppNotification>) => {
@@ -49,6 +58,8 @@ export default function NotificationsPage() {
       setBusyId(n.id);
       await appointmentsApi.confirmTransfer(n.appointmentId);
       reload(page);
+    } catch (error) {
+      setActionError(extractErrorMessage(error));
     } finally {
       setBusyId(null);
     }
@@ -61,6 +72,9 @@ export default function NotificationsPage() {
       await appointmentsApi.rejectTransfer(rejectTarget.appointmentId, reason);
       setRejectTarget(null);
       reload(page);
+    } catch (error) {
+      setRejectTarget(null);
+      setActionError(extractErrorMessage(error));
     } finally {
       setRejecting(false);
     }
@@ -166,6 +180,12 @@ export default function NotificationsPage() {
         appointmentLabel={rejectTarget?.title ?? null}
         onClose={() => !rejecting && setRejectTarget(null)}
         onConfirm={handleRejectConfirmed}
+      />
+
+      <ActionErrorModal
+        open={actionError !== null}
+        message={actionError}
+        onClose={() => setActionError(null)}
       />
     </div>
   );

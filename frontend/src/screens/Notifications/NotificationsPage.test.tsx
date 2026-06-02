@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import NotificationsPage from "./NotificationsPage";
@@ -18,6 +18,7 @@ vi.mock("@/services/appointmentsApi", () => ({
 }));
 
 import { appointmentsApi } from "@/services/appointmentsApi";
+import { ApiError } from "@/services/apiClient";
 import { notificationsApi } from "@/services/dataApi";
 
 const mockList = notificationsApi.list as ReturnType<typeof vi.fn>;
@@ -140,5 +141,52 @@ describe("NotificationsPage", () => {
     expect(await screen.findByText(/Sin notificaciones/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /marcar todas como leídas/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Estás al día/)).toBeInTheDocument();
+  });
+
+  it("si rejectTransfer falla, cierra el modal de rechazo y muestra modal de error con el mensaje del backend", async () => {
+    mockReject.mockRejectedValue(
+      new ApiError(409, "El turno no está pendiente por transferencia."),
+    );
+
+    render(<NotificationsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /^rechazar$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^rechazar pago$/i }));
+
+    const errorDialog = await screen.findByRole("alertdialog");
+    expect(errorDialog).toHaveTextContent("El turno no está pendiente por transferencia.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("si confirmTransfer falla, muestra modal de error con el mensaje del backend (sin alert nativo)", async () => {
+    mockConfirm.mockRejectedValue(new ApiError(409, "Turno cancelado."));
+
+    render(<NotificationsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /confirmar pago/i }));
+
+    const errorDialog = await screen.findByRole("alertdialog");
+    expect(errorDialog).toHaveTextContent("Turno cancelado.");
+  });
+
+  it("el modal de error se cierra al click en 'Entendido'", async () => {
+    mockConfirm.mockRejectedValue(new ApiError(500, "Error interno."));
+
+    render(<NotificationsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /confirmar pago/i }));
+
+    const errorDialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(errorDialog).getByRole("button", { name: /entendido/i }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("para errores que no son ApiError igual muestra mensaje genérico", async () => {
+    mockReject.mockRejectedValue(new Error("network down"));
+
+    render(<NotificationsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /^rechazar$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^rechazar pago$/i }));
+
+    const errorDialog = await screen.findByRole("alertdialog");
+    expect(errorDialog).toHaveTextContent("network down");
   });
 });
