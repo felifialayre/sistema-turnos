@@ -280,7 +280,6 @@ export default function ConfirmationDetailsCard() {
           {/* Download button area */}
           <div style={{ padding: "0 16px 16px" }}>
             {isPendingTransfer ? (
-              /* ── Transferencia pendiente: banner informativo, sin botón de descarga ── */
               <div
                 style={{
                   background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
@@ -304,7 +303,6 @@ export default function ConfirmationDetailsCard() {
                 </div>
               </div>
             ) : (
-              /* ── Pago confirmado: botón normal de descarga ── */
               <button
                 type="button"
                 className="pt-btn pt-btn-primary"

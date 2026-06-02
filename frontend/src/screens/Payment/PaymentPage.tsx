@@ -360,15 +360,15 @@ export default function PaymentPage() {
           clientPhone: draft.clientPhone,
           telegramChatId: draft.telegramChatId,
           holdToken: draft.holdToken,
-          paymentStatus: "PENDING",          // <-- clave
-          amountPaid: amountToPay,            // monto declarado, el back lo guarda como 0 hasta confirmar
+          paymentStatus: "PENDING",
+          amountPaid: amountToPay,
           paymentMethod: "TRANSFER",
         });
 
         const txId = `TRF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
         saveAndNavigate({
           id: txId,
-          status: "APPROVED",   // mantenemos APPROVED en el draft para que la vista igual muestre algo
+          status: "APPROVED",
           message: "Reserva registrada. Queda PENDIENTE hasta que el prestador confirme la transferencia.",
           method: "TRANSFER",
         });
