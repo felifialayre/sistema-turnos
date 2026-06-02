@@ -73,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers("/employees", "/employees/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers("/clients", "/clients/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers("/notifications", "/notifications/**").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/payments/mock/charge").permitAll()
+                        .requestMatchers("/payments/mock/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) ->

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { EmployeeToggleModal } from "@/components/EmployeesComponents/EmployeeToggleModal";
 import { useAuth } from "@/models/auth/AuthContext";
-import { api, ApiError } from "@/services/apiClient";
+import { ApiError, api } from "@/services/apiClient";
 import { employeesApi } from "@/services/employeesApi";
 import { servicesApi } from "@/services/servicesApi";
-import type { Employee, Service, EmployeeAvailabilityImpact } from "@/services/types";
-import { EmployeeToggleModal } from "@/components/EmployeesComponents/EmployeeToggleModal";
+import type { Employee, EmployeeAvailabilityImpact, Service } from "@/services/types";
 
 function copyToClipboard(text: string, onCopied: () => void) {
   navigator.clipboard
@@ -19,7 +19,16 @@ function StatCard({ icon, label, value, hint }: { icon: string; label: string; v
   return (
     <div className="card-soft p-3 h-100 border-0 shadow-sm">
       <div style={{ fontSize: 22, marginBottom: 6 }}>{icon}</div>
-      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--gray-400)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 4 }}>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          color: "var(--gray-400)",
+          textTransform: "uppercase",
+          letterSpacing: ".05em",
+          marginBottom: 4,
+        }}
+      >
         {label}
       </div>
       <div style={{ fontSize: 30, fontWeight: 700, color: "var(--navy-900)", lineHeight: 1 }}>{value}</div>
@@ -65,7 +74,8 @@ export default function DashboardPage() {
   const [perfilIncompleto, setPerfilIncompleto] = useState(false);
 
   useEffect(() => {
-    api.get<{ nombreLocal: string | null }>("/profile")
+    api
+      .get<{ nombreLocal: string | null }>("/profile")
       .then((p) => setPerfilIncompleto(!p.nombreLocal))
       .catch(() => {});
   }, []);
@@ -95,13 +105,16 @@ export default function DashboardPage() {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
-    servicesApi.list(0, 1000).then((response) => {
-      setServices(response.content);
-      setTotalServices(response.totalElements);
-    }).catch(() => {
-      setServices([]);
-      setTotalServices(0);
-    });
+    servicesApi
+      .list(0, 1000)
+      .then((response) => {
+        setServices(response.content);
+        setTotalServices(response.totalElements);
+      })
+      .catch(() => {
+        setServices([]);
+        setTotalServices(0);
+      });
   }, []);
 
   useEffect(() => {
@@ -148,7 +161,7 @@ export default function DashboardPage() {
       try {
         const impact = await employeesApi.deactivationImpact(String(providerProfile.id));
         setToggleImpact(impact);
-      } catch (err) {
+      } catch {
         setProviderProfileError("Error al consultar impacto de desactivación.");
         setShowToggleModal(false);
       } finally {
@@ -174,30 +187,38 @@ export default function DashboardPage() {
 
   return (
     <div className="container-fluid p-0">
-
       {/* Verified account toast */}
       {showVerified && (
-        <div style={{
-          position: "fixed",
-          top: 24,
-          right: 24,
-          zIndex: 9999,
-          background: "#fff",
-          borderRadius: 12,
-          boxShadow: "0 4px 24px rgba(0,0,0,.15)",
-          padding: "16px 20px",
-          minWidth: 300,
-          maxWidth: 380,
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 12,
-          borderLeft: "4px solid #14b8a6",
-        }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: "50%",
-            background: "rgba(20,184,166,.12)",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
+        <div
+          style={{
+            position: "fixed",
+            top: 24,
+            right: 24,
+            zIndex: 9999,
+            background: "#fff",
+            borderRadius: 12,
+            boxShadow: "0 4px 24px rgba(0,0,0,.15)",
+            padding: "16px 20px",
+            minWidth: 300,
+            maxWidth: 380,
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 12,
+            borderLeft: "4px solid #14b8a6",
+          }}
+        >
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: "50%",
+              background: "rgba(20,184,166,.12)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" strokeWidth="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
@@ -208,36 +229,55 @@ export default function DashboardPage() {
               Tu email fue confirmado. Ya podés usar TurnosApp.
             </div>
           </div>
-          <button onClick={() => setShowVerified(false)} style={{
-            background: "none", border: "none", cursor: "pointer",
-            color: "var(--gray-400)", fontSize: 20, lineHeight: 1, padding: 0,
-          }}>×</button>
+          <button
+            onClick={() => setShowVerified(false)}
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              color: "var(--gray-400)",
+              fontSize: 20,
+              lineHeight: 1,
+              padding: 0,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
       {/* Setup toast */}
       {showSetup && (
-        <div style={{
-          position: "fixed",
-          top: 24,
-          right: 24,
-          zIndex: 9999,
-          background: "#fff",
-          borderRadius: 12,
-          boxShadow: "0 4px 24px rgba(0,0,0,.15)",
-          padding: "16px 20px",
-          minWidth: 300,
-          maxWidth: 380,
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 12,
-          borderLeft: "4px solid #14b8a6",
-        }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: "50%",
-            background: "rgba(20,184,166,.12)",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
+        <div
+          style={{
+            position: "fixed",
+            top: 24,
+            right: 24,
+            zIndex: 9999,
+            background: "#fff",
+            borderRadius: 12,
+            boxShadow: "0 4px 24px rgba(0,0,0,.15)",
+            padding: "16px 20px",
+            minWidth: 300,
+            maxWidth: 380,
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 12,
+            borderLeft: "4px solid #14b8a6",
+          }}
+        >
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: "50%",
+              background: "rgba(20,184,166,.12)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" strokeWidth="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
@@ -259,10 +299,20 @@ export default function DashboardPage() {
               </>
             )}
           </div>
-          <button onClick={() => setShowSetup(null)} style={{
-            background: "none", border: "none", cursor: "pointer",
-            color: "var(--gray-400)", fontSize: 20, lineHeight: 1, padding: 0,
-          }}>×</button>
+          <button
+            onClick={() => setShowSetup(null)}
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              color: "var(--gray-400)",
+              fontSize: 20,
+              lineHeight: 1,
+              padding: 0,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -298,27 +348,53 @@ export default function DashboardPage() {
       <div className="row g-3 mb-4">
         <div className="col-12 col-lg-6">
           <div className="card-soft p-4 h-100">
-            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>🤖 Tu Bot de Telegram</h5>
+            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
+              🤖 Tu Bot de Telegram
+            </h5>
             <p className="mb-3" style={{ fontSize: 13, color: "var(--gray-400)" }}>
               {user?.telegramBotLink
                 ? "Compartí este link con tus clientes para que reserven vía Telegram."
                 : "Todavía no vinculaste tu bot de Telegram."}{" "}
-              <Link to="/telegram" style={{ color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 500 }}>
+              <Link
+                to="/telegram"
+                style={{ color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 500 }}
+              >
                 {user?.telegramBotLink ? "Configurar →" : "Vincular ahora →"}
               </Link>
             </p>
             <LinkBox value={user?.telegramBotLink ?? ""} placeholder="Sin configurar — ir a Telegram para vincular" />
             {user?.telegramBotLink && (
               <div className="d-flex align-items-center gap-3 flex-wrap mt-1">
-                <a href={user.telegramBotLink} target="_blank" rel="noreferrer"
-                  style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}>
+                <a
+                  href={user.telegramBotLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}
+                >
                   Probar mi bot →
                 </a>
-                <span style={{
-                  display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600,
-                  color: "var(--teal-600, #14b8a6)", background: "rgba(20,184,166,.1)", borderRadius: 20, padding: "3px 10px",
-                }}>
-                  <span style={{ width: 6, height: 6, background: "currentColor", borderRadius: "50%", display: "inline-block" }} />
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: "var(--teal-600, #14b8a6)",
+                    background: "rgba(20,184,166,.1)",
+                    borderRadius: 20,
+                    padding: "3px 10px",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      background: "currentColor",
+                      borderRadius: "50%",
+                      display: "inline-block",
+                    }}
+                  />
                   Bot activo
                 </span>
               </div>
@@ -328,16 +404,26 @@ export default function DashboardPage() {
 
         <div className="col-12 col-lg-6">
           <div className="card-soft p-4 h-100">
-            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>🌐 Página de Reservas</h5>
+            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
+              🌐 Página de Reservas
+            </h5>
             <p className="mb-3" style={{ fontSize: 13, color: "var(--gray-400)" }}>
               Link directo a tu catálogo web para compartir en redes sociales o WhatsApp.
             </p>
             {perfilIncompleto ? (
-              <div style={{
-                background: "var(--gray-50)", border: "1.5px dashed var(--gray-200)",
-                borderRadius: 8, padding: "14px 16px", fontSize: 13,
-                color: "var(--gray-400)", display: "flex", alignItems: "center", gap: 8,
-              }}>
+              <div
+                style={{
+                  background: "var(--gray-50)",
+                  border: "1.5px dashed var(--gray-200)",
+                  borderRadius: 8,
+                  padding: "14px 16px",
+                  fontSize: 13,
+                  color: "var(--gray-400)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
                 🔒 El link se genera cuando completás el perfil de tu local.{" "}
                 <a href="/perfil" style={{ color: "var(--teal-400)", fontWeight: 600, textDecoration: "none" }}>
                   Completar perfil →
@@ -347,8 +433,12 @@ export default function DashboardPage() {
               <>
                 <LinkBox value={user?.publicBookingUrl ?? ""} placeholder="Generando tu URL…" />
                 {user?.publicBookingUrl && (
-                  <a href={user.publicBookingUrl} target="_blank" rel="noreferrer"
-                    style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}>
+                  <a
+                    href={user.publicBookingUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ fontSize: 12, color: "var(--teal-600, #14b8a6)", textDecoration: "none", fontWeight: 700 }}
+                  >
                     Ver mi página →
                   </a>
                 )}
@@ -362,7 +452,9 @@ export default function DashboardPage() {
         {user?.hasEmployees && (
           <div className="col-12">
             <div className="card-soft p-4 mb-3 border-0 shadow-sm">
-              <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>Tu equipo</h5>
+              <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
+                Tu equipo
+              </h5>
               <p className="mb-3" style={{ fontSize: 13, color: "var(--gray-400)" }}>
                 Tenés profesionales a cargo. Gestioná sus agendas y permisos.
               </p>
@@ -375,7 +467,9 @@ export default function DashboardPage() {
 
         <div className="col-12">
           <div className="card-soft p-4 border-0 shadow-sm">
-            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>Configuración rápida</h5>
+            <h5 className="fw-bold mb-1" style={{ fontSize: 15 }}>
+              Configuración rápida
+            </h5>
 
             {providerProfileError && (
               <div className="alert alert-danger py-2 mt-3 mb-0" style={{ fontSize: 13 }}>
@@ -394,7 +488,11 @@ export default function DashboardPage() {
                 disabled={providerProfileLoading}
                 style={{ width: "40px", height: "20px", cursor: providerProfileLoading ? "not-allowed" : "pointer" }}
               />
-              <label className="form-check-label fw-medium ps-1" htmlFor="providerProfileSwitch" style={{ fontSize: 14, cursor: "pointer" }}>
+              <label
+                className="form-check-label fw-medium ps-1"
+                htmlFor="providerProfileSwitch"
+                style={{ fontSize: 14, cursor: "pointer" }}
+              >
                 Yo también atiendo turnos
               </label>
             </div>
@@ -413,7 +511,11 @@ export default function DashboardPage() {
                 disabled={providerProfile?.active}
                 style={{ width: "40px", height: "20px", cursor: providerProfile?.active ? "not-allowed" : "pointer" }}
               />
-              <label className="form-check-label fw-medium ps-1" htmlFor="employeeSwitch" style={{ fontSize: 14, cursor: "pointer" }}>
+              <label
+                className="form-check-label fw-medium ps-1"
+                htmlFor="employeeSwitch"
+                style={{ fontSize: 14, cursor: "pointer" }}
+              >
                 Gestionar personas que atienden
               </label>
             </div>

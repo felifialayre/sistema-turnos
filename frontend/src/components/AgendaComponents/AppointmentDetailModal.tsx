@@ -57,6 +57,21 @@ export function AppointmentDetailModal({
   const currentPaid = appointment.amountPaid ?? legacyAppointment.paid ?? 0;
   const currentRemaining = appointment.amountRemaining ?? legacyAppointment.remaining ?? 0;
 
+  const getPaymentMethodLabel = (method: string | null | undefined) => {
+    switch (method) {
+      case "MERCADO_PAGO":
+        return "Mercado Pago";
+      case "CARD":
+        return "Tarjeta de prueba";
+      case "TRANSFER":
+        return "Transferencia bancaria";
+      case "CASH":
+        return "Efectivo";
+      default:
+        return null;
+    }
+  };
+
   const badge = getPaymentBadgeConfig(currentStatus);
 
   return (
@@ -154,9 +169,9 @@ export function AppointmentDetailModal({
                   · <b>Resta:</b> {formatCurrency(currentRemaining)}
                 </span>
               )}
-              {appointment.paymentMethod && (
+              {getPaymentMethodLabel(appointment.paymentMethod) && (
                 <span className="ms-3">
-                  · <b>Vía:</b> {appointment.paymentMethod}
+                  · <b>Vía:</b> {getPaymentMethodLabel(appointment.paymentMethod)}
                 </span>
               )}
             </div>

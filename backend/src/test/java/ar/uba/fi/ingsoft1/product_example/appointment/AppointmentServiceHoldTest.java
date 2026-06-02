@@ -64,7 +64,7 @@ class AppointmentServiceHoldTest {
                 appointmentRepository, blockedDayRepository, blockedTimeRangeRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
-                new LocalScheduleService(), new RefundCalculator(), null);
+                new LocalScheduleService(), new RefundCalculator(), null, null);
 
         date = LocalDate.now().plusDays(3);
         dayOfWeek = date.getDayOfWeek().getValue();

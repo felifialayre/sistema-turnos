@@ -43,7 +43,7 @@ export interface AppointmentCreatePayload {
   telegramChatId?: number;
   paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
   amountPaid?: number;
-  paymentMethod?: "MERCADO_PAGO" | "TRANSFER" | "CASH";
+  paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
 }
 
 export interface BlockDayPreview {
@@ -129,10 +129,17 @@ export const appointmentsApi = {
     data: {
       paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
       amountPaid?: string | number;
-      paymentMethod?: "MERCADO_PAGO" | "TRANSFER" | "CASH";
+      paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
     },
   ) => api.patch<Appointment>(`/appointments/${id}/payment`, data),
 
   getById: (id: number): Promise<Appointment> => 
     api.get<Appointment>(`/appointments/${id}`),
+
+  confirmTransfer: (id: number) =>
+    api.post<Appointment>(`/appointments/${id}/confirm-transfer`),
+
+  rejectTransfer: (id: number, reason?: string) =>
+    api.post<Appointment>(`/appointments/${id}/reject-transfer`, { reason: reason ?? "" }),
+
 };

@@ -8,7 +8,9 @@ public record NotificationDTO(
     String body,
     LocalDateTime date,
     boolean read,
-    String type
+    String type,
+    Long appointmentId,
+    boolean actionRequired
 ) {
     public static NotificationDTO from(Notification notification) {
         return new NotificationDTO(
@@ -17,7 +19,9 @@ public record NotificationDTO(
             notification.getBody(),
             notification.getCreatedAt(),
             notification.isRead(),
-            notification.getType()
+            notification.getType(),
+            notification.getAppointmentId(),
+            notification.isActionRequired()
         );
     }
 }

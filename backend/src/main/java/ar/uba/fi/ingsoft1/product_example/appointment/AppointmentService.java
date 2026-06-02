@@ -24,6 +24,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
@@ -48,6 +49,8 @@ public class AppointmentService {
     private final ClientCancellationCounterService cancellationCounterService;
     private final LocalScheduleService localScheduleService;
     private final RefundCalculator refundCalculator;
+    private final NotificationService notificationService;
+
 
     private final TelegramBotService telegramBotService;
     @Value("${app.frontend.url:http://localhost:20000}")
@@ -188,16 +191,18 @@ public class AppointmentService {
                 dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), createdManually);
 
-        if (dto.paymentStatus() != null) {
+        boolean isTransfer = "TRANSFER".equalsIgnoreCase(dto.paymentMethod());
+        if (isTransfer) {
+            appointment.setPaymentStatus("PENDING");
+        } else if (dto.paymentStatus() != null) {
             appointment.setPaymentStatus(dto.paymentStatus());
         } else {
             appointment.setPaymentStatus("NONE");
         }
-        
+
         if (dto.amountPaid() != null) {
-            appointment.setAmountPaid(dto.amountPaid());
+            appointment.setAmountPaid(isTransfer ? java.math.BigDecimal.ZERO : dto.amountPaid());
         }
-        
         if (dto.paymentMethod() != null) {
             appointment.setPaymentMethod(dto.paymentMethod());
         }
@@ -205,10 +210,30 @@ public class AppointmentService {
         appointment.setClientTelegramChatId(dto.telegramChatId());
         Appointment savedAppointment = appointmentRepository.save(appointment);
 
-        if (dto.telegramChatId() != null) {
+        String misTurnosLink = frontendUrl + "/mis-turnos";
+
+        if (isTransfer) {
             try {
-                String misTurnosLink = frontendUrl + "/mis-turnos";
-                // String cancelLink = frontendUrl + "/cancelar/" + savedAppointment.getId();
+                java.math.BigDecimal declared = dto.amountPaid() == null ? java.math.BigDecimal.ZERO : dto.amountPaid();
+                notificationService.notifyTransferPending(
+                        provider.getId(),
+                        savedAppointment.getId(),
+                        savedAppointment.getClientName(),
+                        savedAppointment.getClientLastName(),
+                        service.getName(),
+                        savedAppointment.getDate(),
+                        savedAppointment.getStartTime(),
+                        declared
+                );
+            } catch (Exception e) {
+                System.err.println("Error notificando transfer pending al prestador: " + e.getMessage());
+            }
+            if (dto.telegramChatId() != null) {
+                try { telegramBotService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
+                catch (Exception e) { System.err.println("Error TG pending: " + e.getMessage()); }
+            }
+        } else if (dto.telegramChatId() != null) {
+            try {
                 telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
             } catch (Exception e) {
                 System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
@@ -216,6 +241,7 @@ public class AppointmentService {
         }
 
         return AppointmentDTO.from(savedAppointment);
+
     }
 
 
@@ -935,6 +961,71 @@ public class AppointmentService {
                 .getPrincipal();
         return userRepository.findByUsername(userDetails.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+        public AppointmentDTO confirmTransfer(Long id) {
+        User provider = getCurrentUser();
+        Appointment a = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!a.getProvider().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (Boolean.TRUE.equals(a.getCancelled())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno cancelado.");
+        }
+        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
+                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
+        }
+
+        var service = a.getCatalogService();
+        java.math.BigDecimal price = service != null && service.getPrice() != null
+                ? service.getPrice() : java.math.BigDecimal.ZERO;
+        a.setAmountPaid(price);
+        a.setPaymentStatus("FULL_PAID");
+        appointmentRepository.save(a);
+
+        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
+        if (a.getClientTelegramChatId() != null) {
+            try { telegramBotService.sendTransferConfirmedNotice(
+                    a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos"); }
+            catch (Exception e) { System.err.println("Error TG confirm: " + e.getMessage()); }
+        }
+        return AppointmentDTO.from(a);
+    }
+
+    public AppointmentDTO rejectTransfer(Long id, String reason) {
+        User provider = getCurrentUser();
+        Appointment a = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!a.getProvider().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (Boolean.TRUE.equals(a.getCancelled())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno ya cancelado.");
+        }
+        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
+                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
+        }
+        String finalReason = (reason == null || reason.isBlank())
+                ? "Transferencia no recibida" : reason;
+        a.setCancelled(true);
+        a.setCancelledAt(LocalDateTime.now());
+        a.setCancelledBy("PROVIDER");
+        a.setCancellationReason(finalReason);
+        appointmentRepository.save(a);
+
+        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
+        if (a.getClientTelegramChatId() != null) {
+            try {
+                String slug = a.getProvider().getPublicBookingUrl();
+                telegramBotService.sendTransferRejectedNotice(
+                        a.getClientTelegramChatId(), a, finalReason,
+                        slug != null ? slug : frontendUrl);
+            } catch (Exception e) { System.err.println("Error TG reject: " + e.getMessage()); }
+        }
+        return AppointmentDTO.from(a);
     }
 
 }

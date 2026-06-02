@@ -20,9 +20,27 @@ export default function CancellationPolicyNotice({ appointment }: { appointment:
   const isPositive = refundNum >= paidNum && paidNum > 0;
   const isWarning = refundNum > 0 && refundNum < paidNum;
 
-  const bg = isPositive ? "var(--pt-success-light, #d1fae5)" : isWarning ? "var(--pt-warning-light, #fef3c7)" : "var(--pt-danger-light, #fee2e2)";
-  const borderColor = isPositive ? "var(--pt-success, #10b981)" : isWarning ? "var(--pt-warning, #f59e0b)" : "var(--pt-danger, #ef4444)";
-  const titleColor = isPositive ? "#065f46" : isWarning ? "#92400e" : "#991b1b";
+  const bg = isPositive 
+    ? "var(--pt-success-light, #d1fae5)" 
+    : isWarning 
+      ? "var(--pt-warning-light, #fef3c7)" 
+      : "var(--pt-danger-light, #fee2e2)";
+
+  const borderColor = isPositive 
+    ? "var(--pt-success, #10b981)" 
+    : isWarning 
+      ? "var(--pt-warning, #f59e0b)" 
+      : isDanger 
+        ? "var(--pt-danger, #ef4444)" 
+        : "var(--pt-gray-300)";
+
+  const titleColor = isPositive 
+    ? "#065f46" 
+    : isWarning 
+      ? "#92400e" 
+      : isDanger 
+        ? "#991b1b" 
+        : "#374151";
 
   const title = isPositive
     ? "Reembolso completo"
@@ -41,7 +59,7 @@ export default function CancellationPolicyNotice({ appointment }: { appointment:
       <>Pagaste <strong>{formatARS(appointment.amountPaid)}</strong>. Te reembolsamos <strong>{formatARS(preview)}</strong>. El prestador se queda con <strong>{formatARS(lost)}</strong> (seña) por cancelar fuera del plazo de reembolso completo.</>
     );
   } else {
-    // losesAll
+    // losesAll / isDanger
     if (appointment.paymentStatus === "DEPOSIT_PAID" && appointment.depositRefundable === false) {
       message = (
         <>La seña de <strong>{formatARS(appointment.amountPaid)}</strong> no es reembolsable según la política del servicio.</>

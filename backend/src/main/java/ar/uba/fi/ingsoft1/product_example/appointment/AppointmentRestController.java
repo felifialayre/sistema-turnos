@@ -147,4 +147,19 @@ class AppointmentRestController {
         Appointment appointment = appointmentService.getById(id);
         return ResponseEntity.ok(AppointmentDTO.from(appointment));
     }
+
+        @PostMapping("/{id}/confirm-transfer")
+    @Operation(summary = "Provider confirms a pending bank transfer")
+    public AppointmentDTO confirmTransfer(@PathVariable Long id) {
+        return appointmentService.confirmTransfer(id);
+    }
+
+    @PostMapping("/{id}/reject-transfer")
+    @Operation(summary = "Provider rejects a pending bank transfer (cancels appointment)")
+    public AppointmentDTO rejectTransfer(@PathVariable Long id,
+                                         @RequestBody(required = false) java.util.Map<String, String> body) {
+        String reason = body == null ? null : body.get("reason");
+        return appointmentService.rejectTransfer(id, reason);
+    }
+
 }

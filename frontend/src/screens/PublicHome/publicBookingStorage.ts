@@ -32,7 +32,15 @@ export interface PublicBookingDraft {
   telegramChatId?: number;
   holdToken?: string;
   holdExpiresAt?: string;
-  payOption?: "deposit" | "full";
+  payOption?: "deposit" | "full" | "local";
+  paymentReceiptId?: string;
+  paymentReceiptStatus?: "APPROVED" | "REJECTED_INSUFFICIENT_FUNDS" | "REJECTED_OTHER" | "REJECTED_CARD";
+  paymentReceiptAmount?: number;
+  paymentReceiptMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+  paymentCardLast4?: string;
+  paymentCardCvv?: string;
+  paymentReceiptMessage?: string;
+  paymentReceiptCreatedAt?: string;
 }
 
 const KEY = "turnosapp_public_booking_provider";

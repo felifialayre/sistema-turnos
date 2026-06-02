@@ -29,6 +29,7 @@ type PublicProvider = {
   rubro: string;
   publicBookingUrl?: string;
   activeServicesCount: number;
+  transferAlias?: string | null;
   services: ProviderServiceDTO[];
   horarioApertura?: string | null;
   horarioCierre?: string | null;
@@ -71,6 +72,7 @@ export default function PublicHomePage() {
             name: data.name,
             rubro: data.rubro,
             activeServicesCount: data.activeServicesCount,
+            transferAlias: data.transferAlias,
             services: data.services,
           });
           setProvider({
@@ -78,6 +80,7 @@ export default function PublicHomePage() {
             rubro: data.rubro,
             publicBookingUrl: data.publicBookingUrl,
             activeServicesCount: data.activeServicesCount,
+            transferAlias: data.transferAlias,
             services: data.services,
             horarioApertura: data.horarioApertura,
             horarioCierre: data.horarioCierre,
