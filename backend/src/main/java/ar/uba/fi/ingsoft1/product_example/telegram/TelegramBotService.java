@@ -1,16 +1,16 @@
 package ar.uba.fi.ingsoft1.product_example.telegram;
 
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
-
-import java.util.List;
-import java.util.Map;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 
 @Service
 public class TelegramBotService {
@@ -80,6 +80,42 @@ public class TelegramBotService {
         } catch (Exception e) {
             System.err.println("Failed to poll Telegram updates: " + e.getMessage());
         }
+    }
+
+        public boolean sendTransferPendingNotice(Long chatId, Appointment a, String misTurnosLink) {
+        if (chatId == null) return false;
+        String serviceName = a.getCatalogService() != null ? a.getCatalogService().getName() : "Servicio";
+        String msg = String.format(
+                "⏳ *Reserva pendiente de confirmación*\n\n" +
+                "Hola %s, recibimos tu reserva de *%s* para el %s a las %s.\n" +
+                "Elegiste *transferencia bancaria*, así que tu turno queda *pendiente* hasta que el prestador verifique la transferencia.\n\n" +
+                "Podés ver el estado en: %s",
+                a.getClientName(), serviceName, a.getDate(), a.getStartTime(), misTurnosLink);
+        return sendMessage(chatId, msg);
+    }
+
+    public boolean sendTransferConfirmedNotice(Long chatId, Appointment a, String misTurnosLink) {
+        if (chatId == null) return false;
+        String serviceName = a.getCatalogService() != null ? a.getCatalogService().getName() : "Servicio";
+        String msg = String.format(
+                "✅ *¡Reserva confirmada!*\n\n" +
+                "Hola %s, el prestador verificó tu transferencia y *confirmó* tu turno de *%s* para el %s a las %s.\n\n" +
+                "Ya podés descargar el comprobante en: %s",
+                a.getClientName(), serviceName, a.getDate(), a.getStartTime(), misTurnosLink);
+        return sendMessage(chatId, msg);
+    }
+
+    public boolean sendTransferRejectedNotice(Long chatId, Appointment a, String reason, String bookingUrl) {
+        if (chatId == null) return false;
+        String serviceName = a.getCatalogService() != null ? a.getCatalogService().getName() : "Servicio";
+        String msg = String.format(
+                "❌ *Reserva rechazada*\n\n" +
+                "Hola %s, el prestador no recibió la transferencia para tu turno de *%s* del %s a las %s%s.\n\n" +
+                "Podés volver a reservar acá: %s",
+                a.getClientName(), serviceName, a.getDate(), a.getStartTime(),
+                (reason == null || reason.isBlank() ? "" : " (motivo: " + reason + ")"),
+                bookingUrl);
+        return sendMessage(chatId, msg);
     }
 
     // Processes incoming Telegram messages and generates a response
