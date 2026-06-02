@@ -41,17 +41,24 @@ export default function ConfirmationDetailsCard() {
   const payingDeposit = hasDepositConfig && draft.payOption !== "full";
   const amountPaid = payingDeposit ? deposit : total;
 
-  const pagoLabel = hasDepositConfig
-    ? `Seña $${deposit.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
-    : "Al llegar";
-
   const rawMethod = String(draft.paymentReceiptMethod || "").toUpperCase();
+  const isCash = rawMethod.includes("CASH");
+
+  const pagoLabel = isCash
+    ? `Al llegar — $${total.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
+    : hasDepositConfig
+      ? `Seña $${deposit.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
+      : "Al llegar";
 
   let receiptMethodLabel = "No informado";
   let receiptAccentLabel = "No informado";
   let receiptAccentColor = "#6c757d";
 
-  if (rawMethod.includes("TRANSFER")) {
+  if (rawMethod.includes("CASH")) {
+    receiptMethodLabel = "Pago en el local";
+    receiptAccentLabel = "En local";
+    receiptAccentColor = "#856404";
+  } else if (rawMethod.includes("TRANSFER")) {
     receiptMethodLabel = "Transferencia bancaria";
     receiptAccentLabel = "Transferencia";
     receiptAccentColor = "#0d6efd";
@@ -124,63 +131,85 @@ export default function ConfirmationDetailsCard() {
 
     drawField(colXLeft, 50, colW, "Comprobante", draft.paymentReceiptId);
     drawField(colXRight, 50, colW, "Estado", receiptStatusLabel);
-    drawField(colXLeft, 78, colW, "Medio de pago", receiptMethodLabel);
-    drawField(colXRight, 78, colW, "Fecha de pago", paidAt);
-    drawField(colXLeft, 106, colW, "Servicio", serviceLabel);
-    drawField(colXRight, 106, colW, "Profesional", employeeLabel);
-    drawField(colXLeft, 134, colW, "Turno", dateTimeLabel);
-    drawField(colXRight, 134, colW, "Cliente", draft.clientName ?? "No informado");
 
-    doc.setFillColor(225, 245, 238);
-    doc.setDrawColor(185, 226, 214);
-    doc.roundedRect(18, 166, 172, 20, 2, 2, "FD");
-    doc.setTextColor(15, 110, 86);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
+    if (isCash) {
+      drawField(colXLeft, 78, colW, "Servicio", serviceLabel);
+      drawField(colXRight, 78, colW, "Profesional", employeeLabel);
+      drawField(colXLeft, 106, colW, "Turno", dateTimeLabel);
+      drawField(colXRight, 106, colW, "Cliente", draft.clientName ?? "No informado");
 
-    const importeLabelText = payingDeposit ? "Importe de Seña Abonado" : "Importe Total Abonado";
-    doc.text(importeLabelText, 24, 178);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(15);
-    doc.text(`$${receiptAmountStr}`, 184, 178, { align: "right" });
-
-    doc.setFillColor(248, 249, 250);
-    doc.setDrawColor(222, 226, 230);
-    doc.roundedRect(18, 192, 172, 18, 2, 2, "FD");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-
-    if (payingDeposit) {
-      const pendingAmount = total - amountPaid;
+      doc.setFillColor(255, 243, 205);
+      doc.setDrawColor(255, 193, 7);
+      doc.roundedRect(18, 138, 172, 28, 2, 2, "FD");
       doc.setTextColor(133, 100, 4);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text("PAGO AL LLEGAR", 24, 148);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(12);
       doc.text(
-        `AL LLEGAR SE COBRA EL RESTO: $${pendingAmount.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`,
+        `Se abona el total de $${total.toLocaleString("es-AR", { minimumFractionDigits: 2 })} en el local al momento del turno.`,
         24,
-        203,
+        158,
+        { maxWidth: 160 },
       );
     } else {
+      drawField(colXLeft, 78, colW, "Medio de pago", receiptMethodLabel);
+      drawField(colXRight, 78, colW, "Fecha de pago", paidAt);
+      drawField(colXLeft, 106, colW, "Servicio", serviceLabel);
+      drawField(colXRight, 106, colW, "Profesional", employeeLabel);
+      drawField(colXLeft, 134, colW, "Turno", dateTimeLabel);
+      drawField(colXRight, 134, colW, "Cliente", draft.clientName ?? "No informado");
+
+      doc.setFillColor(225, 245, 238);
+      doc.setDrawColor(185, 226, 214);
+      doc.roundedRect(18, 166, 172, 20, 2, 2, "FD");
       doc.setTextColor(15, 110, 86);
-      doc.text("AL LLEGAR NO SE PAGA NADA", 24, 203);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(11);
+      const importeLabelText = payingDeposit ? "Importe de Seña Abonado" : "Importe Total Abonado";
+      doc.text(importeLabelText, 24, 178);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(15);
+      doc.text(`$${receiptAmountStr}`, 184, 178, { align: "right" });
+
+      doc.setFillColor(248, 249, 250);
+      doc.setDrawColor(222, 226, 230);
+      doc.roundedRect(18, 192, 172, 18, 2, 2, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      if (payingDeposit) {
+        const pendingAmount = total - amountPaid;
+        doc.setTextColor(133, 100, 4);
+        doc.text(
+          `AL LLEGAR SE COBRA EL RESTO: $${pendingAmount.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`,
+          24,
+          203,
+        );
+      } else {
+        doc.setTextColor(15, 110, 86);
+        doc.text("AL LLEGAR NO SE PAGA NADA", 24, 203);
+      }
+
+      // Payment method block
+      doc.setFillColor(248, 249, 250);
+      doc.setDrawColor(233, 236, 239);
+      doc.roundedRect(18, 216, 172, 24, 2, 2, "FD");
+      doc.setTextColor(108, 117, 125);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text("MEDIO DE PAGO UTILIZADO", 24, 224);
+      doc.setTextColor(36, 50, 58);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text(receiptMethodLabel, 24, 233);
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(receiptAccentColor);
+      doc.roundedRect(146, 222, 36, 12, 2, 2, "S");
+      doc.setTextColor(receiptAccentColor);
+      doc.setFontSize(10);
+      doc.text(receiptAccentLabel.toUpperCase(), 164, 230, { align: "center" });
     }
-
-    doc.setFillColor(248, 249, 250);
-    doc.setDrawColor(233, 236, 239);
-    doc.roundedRect(18, 216, 172, 24, 2, 2, "FD");
-    doc.setTextColor(108, 117, 125);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.text("MEDIO DE PAGO UTILIZADO", 24, 224);
-    doc.setTextColor(36, 50, 58);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.text(receiptMethodLabel, 24, 233);
-
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(receiptAccentColor);
-    doc.roundedRect(146, 222, 36, 12, 2, 2, "S");
-    doc.setTextColor(receiptAccentColor);
-    doc.setFontSize(10);
-    doc.text(receiptAccentLabel.toUpperCase(), 164, 230, { align: "center" });
 
     doc.setTextColor(102, 117, 127);
     doc.setFont("helvetica", "normal");
@@ -316,24 +345,40 @@ export default function ConfirmationDetailsCard() {
             </div>
           </div>
           <div style={{ padding: 16, display: "grid", gap: 12 }}>
-            <DetailItem label="Estado" value={receiptStatusLabel} accent />
-            <DetailItem label="Medio" value={receiptMethodLabel} />
-            <DetailItem label="Detalle" value={draft.paymentReceiptMessage || "Operación aprobada por la pasarela."} />
-            <DetailItem
-              label="Importe"
-              value={`$${amountPaid.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`}
-            />
-            <DetailItem
-              label="Condición al llegar"
-              value={
-                payingDeposit
-                  ? `Se cobra el resto: $${(total - amountPaid).toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
-                  : "No se paga nada"
-              }
-              accent={!payingDeposit}
-            />
-            <DetailItem label="Referencia" value={draft.paymentReceiptId} />
-            {receiptDateLabel && <DetailItem label="Fecha" value={receiptDateLabel} />}
+            {isCash ? (
+              <div style={{
+                background: "#fff8e1",
+                border: "1px solid #ffe082",
+                borderRadius: 8,
+                padding: "14px 16px",
+                color: "#856404",
+                fontWeight: 600,
+                fontSize: 14,
+              }}>
+                💵 Se abona el total de ${total.toLocaleString("es-AR", { minimumFractionDigits: 2 })} en el local al momento del turno.
+              </div>
+            ) : (
+              <>
+                <DetailItem label="Estado" value={receiptStatusLabel} accent />
+                <DetailItem label="Medio" value={receiptMethodLabel} />
+                <DetailItem label="Detalle" value={draft.paymentReceiptMessage || "Operación aprobada por la pasarela."} />
+                <DetailItem
+                  label="Importe"
+                  value={`$${amountPaid.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`}
+                />
+                <DetailItem
+                  label="Condición al llegar"
+                  value={
+                    payingDeposit
+                      ? `Se cobra el resto: $${(total - amountPaid).toLocaleString("es-AR", { minimumFractionDigits: 2 })}`
+                      : "No se paga nada"
+                  }
+                  accent={!payingDeposit}
+                />
+                <DetailItem label="Referencia" value={draft.paymentReceiptId} />
+                {receiptDateLabel && <DetailItem label="Fecha" value={receiptDateLabel} />}
+              </>
+            )}
           </div>
 
           <div style={{ padding: "0 16px 16px" }}>
