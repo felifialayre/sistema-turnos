@@ -322,6 +322,65 @@ class AppointmentServiceTransferTest {
         assertNotNull(a.getCancelledAt(), "rejectTransfer debe sellar cancelledAt para que la cancelación quede auditable");
     }
 
+    // -------- Hold expirado bloquea la creación de turno (criterio 5 de TIDSG1-374) --------
+
+    @Test
+    void createPublicAppointment_expiredHold_throws410GoneAndDeletesHold() {
+        SlotHold expired = mock(SlotHold.class);
+        when(expired.isActive(org.mockito.ArgumentMatchers.any(java.time.LocalDateTime.class))).thenReturn(false);
+        when(slotHoldRepository.findByToken("expired-token")).thenReturn(Optional.of(expired));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, null, java.time.LocalDate.of(2030, 6, 10), java.time.LocalTime.of(14, 0),
+                "Ana", "Gómez", "ana@mail.com", "11111", null, null, null, null, "TRANSFER", "expired-token");
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "expired-token"));
+        assertEquals(org.springframework.http.HttpStatus.GONE, ex.getStatusCode());
+        verify(slotHoldRepository).delete(expired);
+        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any(Appointment.class));
+    }
+
+    @Test
+    void createPublicAppointment_unknownHoldToken_throws410Gone() {
+        when(slotHoldRepository.findByToken("missing-token")).thenReturn(Optional.empty());
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, null, java.time.LocalDate.of(2030, 6, 10), java.time.LocalTime.of(14, 0),
+                "Ana", "Gómez", "ana@mail.com", "11111", null, null, null, null, "TRANSFER", "missing-token");
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "missing-token"));
+        assertEquals(org.springframework.http.HttpStatus.GONE, ex.getStatusCode());
+        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any(Appointment.class));
+    }
+
+    @Test
+    void createPublicAppointment_holdForDifferentSlot_throws400BadRequest() {
+        SlotHold hold = mock(SlotHold.class);
+        User holdProvider = new User();
+        holdProvider.setId(provider.getId());
+        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService holdService =
+                new ar.uba.fi.ingsoft1.product_example.catalog.CatalogService();
+        holdService.setId(10L);
+        when(hold.isActive(org.mockito.ArgumentMatchers.any(java.time.LocalDateTime.class))).thenReturn(true);
+        when(hold.getProvider()).thenReturn(holdProvider);
+        when(hold.getCatalogService()).thenReturn(holdService);
+        when(hold.getDate()).thenReturn(java.time.LocalDate.of(2030, 6, 10));
+        when(hold.getStartTime()).thenReturn(java.time.LocalTime.of(9, 0));
+        when(slotHoldRepository.findByToken("ok-token")).thenReturn(Optional.of(hold));
+
+        // DTO pide otro horario distinto al del hold (14:00 vs 09:00)
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, null, java.time.LocalDate.of(2030, 6, 10), java.time.LocalTime.of(14, 0),
+                "Ana", "Gómez", "ana@mail.com", "11111", null, null, null, null, "TRANSFER", "ok-token");
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "ok-token"));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(slotHoldRepository, never()).delete(org.mockito.ArgumentMatchers.any());
+    }
+
     // -------- Resiliencia a fallos de Telegram (criterio "no bloquea el flujo principal") --------
 
     @Test
