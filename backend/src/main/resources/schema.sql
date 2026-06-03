@@ -31,3 +31,5 @@ UPDATE appointments SET payment_status = 'NONE' WHERE payment_status IS NULL;
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS amount_paid NUMERIC(12, 2);
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS payment_method VARCHAR(30);
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS mp_payment_id VARCHAR(64);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS action_required BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS appointment_id BIGINT;
