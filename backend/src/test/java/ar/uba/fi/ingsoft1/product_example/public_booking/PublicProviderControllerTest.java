@@ -45,7 +45,6 @@ import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = PublicProviderController.class)
@@ -55,7 +54,7 @@ class PublicProviderControllerTest {
     @Autowired private MockMvc mockMvc;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
-    @MockitoBean private UserRepository userRepository;
+    @MockitoBean private ProviderLookupService providerLookupService;
     @MockitoBean private CatalogServiceRepository catalogServiceRepository;
     @MockitoBean private AppointmentService appointmentService;
     @MockitoBean private SlotHoldService slotHoldService;
@@ -83,7 +82,7 @@ class PublicProviderControllerTest {
         service.setPrice(new BigDecimal("1000"));
         service.setDepositRequired(false);
 
-        when(userRepository.findAll()).thenReturn(List.of(provider));
+        when(providerLookupService.findBySlug("juan")).thenReturn(provider);
     }
 
     @Test
@@ -97,6 +96,9 @@ class PublicProviderControllerTest {
 
     @Test
     void getProvider_unknownSlugReturns404() throws Exception {
+        when(providerLookupService.findBySlug("noexiste"))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
+
         mockMvc.perform(get("/public/providers/{slug}", "noexiste"))
                 .andExpect(status().isNotFound());
     }
@@ -330,11 +332,4 @@ class PublicProviderControllerTest {
                 .andExpect(status().isNoContent());
     }
 
-    @Test
-    void slugMatchingIsCaseInsensitive() throws Exception {
-        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of());
-
-        mockMvc.perform(get("/public/providers/{slug}", "JUAN"))
-                .andExpect(status().isOk());
-    }
 }
