@@ -62,16 +62,8 @@ export default function ProviderHero({ name, rubro, servicesCount, horarioApertu
           </div>
           <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
             <div>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>4.9 ★</div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>valoración</div>
-            </div>
-            <div>
               <div style={{ fontSize: 20, fontWeight: 700 }}>{servicesCount}</div>
               <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>servicios</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>+200</div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)" }}>turnos realizados</div>
             </div>
           </div>
         </div>

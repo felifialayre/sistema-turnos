@@ -15,6 +15,19 @@ interface Props {
 }
 
 export function EmployeeFormModal({ show, editing, form, error, loading, onChange, onClose, onSubmit }: Props) {
+
+  const handleTextChange = (field: "name" | "lastName" | "role", value: string) => {
+    if (/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s'-]*$/.test(value)) {
+      onChange({ ...form, [field]: value });
+    }
+  };
+
+  const handlePhoneChange = (value: string) => {
+    if (/^[0-9+() -]*$/.test(value)) {
+      onChange({ ...form, phone: value });
+    }
+  };
+
   return (
     <Modal show={show} onHide={onClose} centered>
       <Modal.Header closeButton>
@@ -34,7 +47,7 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
                 className="form-control"
                 value={form.name}
                 maxLength={100}
-                onChange={(event) => onChange({ ...form, name: event.target.value })}
+                onChange={(event) => handleTextChange("name", event.target.value)}
               />
             </div>
             <div className="col-6">
@@ -43,7 +56,7 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
                 className="form-control"
                 value={form.lastName}
                 maxLength={100}
-                onChange={(event) => onChange({ ...form, lastName: event.target.value })}
+                onChange={(event) => handleTextChange("lastName", event.target.value)}
               />
             </div>
           </div>
@@ -53,7 +66,7 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
               className="form-control"
               value={form.role || ""}
               maxLength={100}
-              onChange={(event) => onChange({ ...form, role: event.target.value })}
+              onChange={(event) => handleTextChange("role", event.target.value)}
               required
             />
           </div>
@@ -63,9 +76,9 @@ export function EmployeeFormModal({ show, editing, form, error, loading, onChang
               className="form-control"
               type="tel"
               value={form.phone}
-              maxLength={120}
+              maxLength={20} 
               placeholder="+54 11 xxxx xxxx"
-              onChange={(event) => onChange({ ...form, phone: event.target.value })}
+              onChange={(event) => handlePhoneChange(event.target.value)}
             />
           </div>
           <div>

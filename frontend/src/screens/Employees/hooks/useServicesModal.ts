@@ -6,6 +6,22 @@ import type { Employee, EmployeeServiceRemovalImpact, Service } from "@/services
 
 import { getErrorMessage } from "../../../components/EmployeesComponents/utils/utils";
 
+async function fetchAllCatalogServices(): Promise<Service[]> {
+  const pageSize = 100;
+  let page = 0;
+  let totalPages = 1;
+  const collected: Service[] = [];
+
+  while (page < totalPages) {
+    const response = await servicesApi.list(page, pageSize);
+    collected.push(...response.content);
+    totalPages = response.totalPages;
+    page += 1;
+  }
+
+  return collected;
+}
+
 export function useServicesModal() {
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [catalogServices, setCatalogServices] = useState<Service[]>([]);
@@ -23,10 +39,10 @@ export function useServicesModal() {
     setLoading(true);
     setError(null);
 
-    Promise.all([servicesApi.list(), employeesApi.assignedServices(employee.id)])
-      .then(([services, assignedServices]) => {
+    Promise.all([fetchAllCatalogServices(), employeesApi.assignedServices(employee.id)])
+      .then(([allServices, assignedServices]) => {
         setCatalogServices(
-          services
+          allServices
             .filter((service) => service.active)
             .sort((firstService, secondService) => firstService.name.localeCompare(secondService.name)),
         );

@@ -468,6 +468,137 @@ class TelegramBotServiceTest {
         );
     }
 
+    @Test
+    void sendTransferPendingNoticeReturnsFalseAndDoesNotPostWhenChatIdNull() {
+        Appointment appointment = createMockAppointment();
+
+        boolean sent = telegramBotService.sendTransferPendingNotice(null, appointment, "http://localhost:20000/mis-turnos");
+
+        assertFalse(sent);
+        verify(restTemplate, never()).postForObject(anyString(), any(), any());
+    }
+
+    @Test
+    void sendTransferPendingNoticeIncludesServiceDateTimeAndLink() {
+        Appointment appointment = createMockAppointment();
+        when(restTemplate.postForObject(contains("sendMessage"), any(), eq(Map.class)))
+                .thenReturn(Map.of("ok", true));
+
+        telegramBotService.sendTransferPendingNotice(123456L, appointment, "http://localhost:20000/mis-turnos");
+
+        verify(restTemplate).postForObject(
+                contains("sendMessage"),
+                argThat((Map<String, Object> req) -> {
+                    String text = (String) req.get("text");
+                    return req.get("chat_id").equals(123456L)
+                            && text.contains("Corte de pelo")
+                            && text.contains("2026-06-01")
+                            && text.contains("10:00")
+                            && text.contains("http://localhost:20000/mis-turnos")
+                            && text.contains("pendiente");
+                }),
+                eq(Map.class)
+        );
+    }
+
+    @Test
+    void sendTransferConfirmedNoticeReturnsFalseWhenChatIdNull() {
+        Appointment appointment = createMockAppointment();
+
+        boolean sent = telegramBotService.sendTransferConfirmedNotice(null, appointment, "http://localhost:20000/mis-turnos");
+
+        assertFalse(sent);
+        verify(restTemplate, never()).postForObject(anyString(), any(), any());
+    }
+
+    @Test
+    void sendTransferConfirmedNoticeIncludesServiceDateTimeAndMisTurnosLink() {
+        Appointment appointment = createMockAppointment();
+        when(restTemplate.postForObject(contains("sendMessage"), any(), eq(Map.class)))
+                .thenReturn(Map.of("ok", true));
+
+        telegramBotService.sendTransferConfirmedNotice(123456L, appointment, "http://localhost:20000/mis-turnos");
+
+        verify(restTemplate).postForObject(
+                contains("sendMessage"),
+                argThat((Map<String, Object> req) -> {
+                    String text = (String) req.get("text");
+                    return req.get("chat_id").equals(123456L)
+                            && text.contains("Reserva confirmada")
+                            && text.contains("Corte de pelo")
+                            && text.contains("2026-06-01")
+                            && text.contains("10:00")
+                            && text.contains("http://localhost:20000/mis-turnos");
+                }),
+                eq(Map.class)
+        );
+    }
+
+    @Test
+    void sendTransferConfirmedNoticeFallsBackToServicioWhenCatalogServiceNull() {
+        Appointment appointment = createMockAppointment();
+        appointment.setCatalogService(null);
+        when(restTemplate.postForObject(contains("sendMessage"), any(), eq(Map.class)))
+                .thenReturn(Map.of("ok", true));
+
+        telegramBotService.sendTransferConfirmedNotice(123456L, appointment, "http://localhost:20000/mis-turnos");
+
+        verify(restTemplate).postForObject(
+                contains("sendMessage"),
+                argThat((Map<String, Object> req) -> ((String) req.get("text")).contains("Servicio")),
+                eq(Map.class)
+        );
+    }
+
+    @Test
+    void sendTransferRejectedNoticeReturnsFalseWhenChatIdNull() {
+        Appointment appointment = createMockAppointment();
+
+        boolean sent = telegramBotService.sendTransferRejectedNotice(null, appointment, "no encontré", "http://localhost:20000/reservar/x");
+
+        assertFalse(sent);
+        verify(restTemplate, never()).postForObject(anyString(), any(), any());
+    }
+
+    @Test
+    void sendTransferRejectedNoticeIncludesReasonWhenPresent() {
+        Appointment appointment = createMockAppointment();
+        when(restTemplate.postForObject(contains("sendMessage"), any(), eq(Map.class)))
+                .thenReturn(Map.of("ok", true));
+
+        telegramBotService.sendTransferRejectedNotice(123456L, appointment, "no encontré el depósito", "http://localhost:20000/reservar/x");
+
+        verify(restTemplate).postForObject(
+                contains("sendMessage"),
+                argThat((Map<String, Object> req) -> {
+                    String text = (String) req.get("text");
+                    return text.contains("Reserva rechazada")
+                            && text.contains("Corte de pelo")
+                            && text.contains("motivo: no encontré el depósito")
+                            && text.contains("http://localhost:20000/reservar/x");
+                }),
+                eq(Map.class)
+        );
+    }
+
+    @Test
+    void sendTransferRejectedNoticeOmitsReasonWhenBlank() {
+        Appointment appointment = createMockAppointment();
+        when(restTemplate.postForObject(contains("sendMessage"), any(), eq(Map.class)))
+                .thenReturn(Map.of("ok", true));
+
+        telegramBotService.sendTransferRejectedNotice(123456L, appointment, "   ", "http://localhost:20000/reservar/x");
+
+        verify(restTemplate).postForObject(
+                contains("sendMessage"),
+                argThat((Map<String, Object> req) -> {
+                    String text = (String) req.get("text");
+                    return !text.contains("motivo:");
+                }),
+                eq(Map.class)
+        );
+    }
+
     // ==================== HELPER METHODS ====================
 
     private Appointment createMockAppointment() {

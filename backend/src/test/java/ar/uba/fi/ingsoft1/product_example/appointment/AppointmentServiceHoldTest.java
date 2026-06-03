@@ -1,5 +1,31 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.Mock;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
@@ -10,25 +36,6 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentServiceHoldTest {
@@ -56,13 +63,19 @@ class AppointmentServiceHoldTest {
         appointmentService = new AppointmentService(
                 appointmentRepository, blockedDayRepository, blockedTimeRangeRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
-                employeeRepository, availabilityRepository, slotHoldRepository, null);
+                employeeRepository, availabilityRepository, slotHoldRepository, null,
+                new LocalScheduleService(), new RefundCalculator(), null, null);
 
         date = LocalDate.now().plusDays(3);
         dayOfWeek = date.getDayOfWeek().getValue();
 
         provider = new User();
         provider.setId(1L);
+        // Jornada del local full-week para que estos tests no entren en el control nuevo.
+        provider.setDiasAtencion("1,2,3,4,5,6,7");
+        provider.setHorariosPorDia(
+                "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
+              + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
 
         service = new CatalogService();
         service.setId(10L);
@@ -123,7 +136,7 @@ class AppointmentServiceHoldTest {
         });
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
-                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null);
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
         AppointmentDTO result = appointmentService.createPublicAppointment(provider, dto, "tok");
 
@@ -139,7 +152,7 @@ class AppointmentServiceHoldTest {
         when(slotHoldRepository.findByToken("tok")).thenReturn(Optional.of(expired));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
-                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null);
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "tok"));

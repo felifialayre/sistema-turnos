@@ -1,7 +1,9 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "react-bootstrap";
 
+import Pagination from "@/components/Pagination/Pagination";
 import { api } from "@/services/apiClient";
+
 import { EmployeeAvailabilityModal } from "../../components/EmployeesComponents/EmployeeAvailabilityModal";
 import { EmployeeDeleteModal } from "../../components/EmployeesComponents/EmployeeDeleteModal";
 import { EmployeeFormModal } from "../../components/EmployeesComponents/EmployeeFormModal";
@@ -10,19 +12,35 @@ import { EmployeesTable } from "../../components/EmployeesComponents/EmployeesTa
 import { useAvailabilityModal } from "./hooks/useAvailabilityModal";
 import { useEmployees } from "./hooks/useEmployees";
 import { useServicesModal } from "./hooks/useServicesModal";
+import { EmployeeToggleModal } from "../../components/EmployeesComponents/EmployeeToggleModal";
+
+const PAGE_SIZE = 10;
 
 export default function EmployeesPage() {
-  const [localProfile, setLocalProfile] = useState<{ horarioApertura: string | null; horarioCierre: string | null } | null>(null);
+  const [localProfile, setLocalProfile] = useState<{
+    horarioApertura: string | null;
+    horarioCierre: string | null;
+  } | null>(null);
+  const [page, setPage] = useState(0);
 
   useEffect(() => {
-    api.get<{ horarioApertura: string | null; horarioCierre: string | null }>("/profile")
+    api
+      .get<{ horarioApertura: string | null; horarioCierre: string | null }>("/profile")
       .then(setLocalProfile)
       .catch(() => {});
   }, []);
 
-  const employees = useEmployees();
+  const employees = useEmployees(page, PAGE_SIZE);
   const services = useServicesModal();
   const availability = useAvailabilityModal();
+
+  const sorted = employees.sortedItems;
+  const totalPages = Math.ceil(employees.totalItems / PAGE_SIZE);
+  const activeOnPage = employees.items.filter((employee) => employee.active).length;
+
+  useEffect(() => {
+    if (totalPages > 0 && page >= totalPages) setPage(totalPages - 1);
+  }, [page, totalPages]);
 
   return (
     <div className="container-fluid p-0">
@@ -32,8 +50,8 @@ export default function EmployeesPage() {
             Personas que atienden
           </h1>
           <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
-            {employees.items.length} {employees.items.length === 1 ? "persona" : "personas"} ·{" "}
-            {employees.items.filter((employee) => employee.active).length} activos
+            {employees.totalItems} {employees.totalItems === 1 ? "persona" : "personas"} ·{" "}
+            {activeOnPage} {activeOnPage === 1 ? "activo" : "activos"} en esta página
           </p>
         </div>
         <button className="btn-teal" onClick={employees.openCreate}>
@@ -47,7 +65,7 @@ export default function EmployeesPage() {
         </Alert>
       )}
 
-      {employees.items.length === 0 ? (
+      {employees.totalItems === 0 ? (
         <div className="card-soft p-4 text-center">
           <p className="mb-3 text-muted">Todavía no cargaste personas que atiendan.</p>
           <button className="btn-teal" onClick={employees.openCreate}>
@@ -55,15 +73,27 @@ export default function EmployeesPage() {
           </button>
         </div>
       ) : (
-        <EmployeesTable
-          items={employees.sortedItems}
-          loading={employees.loading}
-          onOpenServices={services.open}
-          onOpenAvailability={availability.open}
-          onEdit={employees.openEdit}
-          onDelete={employees.requestDelete}
-          onToggle={employees.toggle}
-        />
+        <>
+          <EmployeesTable
+            items={sorted}
+            loading={employees.loading}
+            onOpenServices={services.open}
+            onOpenAvailability={availability.open}
+            onEdit={employees.openEdit}
+            onDelete={employees.requestDelete}
+            onToggle={employees.requestToggle}
+          />
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={employees.totalItems}
+            pageSize={PAGE_SIZE}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        </>
       )}
 
       <EmployeeDeleteModal
@@ -101,6 +131,15 @@ export default function EmployeesPage() {
         onCancelRemoval={services.cancelRemoval}
         onSave={services.save}
       />
+      
+      <EmployeeToggleModal
+        employee={employees.toggleTarget}
+        impact={employees.toggleImpact}
+        checking={employees.checkingToggle}
+        loading={employees.loading}
+        onConfirm={employees.confirmToggle}
+        onClose={employees.cancelToggle}
+      />
 
       <EmployeeAvailabilityModal
         employee={availability.employee}
@@ -110,11 +149,11 @@ export default function EmployeesPage() {
         checkingImpact={availability.checkingImpact}
         impact={availability.impact}
         error={availability.error}
-        onClose={availability.close}
-        onUpdate={availability.updateConfig}
-        onSave={availability.save}
         apertura={localProfile?.horarioApertura}
         cierre={localProfile?.horarioCierre}
+        onUpdate={availability.updateConfig}
+        onSave={availability.save}
+        onClose={availability.close}
       />
     </div>
   );

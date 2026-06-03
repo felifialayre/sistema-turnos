@@ -1,17 +1,16 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/client")
@@ -19,67 +18,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ClientAppointmentController {
 
-    private final AppointmentRepository appointmentRepository;
-    private final NotificationService notificationService;
+    private final ClientAppointmentService clientAppointmentService;
 
-    @Transactional(readOnly = true)
     @GetMapping("/appointments")
-    public List<AppointmentDTO> getMyAppointments() {
-        String email = getCurrentEmail();
-        return appointmentRepository.findByClientEmailOrderByDateDescStartTimeDesc(email)
-                .stream()
-                .map(AppointmentDTO::from)
-                .toList();
+    public PageResponse<AppointmentDTO> getMyAppointments(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort
+    ) {
+        return clientAppointmentService.getMyAppointments(page, size);
     }
 
-    @Transactional
     @DeleteMapping("/appointments/{id}")
     public ResponseEntity<Void> cancelAppointment(@PathVariable Long id) {
-        String email = getCurrentEmail();
-        Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!email.equalsIgnoreCase(appointment.getClientEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        if (Boolean.TRUE.equals(appointment.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno ya está cancelado.");
-        }
-        appointment.setCancelled(true);
-        appointment.setCancellationReason("Cancelado por el cliente");
-        appointmentRepository.save(appointment);
-
-        notifyProvider(appointment);
-
+        clientAppointmentService.cancelAppointment(id);
         return ResponseEntity.noContent().build();
-    }
-
-    private void notifyProvider(Appointment appointment) {
-        try {
-            Long providerId = appointment.getProvider() != null ? appointment.getProvider().getId() : null;
-            if (providerId == null) {
-                return;
-            }
-            String serviceName = appointment.getCatalogService() != null
-                    ? appointment.getCatalogService().getName()
-                    : null;
-            notificationService.notifyAppointmentCancelledByClient(
-                    providerId,
-                    appointment.getClientName(),
-                    appointment.getClientLastName(),
-                    serviceName,
-                    appointment.getDate(),
-                    appointment.getStartTime()
-            );
-        } catch (Exception e) {
-            System.err.println("Error al notificar la cancelación al prestador: " + e.getMessage());
-        }
-    }
-
-    private String getCurrentEmail() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if (principal instanceof JwtUserDetails jwtUser) {
-            return jwtUser.username();
-        }
-        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
     }
 }

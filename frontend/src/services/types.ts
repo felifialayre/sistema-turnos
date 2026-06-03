@@ -8,6 +8,7 @@ export interface Service {
   depositPercentage: string | null;
   depositRefundable: boolean | null;
   depositAmount: string | null;
+  cancellationWindowHours: number | null;
 }
  
 export interface Employee {
@@ -73,5 +74,7 @@ export interface AppNotification {
   body: string;
   date: string;
   read: boolean;
-  type: "turno" | "cliente" | "sistema";
+  type: "turno" | "cliente" | "sistema" | "transfer_pending";
+  appointmentId?: number | null;
+  actionRequired?: boolean;
 }

@@ -60,6 +60,9 @@ public class User implements UserDetails, UserCredentials {
     @Column(unique = true)
     private String telegramToken;
 
+    @Column
+    private java.time.Instant confirmedAt;
+
     private String telegramBotLink;
     private String publicBookingUrl;
 

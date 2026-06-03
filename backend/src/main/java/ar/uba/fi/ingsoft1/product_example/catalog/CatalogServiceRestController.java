@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,11 +13,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.DeleteMapping;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/catalog-services")
@@ -28,7 +31,18 @@ class CatalogServiceRestController {
     private final CatalogServiceService catalogServiceService;
 
     @GetMapping
-    public List<CatalogServiceDTO> getServices(CatalogServiceSearchDTO filter) {
+    public PageResponse<CatalogServiceDTO> getServices(
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort
+    ) {
+        CatalogServiceSearchDTO filter = new CatalogServiceSearchDTO(
+                Optional.ofNullable(active),
+                page,
+                size,
+                Optional.ofNullable(sort)
+        );
         return catalogServiceService.getServices(filter);
     }
 

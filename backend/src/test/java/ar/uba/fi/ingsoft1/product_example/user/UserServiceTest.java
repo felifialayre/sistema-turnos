@@ -60,7 +60,7 @@ class UserServiceTest {
                 .thenReturn(Optional.of(new User(USERNAME, passwordHash, UserRole.USER)));
 
         userService = new UserService(
-                new JwtService("0".repeat(64), 3_600_000L),
+                new JwtService("0".repeat(64), 3_600_000L, 86_400_000L),
                 passwordEncoder,
                 userRepository,
                 new RefreshTokenService(1L, 20, mock()),
@@ -309,6 +309,74 @@ class UserServiceTest {
         userService.confirmUser(token);
 
         verify(employeeService).activateProviderProfile(user);
+    }
+
+    // -------- Idempotencia del botón de confirmar cuenta (regresión bug e4bf835 + 91e6404) --------
+
+    @Test
+    void confirmUser_successful_setsEnabledTrueAndStampsConfirmedAt() {
+        User user = new User("nuevo@mail.com", passwordHash, UserRole.USER, "Juan", null, "Cliente");
+        user.setEnabled(false);
+        when(userRepository.findByUsername("nuevo@mail.com")).thenReturn(Optional.of(user));
+        JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
+        String token = jwt.createToken(new JwtUserDetails("nuevo@mail.com", UserRole.USER, "Cliente", "Juan"));
+
+        userService.confirmUser(token);
+
+        assertTrue(user.isEnabled(), "el primer click confirma la cuenta y la deja habilitada");
+        assertNotNull(user.getConfirmedAt(), "el primer click sella confirmedAt para invalidar el token a futuros clicks");
+        verify(userRepository, atLeastOnce()).save(user);
+    }
+
+    @Test
+    void confirmUser_secondClickWhenAlreadyEnabled_throws409Conflict() {
+        // Reproduce el escenario del bug reportado: el JWT sigue vivo y el usuario aprieta el botón otra vez.
+        User user = new User("nuevo@mail.com", passwordHash, UserRole.USER, "Juan", null, "Cliente");
+        user.setEnabled(true);
+        when(userRepository.findByUsername("nuevo@mail.com")).thenReturn(Optional.of(user));
+        JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
+        String token = jwt.createToken(new JwtUserDetails("nuevo@mail.com", UserRole.USER, "Cliente", "Juan"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.confirmUser(token));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertTrue(ex.getReason().toLowerCase().contains("ya fue confirmada"));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void confirmUser_secondClickWhenConfirmedAtSet_throws409Conflict() {
+        // Token de un solo uso: incluso si por algún motivo enabled está en false pero confirmedAt está sellado, rechaza.
+        User user = new User("nuevo@mail.com", passwordHash, UserRole.USER, "Juan", null, "Cliente");
+        user.setEnabled(false);
+        user.setConfirmedAt(java.time.Instant.parse("2026-06-01T10:00:00Z"));
+        when(userRepository.findByUsername("nuevo@mail.com")).thenReturn(Optional.of(user));
+        JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
+        String token = jwt.createToken(new JwtUserDetails("nuevo@mail.com", UserRole.USER, "Cliente", "Juan"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.confirmUser(token));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+    }
+
+    @Test
+    void confirmUser_malformedToken_throws401Unauthorized() {
+        // Un token sin estructura JWT válida hace que JwtService.extractVerifiedUserDetails lance 401.
+        // El UserRestController traduce este 401 al redirect ?error=invalid_token en el frontend.
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.confirmUser("not-a-jwt"));
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+    }
+
+    @Test
+    void confirmUser_userNotFoundForTokenUsername_throws404NotFound() {
+        when(userRepository.findByUsername("fantasma@mail.com")).thenReturn(Optional.empty());
+        JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
+        String token = jwt.createToken(new JwtUserDetails("fantasma@mail.com", UserRole.USER, "Cliente", "Nadie"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userService.confirmUser(token));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test

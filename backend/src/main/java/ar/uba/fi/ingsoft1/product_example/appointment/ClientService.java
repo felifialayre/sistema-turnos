@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -26,40 +28,88 @@ public class ClientService {
 
     private final AppointmentRepository appointmentRepository;
     private final UserRepository userRepository;
+    private final ClientCancellationCounterRepository counterRepository;
 
-    /**
-     * Clientes del prestador logueado, derivados de sus turnos.
-     * Se agrupan por email (o por nombre+teléfono si la reserva no tiene email).
-     * Solo se incluyen los que ya tienen al menos una visita real (un turno pasado y no cancelado);
-     * se ordenan por la última visita, de la más reciente a la más vieja.
-     */
-    public List<ClientSummaryDTO> getClients() {
+    public PageResponse<ClientSummaryDTO> getClients(ClientSearchDTO filter) {
         User provider = getCurrentUser();
         LocalDate today = LocalDate.now();
 
-        Map<String, List<Appointment>> grouped = appointmentRepository.findByProvider(provider).stream()
-                .collect(Collectors.groupingBy(ClientService::groupingKey));
-
-        return grouped.values().stream()
+        List<ClientSummaryDTO> allItems = appointmentRepository.findByProvider(provider).stream()
+                .collect(Collectors.groupingBy(ClientService::groupingKey))
+                .values().stream()
                 .map(appointments -> toClientSummary(appointments, today))
-                .filter(client -> client.visits() >= 1) // solo clientes que ya visitaron al menos una vez
+                .filter(client -> client.visits() >= 1)
                 .sorted(Comparator.comparing(
                         ClientService::parseLastVisit,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = filter.page() * filter.size();
+        int endIdx = Math.min(startIdx + filter.size(), allItems.size());
+
+        List<ClientSummaryDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, filter.page(), filter.size(), totalElements);
+    }
+
+    @Transactional(readOnly = true)
+    public ClientCancellationHistoryDTO getCancellationHistory(String clientId) {
+        User provider = getCurrentUser();
+
+        String email = clientId != null && clientId.startsWith("email:")
+                ? clientId.substring("email:".length()).trim().toLowerCase()
+                : (clientId == null ? null : clientId.trim().toLowerCase());
+
+        List<Appointment> cancelled;
+        if (email != null && email.contains("@")) {
+            cancelled = appointmentRepository.findCancellationsByClientEmailAndProvider(email, provider);
+        } else {
+            cancelled = appointmentRepository.findByProvider(provider).stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getCancelled()))
+                    .filter(a -> groupingKey(a).equalsIgnoreCase(clientId))
+                    .sorted(Comparator.comparing(Appointment::getCancelledAt,
+                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .toList();
+        }
+
+        int byClient;
+        int byProvider;
+
+        if (email != null && email.contains("@")) {
+            var counter = counterRepository.findByProviderAndClientEmail(provider, email);
+            if (counter.isPresent()) {
+                byClient   = counter.get().getByClient();
+                byProvider = counter.get().getByProvider();
+            } else {
+                byClient   = (int) cancelled.stream().filter(a -> "CLIENT".equals(a.getCancelledBy())).count();
+                byProvider = (int) cancelled.stream().filter(a -> "PROVIDER".equals(a.getCancelledBy())).count();
+            }
+        } else {
+            byClient   = (int) cancelled.stream().filter(a -> "CLIENT".equals(a.getCancelledBy())).count();
+            byProvider = (int) cancelled.stream().filter(a -> "PROVIDER".equals(a.getCancelledBy())).count();
+        }
+
+        String name = cancelled.isEmpty() ? "" : buildName(cancelled.get(0));
+
+        return new ClientCancellationHistoryDTO(
+                clientId, name, byClient + byProvider, byClient, byProvider,
+                cancelled.stream().map(ClientCancellationDTO::from).toList());
     }
 
     private static ClientSummaryDTO toClientSummary(List<Appointment> appointments, LocalDate today) {
-        // Turno más reciente (cualquiera): de ahí salen nombre, email y teléfono actuales.
         Appointment latest = appointments.stream()
                 .max(Comparator.comparing(Appointment::getDate)
                         .thenComparing(a -> a.getStartTime() == null ? LocalTime.MIN : a.getStartTime()))
                 .orElseThrow();
 
-        // Visitas reales = turnos pasados (fecha anterior a hoy) y no cancelados.
+        LocalTime nowTime = LocalTime.now();
         List<LocalDate> realVisitDates = appointments.stream()
-                .filter(a -> a.getDate() != null && a.getDate().isBefore(today))
+                .filter(a -> a.getDate() != null)
                 .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
+                .filter(a -> a.getDate().isBefore(today)
+                        || (a.getDate().isEqual(today)
+                            && a.getStartTime() != null
+                            && !a.getStartTime().isAfter(nowTime)))
                 .map(Appointment::getDate)
                 .toList();
 
@@ -79,10 +129,7 @@ public class ClientService {
 
     private static String groupingKey(Appointment a) {
         String email = trimToEmpty(a.getClientEmail());
-        if (!email.isBlank()) {
-            return "email:" + email.toLowerCase();
-        }
-        // Walk-in sin email: lo identificamos por nombre + teléfono.
+        if (!email.isBlank()) return "email:" + email.toLowerCase();
         return "anon:" + buildName(a).toLowerCase() + "|" + trimToEmpty(a.getClientPhone());
     }
 
@@ -99,8 +146,8 @@ public class ClientService {
     }
 
     private User getCurrentUser() {
-        JwtUserDetails userDetails = (JwtUserDetails) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
+        JwtUserDetails userDetails = (JwtUserDetails) SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal();
         return userRepository.findByUsername(userDetails.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }

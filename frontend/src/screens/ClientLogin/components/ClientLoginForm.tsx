@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
 import { ApiError } from "@/services/apiClient";
+import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 
 const MAX_ATTEMPTS = 5;
 
@@ -21,7 +22,11 @@ export default function ClientLoginForm() {
     if (!user || user.role !== "USER") return;
     const next = searchParams.get("next");
     if (next) navigate(next, { replace: true });
-    else navigate("/mis-turnos", { replace: true });
+    else {
+      const provider = readPublicBookingProvider();
+      const destination = provider?.slug ? `/p/${provider.slug}` : "/mis-turnos";
+      navigate(destination, { replace: true });
+    }
   }, [navigate, user, searchParams]);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

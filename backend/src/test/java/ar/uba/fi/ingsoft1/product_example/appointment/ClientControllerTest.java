@@ -1,5 +1,9 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,17 +36,17 @@ class ClientControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getClientsAsAdminReturns200WithList() throws Exception {
-        when(clientService.getClients()).thenReturn(List.of(
-                new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 2, "20/05/2026")
-        ));
+        var dto = new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 2, "20/05/2026");
+        var response = new PageResponse<>(List.of(dto), 0, 10, 1L, 1);
+        when(clientService.getClients(org.mockito.ArgumentMatchers.any())).thenReturn(response);
 
         mockMvc.perform(get("/clients").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("Juan Pérez"))
-                .andExpect(jsonPath("$[0].email").value("juan@test.com"))
-                .andExpect(jsonPath("$[0].visits").value(2))
-                .andExpect(jsonPath("$[0].lastVisit").value("20/05/2026"));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Juan Pérez"))
+                .andExpect(jsonPath("$.content[0].email").value("juan@test.com"))
+                .andExpect(jsonPath("$.content[0].visits").value(2))
+                .andExpect(jsonPath("$.content[0].lastVisit").value("20/05/2026"));
     }
 
     @Test
@@ -61,27 +65,88 @@ class ClientControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void adminWithEmptyListReturns200WithEmptyArray() throws Exception {
-        when(clientService.getClients()).thenReturn(List.of());
+        var response = new PageResponse<ClientSummaryDTO>(List.of(), 0, 10, 0L, 0);
+        when(clientService.getClients(org.mockito.ArgumentMatchers.any())).thenReturn(response);
 
         mockMvc.perform(get("/clients").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void responseContainsAllDtoFields() throws Exception {
-        when(clientService.getClients()).thenReturn(List.of(
-                new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 3, "20/05/2026")
-        ));
+        var dto = new ClientSummaryDTO("juan@test.com", "Juan Pérez", "juan@test.com", "111", 3, "20/05/2026");
+        var response = new PageResponse<>(List.of(dto), 0, 10, 1L, 1);
+        when(clientService.getClients(org.mockito.ArgumentMatchers.any())).thenReturn(response);
 
         mockMvc.perform(get("/clients").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").exists())
-                .andExpect(jsonPath("$[0].name").exists())
-                .andExpect(jsonPath("$[0].email").exists())
-                .andExpect(jsonPath("$[0].phone").exists())
-                .andExpect(jsonPath("$[0].visits").exists())
-                .andExpect(jsonPath("$[0].lastVisit").exists());
+                .andExpect(jsonPath("$.content[0].id").exists())
+                .andExpect(jsonPath("$.content[0].name").exists())
+                .andExpect(jsonPath("$.content[0].email").exists())
+                .andExpect(jsonPath("$.content[0].phone").exists())
+                .andExpect(jsonPath("$.content[0].visits").exists())
+                .andExpect(jsonPath("$.content[0].lastVisit").exists());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getCancellationHistoryAsAdminReturns200WithFullShape() throws Exception {
+        var cancellation = new ClientCancellationDTO(
+                10L,
+                LocalDate.of(2026, 5, 20),
+                LocalTime.of(10, 0),
+                LocalTime.of(10, 30),
+                "Corte",
+                "CLIENT",
+                "Se me complicó",
+                LocalDateTime.of(2026, 5, 19, 18, 0));
+        var history = new ClientCancellationHistoryDTO(
+                "juan@test.com", "Juan Pérez", 1, 1, 0, List.of(cancellation));
+        when(clientService.getCancellationHistory("juan@test.com")).thenReturn(history);
+
+        mockMvc.perform(get("/clients/juan@test.com/cancellations")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientId").value("juan@test.com"))
+                .andExpect(jsonPath("$.clientName").value("Juan Pérez"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.byClient").value(1))
+                .andExpect(jsonPath("$.byProvider").value(0))
+                .andExpect(jsonPath("$.cancellations.length()").value(1))
+                .andExpect(jsonPath("$.cancellations[0].appointmentId").value(10))
+                .andExpect(jsonPath("$.cancellations[0].serviceName").value("Corte"))
+                .andExpect(jsonPath("$.cancellations[0].cancelledBy").value("CLIENT"))
+                .andExpect(jsonPath("$.cancellations[0].cancellationReason").value("Se me complicó"));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void getCancellationHistoryWithNoCancellationsReturnsZeroTotalsAndEmptyList() throws Exception {
+        var history = new ClientCancellationHistoryDTO(
+                "nadie@test.com", "", 0, 0, 0, List.of());
+        when(clientService.getCancellationHistory("nadie@test.com")).thenReturn(history);
+
+        mockMvc.perform(get("/clients/nadie@test.com/cancellations")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.cancellations.length()").value(0));
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.USER})
+    void getCancellationHistoryAsRegularUserIsForbidden() throws Exception {
+        mockMvc.perform(get("/clients/juan@test.com/cancellations")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getCancellationHistoryUnauthenticatedReturns401() throws Exception {
+        mockMvc.perform(get("/clients/juan@test.com/cancellations")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
     }
 }

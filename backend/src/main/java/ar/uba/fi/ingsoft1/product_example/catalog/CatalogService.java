@@ -54,6 +54,9 @@ public class CatalogService {
     @Column
     private Boolean depositRefundable;
 
+    @Column
+    private Integer cancellationWindowHours;
+
     @OneToMany(mappedBy = "catalogService", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ScheduleConfig> schedules = new ArrayList<>();
 

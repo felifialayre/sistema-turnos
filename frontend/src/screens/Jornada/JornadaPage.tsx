@@ -4,9 +4,12 @@ import { Alert } from "react-bootstrap";
 import { ScheduleConfig, scheduleApi } from "@/services/scheduleApi";
 import { api } from "@/services/apiClient";
 import { servicesApi, LS_SERVICES_SYNC } from "@/services/servicesApi";
+import { type PageResponse } from "@/services/pagination";
 import type { Service } from "@/services/types";
+import Pagination from "@/components/Pagination/Pagination";
 
 const DAY_LABELS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const PAGE_SIZE = 10;
 
 function generatePreviewSlots(start: string, end: string, duration: number, pause: number) {
   const slots: string[] = [];
@@ -27,8 +30,10 @@ function generatePreviewSlots(start: string, end: string, duration: number, paus
 
 export default function WorkdayPage() {
   const [services, setServices] = useState<Service[]>([]);
+  const [totalServices, setTotalServices] = useState(0);
   const [loadingServices, setLoadingServices] = useState(true);
   const [errorServices, setErrorServices] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
 
@@ -44,16 +49,17 @@ export default function WorkdayPage() {
 
   const loadServices = useCallback(() => {
     servicesApi
-      .list()
-      .then((response) => {
-        setServices(response);
+      .list(page, PAGE_SIZE)
+      .then((response: PageResponse<Service>) => {
+        setServices(response.content);
+        setTotalServices(response.totalElements);
         setLoadingServices(false);
       })
       .catch(() => {
         setErrorServices("Error al cargar los servicios.");
         setLoadingServices(false);
       });
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     loadServices();
@@ -79,6 +85,7 @@ export default function WorkdayPage() {
 
     setSelectedServiceId(id);
     setLoadingSchedule(true);
+    setConfigs([]);
     setError(null);
     setSuccess(false);
 
@@ -86,28 +93,15 @@ export default function WorkdayPage() {
       .getByService(id)
       .then((response) => {
         const adjusted = response.map((config) => {
-          const diaApertura = horariosPorDia?.[config.dayOfWeek]?.apertura ?? apertura;
-          const diaCierre   = horariosPorDia?.[config.dayOfWeek]?.cierre   ?? cierre;
-          let { startTime, endTime } = config;
-          if (diaApertura && startTime.slice(0, 5) < diaApertura) startTime = diaApertura + ":00";
-          if (diaCierre   && endTime.slice(0, 5)   > diaCierre)   endTime   = diaCierre   + ":00";
-          if (endTime <= startTime) endTime = startTime;
-          return { ...config, startTime, endTime };
+          return config;
         });
         setConfigs(adjusted);
-        setLoadingSchedule(false);
       })
-      .catch(() => {
-        setError("Error al cargar la jornada de este servicio.");
-        setLoadingSchedule(false);
-      });
+      .catch(() => setError("Error al cargar los horarios."))
+      .finally(() => setLoadingSchedule(false));
   };
 
-  const handleChange = (
-    dayOfWeek: number,
-    field: keyof ScheduleConfig,
-    value: ScheduleConfig[keyof ScheduleConfig],
-  ) => {
+  const handleChange = (dayOfWeek: number, field: string, value: string | number | boolean) => {
     setConfigs((previousConfigs) =>
       previousConfigs.map((config) => (config.dayOfWeek === dayOfWeek ? { ...config, [field]: value } : config)),
     );
@@ -118,35 +112,30 @@ export default function WorkdayPage() {
     setSaving(true);
     setError(null);
     setSuccess(false);
-
     try {
-      const valid = configs.every((config) => {
-        if (!config.active) return true;
-        if (config.endTime <= config.startTime) return false;
-        return true;
-      });
-      if (!valid) throw new Error("La hora de fin debe ser posterior a la de inicio en los días activos.");
-
       const updated = await scheduleApi.updateAll(selectedServiceId, configs);
       setConfigs(updated);
       setSuccess(true);
-      
-      localStorage.setItem(LS_SERVICES_SYNC, Date.now().toString()); 
-      
       setTimeout(() => setSuccess(false), 3000);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Error al guardar");
+    } catch {
+      setError("Error al guardar los horarios.");
     } finally {
       setSaving(false);
     }
   };
 
   if (loadingServices) return <div className="p-4">Cargando datos...</div>;
-  
+
   const sortedServices = [...services].sort((firstService, secondService) => {
     if (firstService.active !== secondService.active) return firstService.active ? -1 : 1;
     return firstService.name.localeCompare(secondService.name);
   });
+
+  const totalPages = Math.ceil(totalServices / PAGE_SIZE);
+  const pagedServices = sortedServices;
+
+  const selectedOnCurrentPage = pagedServices.some((s) => s.id === selectedServiceId);
+  const selectedService = selectedServiceId ? services.find((s) => s.id === selectedServiceId) : null;
 
   return (
     <div className="container-fluid p-0">
@@ -174,232 +163,303 @@ export default function WorkdayPage() {
         </div>
       ) : (
         <div className="d-flex flex-column gap-3">
-          {sortedServices.map((service) => (
+          {selectedService && !selectedOnCurrentPage && (
+            <div key={`pinned-${selectedService.id}`} className="card-soft overflow-hidden" style={{ padding: 0, outline: "2px solid var(--teal-400)" }}>
+              <ServiceRow
+                service={selectedService}
+                selected
+                configs={configs}
+                loadingSchedule={loadingSchedule}
+                error={error}
+                success={success}
+                saving={saving}
+                apertura={apertura}
+                cierre={cierre}
+                diasHabilitados={diasHabilitados}
+                horariosPorDia={horariosPorDia}
+                onSelect={handleSelectService}
+                onChange={handleChange}
+                onSave={handleSave}
+              />
+            </div>
+          )}
+
+          {pagedServices.map((service) => (
             <div key={service.id} className="card-soft overflow-hidden" style={{ padding: 0 }}>
-              <div
-                className="p-3 d-flex justify-content-between align-items-center"
-                style={{
-                  cursor: "pointer",
-                  background: selectedServiceId === service.id ? "var(--teal-50)" : "transparent",
-                  transition: "background 0.2s",
-                }}
-                onClick={() => handleSelectService(service.id)}
-              >
-                <div style={{ opacity: service.active ? 1 : 0.6 }}>
-                  <div className="fw-bold" style={{ color: "var(--navy-900)", fontSize: 16 }}>
-                    {service.name}
-                  </div>
-                  <div style={{ fontSize: 13, color: "var(--gray-600)" }}>
-                    {service.durationMinutes} min · ${service.price.toLocaleString("es-AR")}
-                  </div>
-                </div>
-                <div className="d-flex align-items-center gap-3">
-                  <span className={`chip ${service.active ? "" : "chip-muted"}`}>{service.active ? "Activo" : "Inactivo"}</span>
-                  <span
-                    style={{
-                      color: "var(--gray-400)",
-                      transform: selectedServiceId === service.id ? "rotate(180deg)" : "rotate(0deg)",
-                      transition: "transform 0.2s",
-                    }}
-                  >
-                    ▼
-                  </span>
-                </div>
-              </div>
-
-              {selectedServiceId === service.id && (
-                <div className="p-4 border-top" style={{ background: "#fff" }}>
-                  {loadingSchedule ? (
-                    <div className="text-center p-3" style={{ color: "var(--gray-400)" }}>
-                      Cargando horarios...
-                    </div>
-                  ) : (
-                    <>
-                      <div className="d-flex justify-content-between align-items-center mb-4">
-                        <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
-                          Horarios para {service.name}
-                        </h5>
-                        <button className="btn-teal" onClick={handleSave} disabled={saving}>
-                          {saving ? "Guardando..." : "Guardar cambios"}
-                        </button>
-                      </div>
-
-                      {error && <Alert variant="danger">{error}</Alert>}
-                      {success && <Alert variant="success">¡Jornada guardada con éxito!</Alert>}
-                      {(apertura || diasHabilitados || horariosPorDia) && (
-                        <div className="alert alert-info d-flex align-items-center gap-2 py-2 mb-3" style={{ fontSize: 13 }}>
-                          <span>ℹ️</span>
-                          <span>
-                            {horariosPorDia
-                              ? <>Horario del local configurado por día. Los días sin configurar están deshabilitados.</>
-                              : <>Horario del local: <strong>{apertura ?? "–"} – {cierre ?? "–"}</strong></>
-                            }
-                            {diasHabilitados && (
-                              <> · Días habilitados: <strong>{diasHabilitados.map(d => ["","Lu","Ma","Mi","Ju","Vi","Sa","Do"][d]).join(", ")}</strong></>
-                            )}
-                          </span>
-                        </div>
-                      )}
-
-                      <div>
-                        {configs.map((config) => {
-                          const slots = config.active
-                            ? generatePreviewSlots(
-                                config.startTime,
-                                config.endTime,
-                                config.slotDurationMinutes,
-                                config.pauseMinutes,
-                              )
-                            : [];
-                          return (
-                            <div key={config.dayOfWeek} className="row align-items-center mb-4 pb-4 border-bottom">
-                              <div className="col-12 col-md-2 mb-2 mb-md-0">
-                                <div className="form-check form-switch d-flex align-items-center gap-2">
-                                  <input
-                                    className="form-check-input mt-0"
-                                    type="checkbox"
-                                    role="switch"
-                                    checked={config.active}
-                                    disabled={diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek)}
-                                    title={diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek) ? "Este día no está habilitado en el perfil del local" : undefined}
-                                    onChange={(event) => handleChange(config.dayOfWeek, "active", event.target.checked)}
-                                  />
-                                  <label
-                                    className="form-check-label fw-medium"
-                                    style={{ opacity: config.active && (diasHabilitados === null || diasHabilitados.includes(config.dayOfWeek)) ? 1 : 0.4 }}
-                                  >
-                                    {DAY_LABELS[config.dayOfWeek]}
-                                    {diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek) && (
-                                      <span style={{ marginLeft: 4, fontSize: 11, color: "var(--gray-400)" }}>🚫</span>
-                                    )}
-                                  </label>
-                                </div>
-                              </div>
-
-                              <div
-                                className="col-12 col-md-10"
-                                style={{
-                                  opacity: config.active ? 1 : 0.4,
-                                  pointerEvents: config.active ? "auto" : "none",
-                                }}
-                              >
-                                <div className="row g-2 align-items-start">
-                                  <div className="col-6 col-sm-auto">
-                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio</label>
-                                    {(() => {
-                                      const diaApertura = horariosPorDia?.[config.dayOfWeek]?.apertura ?? apertura;
-                                      const fueraDeRango = diaApertura && config.startTime.slice(0, 5) < diaApertura;
-                                      return (
-                                        <>
-                                          <input
-                                            type="time"
-                                            className="form-control"
-                                            value={config.startTime.slice(0, 5)}
-                                            style={{
-                                              borderColor: fueraDeRango ? "#dc3545" : undefined,
-                                              boxShadow: fueraDeRango ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
-                                            }}
-                                            onChange={(event) => handleChange(config.dayOfWeek, "startTime", event.target.value + ":00")}
-                                          />
-                                          <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
-                                            {fueraDeRango ? `Mínimo ${diaApertura}` : ""}
-                                          </div>
-                                        </>
-                                      );
-                                    })()}
-                                  </div>
-                                  <div className="col-6 col-sm-auto">
-                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin</label>
-                                    {(() => {
-                                      const diaCierre = horariosPorDia?.[config.dayOfWeek]?.cierre ?? cierre;
-                                      const superaCierre = diaCierre && config.endTime.slice(0, 5) > diaCierre;
-                                      const antesDeInicio = config.endTime.slice(0, 5) <= config.startTime.slice(0, 5);
-                                      return (
-                                        <>
-                                          <input
-                                            type="time"
-                                            className="form-control"
-                                            value={config.endTime.slice(0, 5)}
-                                            style={{
-                                              borderColor: superaCierre || antesDeInicio ? "#dc3545" : undefined,
-                                              boxShadow: superaCierre || antesDeInicio ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
-                                            }}
-                                            onChange={(event) => handleChange(config.dayOfWeek, "endTime", event.target.value + ":00")}
-                                          />
-                                          <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
-                                            {superaCierre
-                                              ? `Máximo ${diaCierre}`
-                                              : antesDeInicio
-                                              ? "Debe ser posterior al inicio"
-                                              : ""}
-                                          </div>
-                                        </>
-                                      );
-                                    })()}
-                                  </div>
-                                  <div className="col-6 col-sm-auto">
-                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Duración turno</label>
-                                    <select
-                                      className="form-select"
-                                      value={config.slotDurationMinutes}
-                                      onChange={(event) =>
-                                        handleChange(config.dayOfWeek, "slotDurationMinutes", Number(event.target.value))
-                                      }
-                                    >
-                                      <option value={30}>30 min</option>
-                                      <option value={45}>45 min</option>
-                                      <option value={60}>60 min</option>
-                                    </select>
-                                    <div style={{ minHeight: 16 }} />
-                                  </div>
-                                  <div className="col-6 col-sm-auto">
-                                    <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Pausa</label>
-                                    <select
-                                      className="form-select"
-                                      value={config.pauseMinutes}
-                                      onChange={(event) =>
-                                        handleChange(config.dayOfWeek, "pauseMinutes", Number(event.target.value))
-                                      }
-                                    >
-                                      <option value={0}>Sin pausa</option>
-                                      <option value={5}>5 min</option>
-                                      <option value={10}>10 min</option>
-                                      <option value={15}>15 min</option>
-                                    </select>
-                                    <div style={{ minHeight: 16 }} />
-                                  </div>
-                                </div>
-                                {config.active && (
-                                  <div className="mt-3">
-                                    <div style={{ fontSize: 12, color: "var(--gray-600)", marginBottom: 8 }}>
-                                      Preview de turnos ({slots.length}):
-                                    </div>
-                                    <div className="d-flex flex-wrap gap-2">
-                                      {slots.length > 0 ? (
-                                        slots.map((slot) => (
-                                          <span key={slot} className="chip">
-                                            {slot}
-                                          </span>
-                                        ))
-                                      ) : (
-                                        <span className="chip chip-error">Rango inválido</span>
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
+              <ServiceRow
+                service={service}
+                selected={selectedServiceId === service.id}
+                configs={selectedServiceId === service.id ? configs : []}
+                loadingSchedule={selectedServiceId === service.id ? loadingSchedule : false}
+                error={selectedServiceId === service.id ? error : null}
+                success={selectedServiceId === service.id ? success : false}
+                saving={selectedServiceId === service.id ? saving : false}
+                apertura={apertura}
+                cierre={cierre}
+                diasHabilitados={diasHabilitados}
+                horariosPorDia={horariosPorDia}
+                onSelect={handleSelectService}
+                onChange={handleChange}
+                onSave={handleSave}
+              />
             </div>
           ))}
+
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalServices}
+            pageSize={PAGE_SIZE}
+            onPageChange={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
         </div>
       )}
     </div>
+  );
+}
+
+interface ServiceRowProps {
+  service: Service;
+  selected: boolean;
+  configs: ScheduleConfig[];
+  loadingSchedule: boolean;
+  error: string | null;
+  success: boolean;
+  saving: boolean;
+  apertura: string | null;
+  cierre: string | null;
+  diasHabilitados: number[] | null;
+  horariosPorDia: Record<number, { apertura: string; cierre: string }> | null;
+  onSelect: (id: string) => void;
+  onChange: (dayOfWeek: number, field: string, value: string | number | boolean) => void;
+  onSave: () => void;
+}
+
+function ServiceRow({
+  service, selected, configs, loadingSchedule, error, success, saving,
+  apertura, cierre, diasHabilitados, horariosPorDia, onSelect, onChange, onSave,
+}: ServiceRowProps) {
+  return (
+    <>
+      <div
+        className="p-3 d-flex justify-content-between align-items-center"
+        style={{
+          cursor: "pointer",
+          background: selected ? "var(--teal-50)" : "transparent",
+          transition: "background 0.2s",
+        }}
+        onClick={() => onSelect(service.id)}
+      >
+        <div style={{ opacity: service.active ? 1 : 0.6 }}>
+          <div className="fw-bold" style={{ color: "var(--navy-900)", fontSize: 16 }}>
+            {service.name}
+          </div>
+          <div style={{ fontSize: 13, color: "var(--gray-600)" }}>
+            {service.durationMinutes} min · ${service.price.toLocaleString("es-AR")}
+          </div>
+        </div>
+        <div className="d-flex align-items-center gap-3">
+          <span className={`chip ${service.active ? "" : "chip-muted"}`}>{service.active ? "Activo" : "Inactivo"}</span>
+          <span
+            style={{
+              color: "var(--gray-400)",
+              transform: selected ? "rotate(180deg)" : "rotate(0deg)",
+              transition: "transform 0.2s",
+            }}
+          >
+            ▼
+          </span>
+        </div>
+      </div>
+
+      {selected && (
+        <div className="p-4 border-top" style={{ background: "#fff" }}>
+          {loadingSchedule ? (
+            <div className="text-center p-3" style={{ color: "var(--gray-400)" }}>
+              Cargando horarios...
+            </div>
+          ) : (
+            <>
+              <div className="d-flex justify-content-between align-items-center mb-4">
+                <h5 className="mb-0 fw-bold" style={{ color: "var(--navy-900)" }}>
+                  Horarios para {service.name}
+                </h5>
+                <button className="btn-teal" onClick={onSave} disabled={saving}>
+                  {saving ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </div>
+
+              {error && <Alert variant="danger">{error}</Alert>}
+              {success && <Alert variant="success">¡Jornada guardada con éxito!</Alert>}
+              {(apertura || diasHabilitados || horariosPorDia) && (
+                <div className="alert alert-info d-flex align-items-center gap-2 py-2 mb-3" style={{ fontSize: 13 }}>
+                  <span>ℹ️</span>
+                  <span>
+                    {horariosPorDia
+                      ? <>Horario del local configurado por día. Los días sin configurar están deshabilitados.</>
+                      : <>Horario del local: <strong>{apertura ?? "–"} – {cierre ?? "–"}</strong></>
+                    }
+                    {diasHabilitados && (
+                      <> · Días habilitados: <strong>{diasHabilitados.map(d => ["","Lu","Ma","Mi","Ju","Vi","Sa","Do"][d]).join(", ")}</strong></>
+                    )}
+                  </span>
+                </div>
+              )}
+
+              <div>
+                {configs.map((config) => {
+                  const slots = config.active
+                    ? generatePreviewSlots(
+                        config.startTime,
+                        config.endTime,
+                        config.slotDurationMinutes,
+                        config.pauseMinutes,
+                      )
+                    : [];
+                  return (
+                    <div key={config.dayOfWeek} className="row align-items-center mb-4 pb-4 border-bottom">
+                      <div className="col-12 col-md-2 mb-2 mb-md-0">
+                        <div className="form-check form-switch d-flex align-items-center gap-2">
+                          <input
+                            className="form-check-input mt-0"
+                            type="checkbox"
+                            role="switch"
+                            checked={config.active}
+                            disabled={diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek)}
+                            title={diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek) ? "Este día no está habilitado en el perfil del local" : undefined}
+                            onChange={(event) => onChange(config.dayOfWeek, "active", event.target.checked)}
+                          />
+                          <label
+                            className="form-check-label fw-medium"
+                            style={{ opacity: config.active && (diasHabilitados === null || diasHabilitados.includes(config.dayOfWeek)) ? 1 : 0.4 }}
+                          >
+                            {DAY_LABELS[config.dayOfWeek]}
+                            {diasHabilitados !== null && !diasHabilitados.includes(config.dayOfWeek) && (
+                              <span style={{ marginLeft: 4, fontSize: 11, color: "var(--gray-400)" }}>🚫</span>
+                            )}
+                          </label>
+                        </div>
+                      </div>
+
+                      <div
+                        className="col-12 col-md-10"
+                        style={{
+                          opacity: config.active ? 1 : 0.4,
+                          pointerEvents: config.active ? "auto" : "none",
+                        }}
+                      >
+                        <div className="row g-2 align-items-start">
+                          <div className="col-6 col-sm-auto">
+                            <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Inicio</label>
+                            {(() => {
+                              const diaApertura = horariosPorDia?.[config.dayOfWeek]?.apertura ?? apertura;
+                              const fueraDeRango = diaApertura && config.startTime.slice(0, 5) < diaApertura;
+                              return (
+                                <>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={config.startTime.slice(0, 5)}
+                                    style={{
+                                      borderColor: fueraDeRango ? "#dc3545" : undefined,
+                                      boxShadow: fueraDeRango ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
+                                    }}
+                                    onChange={(event) => onChange(config.dayOfWeek, "startTime", event.target.value + ":00")}
+                                  />
+                                  <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
+                                    {fueraDeRango ? `Mínimo ${diaApertura}` : ""}
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </div>
+                          <div className="col-6 col-sm-auto">
+                            <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Fin</label>
+                            {(() => {
+                              const diaCierre = horariosPorDia?.[config.dayOfWeek]?.cierre ?? cierre;
+                              const superaCierre = diaCierre && config.endTime.slice(0, 5) > diaCierre;
+                              const antesDeInicio = config.endTime.slice(0, 5) <= config.startTime.slice(0, 5);
+                              return (
+                                <>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={config.endTime.slice(0, 5)}
+                                    style={{
+                                      borderColor: superaCierre || antesDeInicio ? "#dc3545" : undefined,
+                                      boxShadow: superaCierre || antesDeInicio ? "0 0 0 2px rgba(220,53,69,.15)" : undefined,
+                                    }}
+                                    onChange={(event) => onChange(config.dayOfWeek, "endTime", event.target.value + ":00")}
+                                  />
+                                  <div style={{ fontSize: 11, color: "#dc3545", marginTop: 3, minHeight: 16 }}>
+                                    {superaCierre
+                                      ? `Máximo ${diaCierre}`
+                                      : antesDeInicio
+                                      ? "Debe ser posterior al inicio"
+                                      : ""}
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </div>
+                          <div className="col-6 col-sm-auto">
+                            <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Duración turno</label>
+                            <select
+                              className="form-select"
+                              value={config.slotDurationMinutes}
+                              onChange={(event) => onChange(config.dayOfWeek, "slotDurationMinutes", Number(event.target.value))}
+                            >
+                              <option value={30}>30 min</option>
+                              <option value={45}>45 min</option>
+                              <option value={60}>60 min</option>
+                            </select>
+                            <div style={{ minHeight: 16 }} />
+                          </div>
+                          <div className="col-6 col-sm-auto">
+                            <label style={{ fontSize: 12, color: "var(--gray-600)" }}>Pausa</label>
+                            <select
+                              className="form-select"
+                              value={config.pauseMinutes}
+                              onChange={(event) => onChange(config.dayOfWeek, "pauseMinutes", Number(event.target.value))}
+                            >
+                              <option value={0}>Sin pausa</option>
+                              <option value={5}>5 min</option>
+                              <option value={10}>10 min</option>
+                              <option value={15}>15 min</option>
+                            </select>
+                            <div style={{ minHeight: 16 }} />
+                          </div>
+                        </div>
+                        {config.active && (
+                          <div className="mt-3">
+                            <div style={{ fontSize: 12, color: "var(--gray-600)", marginBottom: 8 }}>
+                              Preview de turnos ({slots.length}):
+                            </div>
+                            <div className="d-flex flex-wrap gap-2">
+                              {slots.length > 0 ? (
+                                slots.map((slot) => (
+                                  <span key={slot} className="chip">
+                                    {slot}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="chip chip-error">Rango inválido</span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </>
   );
 }

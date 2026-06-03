@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -50,7 +51,8 @@ class AppointmentRestControllerTest {
         AppointmentDTO resultDto = new AppointmentDTO(
                 1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10),
                 LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente de prueba", null,
-                "cliente@mail.com", null, null, true, false, null, null, false, null, null
+                "cliente@mail.com", null, null, true, false, null, null, false, null, null,
+                null, null, null, null, null, null, null
         );
 
         when(appointmentService.createAppointment(any(AppointmentCreateDTO.class))).thenReturn(resultDto);
@@ -97,7 +99,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void getByDateReturns200WithList() throws Exception {
-        AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true, false, null, null, false, null, null);
+        AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true, false, null, null, false, null, null, null, null, null, null, null, null, null);
         when(appointmentService.getAppointmentsByDate(LocalDate.of(2025, 10, 10))).thenReturn(List.of(resultDto));
 
         mockMvc.perform(get("/appointments")
@@ -347,5 +349,153 @@ class AppointmentRestControllerTest {
 
         mockMvc.perform(delete("/appointments/{id}", 99L))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void confirmTransferReturns200WithUpdatedAppointment() throws Exception {
+        AppointmentDTO confirmed = new AppointmentDTO(
+                7L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, false, false, null, null, false, null,
+                null, null, null, null, null, null, null, null
+        );
+        when(appointmentService.confirmTransfer(7L)).thenReturn(confirmed);
+
+        mockMvc.perform(post("/appointments/7/confirm-transfer"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.clientName").value("Ana"));
+        verify(appointmentService).confirmTransfer(7L);
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void confirmTransferOnAnotherProvidersAppointmentReturns403() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+                .when(appointmentService).confirmTransfer(7L);
+
+        mockMvc.perform(post("/appointments/7/confirm-transfer"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void confirmTransferUnauthenticatedReturns401() throws Exception {
+        mockMvc.perform(post("/appointments/7/confirm-transfer"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectTransferReturns200AndForwardsReason() throws Exception {
+        AppointmentDTO rejected = new AppointmentDTO(
+                7L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, true, false, null, null, false, null,
+                null, null, null, null, null, null, null, null
+        );
+        when(appointmentService.rejectTransfer(eq(7L), eq("no encontré el depósito")))
+                .thenReturn(rejected);
+
+        mockMvc.perform(post("/appointments/7/reject-transfer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\": \"no encontré el depósito\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7));
+        verify(appointmentService).rejectTransfer(7L, "no encontré el depósito");
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectTransferWithoutBodyForwardsNullReason() throws Exception {
+        AppointmentDTO rejected = new AppointmentDTO(
+                7L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, true, false, null, null, false, null,
+                null, null, null, null, null, null, null, null
+        );
+        when(appointmentService.rejectTransfer(eq(7L), isNull())).thenReturn(rejected);
+
+        mockMvc.perform(post("/appointments/7/reject-transfer"))
+                .andExpect(status().isOk());
+        verify(appointmentService).rejectTransfer(7L, null);
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void updatePaymentReturns200WithUpdatedDto() throws Exception {
+        AppointmentDTO updated = new AppointmentDTO(
+                5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
+                "ana@mail.com", null, null, false, false, null, null, false, null, null,
+                "FULL_PAID", "1500", "0", "TRANSFER", null, null, null
+        );
+        when(appointmentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
+                .thenReturn(updated);
+
+        mockMvc.perform(patch("/appointments/5/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"paymentStatus": "FULL_PAID", "amountPaid": 1500, "paymentMethod": "TRANSFER"}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("FULL_PAID"))
+                .andExpect(jsonPath("$.amountPaid").value("1500"))
+                .andExpect(jsonPath("$.amountRemaining").value("0"))
+                .andExpect(jsonPath("$.paymentMethod").value("TRANSFER"));
+    }
+
+    @Test
+    void updatePaymentUnauthenticatedReturns401() throws Exception {
+        mockMvc.perform(patch("/appointments/5/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"paymentStatus": "FULL_PAID"}
+                            """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void updatePaymentOnNonExistentAppointmentReturns404() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: 999"))
+                .when(appointmentService).updatePayment(eq(999L), any(AppointmentPaymentUpdateDTO.class));
+
+        mockMvc.perform(patch("/appointments/999/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"paymentStatus": "FULL_PAID"}
+                            """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void updatePaymentWithEmptyBodyReturns200_dtoFieldsAllNull() throws Exception {
+        AppointmentDTO unchanged = new AppointmentDTO(
+                5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
+                LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", null,
+                "ana@mail.com", null, null, false, false, null, null, false, null, null,
+                "NONE", "0", null, null, null, null, null
+        );
+        when(appointmentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
+                .thenReturn(unchanged);
+
+        mockMvc.perform(patch("/appointments/5/payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = {UserRole.Fields.ADMIN})
+    void rejectTransferOnNonPendingReturns409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia."))
+                .when(appointmentService).rejectTransfer(eq(7L), org.mockito.ArgumentMatchers.anyString());
+
+        mockMvc.perform(post("/appointments/7/reject-transfer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\": \"x\"}"))
+                .andExpect(status().isConflict());
     }
 }

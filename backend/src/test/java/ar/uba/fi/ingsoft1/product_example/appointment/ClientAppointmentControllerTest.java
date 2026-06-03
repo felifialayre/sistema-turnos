@@ -40,12 +40,13 @@ import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = ClientAppointmentController.class)
-@Import({SecurityConfig.class, JwtService.class})
+@Import({SecurityConfig.class, JwtService.class, ClientAppointmentService.class, RefundCalculator.class})
 class ClientAppointmentControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private AppointmentRepository appointmentRepository;
     @MockitoBean private NotificationService notificationService;
+    @MockitoBean private ClientCancellationCounterService cancellationCounterService;
 
     private static final String CLIENT_EMAIL = "cliente@test.com";
     private static final Long PROVIDER_ID = 100L;
@@ -89,8 +90,8 @@ class ClientAppointmentControllerTest {
 
         mockMvc.perform(get("/client/appointments").with(jwtUser()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].clientEmail").value(CLIENT_EMAIL));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].clientEmail").value(CLIENT_EMAIL));
     }
 
     @Test
@@ -154,8 +155,8 @@ class ClientAppointmentControllerTest {
 
         mockMvc.perform(get("/client/appointments").with(jwtUser()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(2))
-                .andExpect(jsonPath("$[1].id").value(1));
+                .andExpect(jsonPath("$.content[0].id").value(2))
+                .andExpect(jsonPath("$.content[1].id").value(1));
     }
 
     @Test

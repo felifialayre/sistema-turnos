@@ -12,7 +12,8 @@ public record CatalogServiceDTO(
         Boolean depositRequired,
         String depositPercentage,
         Boolean depositRefundable,
-        String depositAmount
+        String depositAmount,
+        Integer cancellationWindowHours
 ) {
     public CatalogServiceDTO(CatalogService service) {
         this(
@@ -24,7 +25,8 @@ public record CatalogServiceDTO(
                 service.getDepositRequired(),
                 service.getDepositPercentage() != null ? service.getDepositPercentage().toPlainString() : null,
                 service.getDepositRefundable(),
-                computeDepositAmount(service)
+                computeDepositAmount(service),
+                service.getCancellationWindowHours()
         );
     }
 

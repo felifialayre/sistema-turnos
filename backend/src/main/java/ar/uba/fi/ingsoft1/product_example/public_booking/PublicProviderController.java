@@ -8,11 +8,15 @@ import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,6 +41,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RestController
@@ -51,6 +56,7 @@ class PublicProviderController {
     private final SlotHoldService slotHoldService;
     private final EmployeeRepository employeeRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
+    private final ar.uba.fi.ingsoft1.product_example.appointment.LocalScheduleService localScheduleService;
 
     @GetMapping("/{slug}/services/{serviceId}/active-days")
     List<Integer> getActiveDays(
@@ -63,9 +69,12 @@ class PublicProviderController {
                         .filter(s -> s.getUser().getId().equals(provider.getId()))
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
 
+        java.util.Set<Integer> localOpenDays = localScheduleService.getOpenDays(provider);
+
         return scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service)
                 .stream()
                 .filter(c -> Boolean.TRUE.equals(c.getActive()))
+                .filter(c -> localOpenDays.contains(c.getDayOfWeek()))
                 .map(c -> c.getDayOfWeek() == 7 ? 0 : c.getDayOfWeek())
                 .toList();
     }
@@ -110,6 +119,8 @@ class PublicProviderController {
             } catch (Exception ignored) {}
         }
 
+        boolean bookingReady = localScheduleService.hasAnyHoursConfigured(provider);
+
         return new PublicProviderDTO(
                 displayName,
                 provider.getRubro() != null ? provider.getRubro() : "Sin definir",
@@ -120,23 +131,34 @@ class PublicProviderController {
                 provider.getHorarioCierre(),
                 dias,
                 horariosPorDia,
-                provider.getTransferAlias()
+                provider.getTransferAlias(),
+                bookingReady
         );
     }
 
     @GetMapping("/{slug}/employees")
     @Transactional(readOnly = true)
-    List<PublicEmployeeDTO> getEmployeesForService(
+    PageResponse<PublicEmployeeDTO> getEmployeesForService(
             @PathVariable String slug,
-            @RequestParam Long serviceId
+            @RequestParam Long serviceId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort
     ) {
         User provider = findProviderBySlug(slug);
 
-        return employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
+        List<PublicEmployeeDTO> allItems = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(emp -> emp.getAssignedServices().stream().anyMatch(s -> s.getId().equals(serviceId)))
                 .map(emp -> new PublicEmployeeDTO(emp.getId(), emp.getName(), emp.getRole()))
                 .toList();
+
+        long totalElements = allItems.size();
+        int startIdx = page * size;
+        int endIdx = Math.min(startIdx + size, allItems.size());
+
+        List<PublicEmployeeDTO> pageContent = allItems.subList(startIdx, endIdx);
+        return PageResponse.of(pageContent, page, size, totalElements);
     }
 
     @GetMapping("/{slug}/available-slots")
@@ -158,7 +180,39 @@ class PublicProviderController {
             @Valid @RequestBody AppointmentCreateDTO data,
             @RequestParam(required = false) String holdToken
     ) {
-        return appointmentService.createPublicAppointment(findProviderBySlug(slug), data, holdToken);
+        String token = holdToken != null ? holdToken : data.holdToken();
+        AppointmentCreateDTO effectiveData = overrideEmailIfClientLoggedIn(data);
+        return appointmentService.createPublicAppointment(findProviderBySlug(slug), effectiveData, token);
+    }
+
+    private AppointmentCreateDTO overrideEmailIfClientLoggedIn(AppointmentCreateDTO data) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof JwtUserDetails jwt)) {
+            return data;
+        }
+        if (jwt.role() != UserRole.USER) {
+            return data;
+        }
+        String email = jwt.username();
+        if (email == null || email.isBlank()) {
+            return data;
+        }
+        return new AppointmentCreateDTO(
+                data.catalogServiceId(),
+                data.employeeId(),
+                data.date(),
+                data.startTime(),
+                data.clientName(),
+                data.clientLastName(),
+                email,
+                data.clientPhone(),
+                data.internalNote(),
+                data.telegramChatId(),
+                data.paymentStatus(),
+                data.amountPaid(),
+                data.paymentMethod(),
+                data.holdToken()
+        );
     }
 
     @PostMapping("/{slug}/slot-holds")
@@ -181,7 +235,7 @@ class PublicProviderController {
         slotHoldService.releaseHold(token);
     }
 
-    private User findProviderBySlug(String slug) {
+    private User findProviderBySlug (String slug) {
         return userRepository.findAll().stream()
                 .filter(user -> user.getRole() == UserRole.ADMIN)
                 .filter(user -> matchesSlug(user, slug))

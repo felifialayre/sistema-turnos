@@ -59,6 +59,8 @@ class AppointmentServiceProviderTest {
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramBotService telegramBotService;
+    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+    @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
 
@@ -70,6 +72,11 @@ class AppointmentServiceProviderTest {
         provider.setId(1L);
         provider.setUsername("prestador@test.com");
         provider.setRole(UserRole.ADMIN);
+        // Jornada del local full-week para que estos tests no entren en el control nuevo.
+        provider.setDiasAtencion("1,2,3,4,5,6,7");
+        provider.setHorariosPorDia(
+                "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
+              + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
 
         JwtUserDetails d = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "x", "Pedro");
         Authentication auth = mock(Authentication.class);
@@ -360,7 +367,7 @@ class AppointmentServiceProviderTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, null, date, LocalTime.of(9, 0),
-                "Cliente X", null, null, "1122334455", null, null);
+                "Cliente X", null, null, "1122334455", null, null, null, null, null, null);
 
         appointmentService.createAppointmentForProvider(provider, dto, false);
 
@@ -403,7 +410,7 @@ class AppointmentServiceProviderTest {
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 7L, date, LocalTime.of(9, 0),
-                "Cliente Manual", null, null, "1100000000", null, null);
+                "Cliente Manual", null, null, "1100000000", null, null, null, null, null, null);
 
         appointmentService.createAppointmentForProvider(provider, dto, true);
 

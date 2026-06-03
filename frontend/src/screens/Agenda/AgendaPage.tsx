@@ -12,6 +12,7 @@ import { BlockDayModal } from "../../components/AgendaComponents/BlockDayModal";
 import { CalendarGrid } from "../../components/AgendaComponents/CalendarGrid";
 import { DayGrid } from "../../components/AgendaComponents/DayGrid";
 import NotificationToasts from "../../components/Layout/NotificationToasts";
+import type { NotificationToast } from "../../components/Layout/useNotificationsWatcher";
 import { MonthGrid } from "../../components/AgendaComponents/MonthGrid";
 import { NewAppointmentModal } from "../../components/AgendaComponents/NewAppointmentModal";
 import { WeekToolbar } from "../../components/AgendaComponents/WeekToolbar";
@@ -30,9 +31,11 @@ export default function AgendaPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>("todos");
+  const [selectedServiceFilter, setSelectedServiceFilter] = useState<string>("todos");
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [cancelToast, setCancelToast] = useState<NotificationToast | null>(null);
   const [openBlockedInfo, setOpenBlockedInfo] = useState<string | null>(null);
   const [vista, setVista] = useState<"dia" | "semana" | "mes">("semana");
   const [selectedDay, setSelectedDay] = useState<Date>(() => new Date(TODAY));
@@ -51,7 +54,7 @@ export default function AgendaPage() {
   useEffect(() => {
     servicesApi
       .list()
-      .then((response) => setServices(response.filter((service) => service.active)))
+      .then((response) => setServices(response.content.filter((service) => service.active)))
       .catch(() => setServices([]));
   }, []);
 
@@ -136,12 +139,16 @@ export default function AgendaPage() {
     };
   }, [openBlockedInfo]);
 
-  const filteredAppointments =
-    selectedEmployeeFilter === "todos"
-      ? appointments
-      : selectedEmployeeFilter === "prestador"
-        ? appointments.filter((appointment) => !appointment.employeeId)
-        : appointments.filter((appointment) => String(appointment.employeeId) === selectedEmployeeFilter);
+  const filteredAppointments = appointments
+    .filter((appointment) => {
+      if (selectedEmployeeFilter === "todos") return true;
+      if (selectedEmployeeFilter === "prestador") return !appointment.employeeId;
+      return String(appointment.employeeId) === selectedEmployeeFilter;
+    })
+    .filter((appointment) => {
+      if (selectedServiceFilter === "todos") return true;
+      return String(appointment.catalogServiceId) === selectedServiceFilter;
+    });
 
   let minHour = 7;
   let maxHour = 19;
@@ -187,16 +194,32 @@ export default function AgendaPage() {
 
       if (notifyClient) {
         if (response.notified) {
-          alert("Turno cancelado y cliente notificado por Telegram.");
+          setCancelToast({
+            id: `cancel-${Date.now()}`,
+            title: "Turno cancelado",
+            body: "Cliente notificado por Telegram.",
+          });
         } else {
-          alert("Turno cancelado, pero no se pudo notificar al cliente (no tiene Telegram vinculado o hubo un error).");
+          setCancelToast({
+            id: `cancel-${Date.now()}`,
+            title: "Turno cancelado",
+            body: "No se pudo notificar al cliente.",
+          });
         }
       } else {
-        alert("Turno cancelado correctamente (sin notificar).");
+        setCancelToast({
+          id: `cancel-${Date.now()}`,
+          title: "Turno cancelado",
+          body: "El turno se canceló correctamente (sin notificar).",
+        });
       }
 
     } catch {
-      alert("No se pudo cancelar el turno.");
+      setCancelToast({
+        id: `cancel-${Date.now()}`,
+        title: "Error",
+        body: "No se pudo cancelar el turno.",
+      });
     } finally {
       setCancelling(false);
     }
@@ -205,8 +228,14 @@ export default function AgendaPage() {
   return (
     <div className="container-fluid p-0">
       <NotificationToasts
-        toasts={block.blockToast ? [block.blockToast] : []}
-        onDismiss={block.dismissBlockToast}
+        toasts={[
+          ...(block.blockToast ? [block.blockToast] : []),
+          ...(cancelToast ? [cancelToast] : []),
+        ]}
+        onDismiss={(id) => {
+          if (block.blockToast?.id === id) block.dismissBlockToast();
+          if (cancelToast?.id === id) setCancelToast(null);
+        }}
       />
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-0">
@@ -232,6 +261,9 @@ export default function AgendaPage() {
         employees={employees}
         employeeFilter={selectedEmployeeFilter}
         setEmployeeFilter={setSelectedEmployeeFilter}
+        services={services}
+        serviceFilter={selectedServiceFilter}
+        setServiceFilter={setSelectedServiceFilter}
       />
 
       {error && <Alert variant="danger">{error}</Alert>}

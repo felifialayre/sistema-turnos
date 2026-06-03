@@ -10,12 +10,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.beans.factory.annotation.Value;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
@@ -24,11 +24,12 @@ import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -45,6 +46,11 @@ public class AppointmentService {
     private final EmployeeRepository employeeRepository;
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
     private final SlotHoldRepository slotHoldRepository;
+    private final ClientCancellationCounterService cancellationCounterService;
+    private final LocalScheduleService localScheduleService;
+    private final RefundCalculator refundCalculator;
+    private final NotificationService notificationService;
+
 
     private final TelegramBotService telegramBotService;
     @Value("${app.frontend.url:http://localhost:20000}")
@@ -127,6 +133,7 @@ public class AppointmentService {
                     "Client must have at least an email or phone number.");
         }
 
+        localScheduleService.validateSlotWithinLocalHours(provider, dto.date(), dto.startTime(), service.getDurationMinutes());
         validateSlotWithinSchedule(service, dto.date(), dto.startTime(), service.getDurationMinutes());
 
         Employee employee = null;
@@ -184,13 +191,49 @@ public class AppointmentService {
                 dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), createdManually);
 
+        boolean isTransfer = "TRANSFER".equalsIgnoreCase(dto.paymentMethod());
+        if (isTransfer) {
+            appointment.setPaymentStatus("PENDING");
+        } else if (dto.paymentStatus() != null) {
+            appointment.setPaymentStatus(dto.paymentStatus());
+        } else {
+            appointment.setPaymentStatus("NONE");
+        }
+
+        if (dto.amountPaid() != null) {
+            appointment.setAmountPaid(isTransfer ? java.math.BigDecimal.ZERO : dto.amountPaid());
+        }
+        if (dto.paymentMethod() != null) {
+            appointment.setPaymentMethod(dto.paymentMethod());
+        }
+
         appointment.setClientTelegramChatId(dto.telegramChatId());
         Appointment savedAppointment = appointmentRepository.save(appointment);
 
-        if (dto.telegramChatId() != null) {
+        String misTurnosLink = frontendUrl + "/mis-turnos";
+
+        if (isTransfer) {
             try {
-                String misTurnosLink = frontendUrl + "/mis-turnos";
-                // String cancelLink = frontendUrl + "/cancelar/" + savedAppointment.getId();
+                java.math.BigDecimal declared = dto.amountPaid() == null ? java.math.BigDecimal.ZERO : dto.amountPaid();
+                notificationService.notifyTransferPending(
+                        provider.getId(),
+                        savedAppointment.getId(),
+                        savedAppointment.getClientName(),
+                        savedAppointment.getClientLastName(),
+                        service.getName(),
+                        savedAppointment.getDate(),
+                        savedAppointment.getStartTime(),
+                        declared
+                );
+            } catch (Exception e) {
+                System.err.println("Error notificando transfer pending al prestador: " + e.getMessage());
+            }
+            if (dto.telegramChatId() != null) {
+                try { telegramBotService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
+                catch (Exception e) { System.err.println("Error TG pending: " + e.getMessage()); }
+            }
+        } else if (dto.telegramChatId() != null) {
+            try {
                 telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
             } catch (Exception e) {
                 System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
@@ -198,6 +241,7 @@ public class AppointmentService {
         }
 
         return AppointmentDTO.from(savedAppointment);
+
     }
 
 
@@ -297,7 +341,9 @@ public class AppointmentService {
                 appt.setCancelled(true);
                 appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked.");
                 appt.setCancelledAt(LocalDateTime.now());
+                appt.setCancelledBy("PROVIDER");
                 appointmentRepository.save(appt);
+                cancellationCounterService.increment(appt.getProvider(), appt.getClientEmail(), "PROVIDER");
                 cancelled++;
 
                 if (notifyClientOfCancellation(appt, bookingUrl)) {
@@ -470,6 +516,14 @@ public class AppointmentService {
         return getAvailableSlotsInternal(provider, service, date, employeeId, null);
     }
 
+    public Appointment getById(Long id) {
+        return appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, 
+                        "Appointment not found with id: " + id
+                ));
+    }
+
     private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date,
             Long employeeId, String excludeHoldToken) {
         List<SlotHold> activeHolds = activeHolds(provider, date, excludeHoldToken);
@@ -486,6 +540,13 @@ public class AppointmentService {
             return List.of();
 
         int duration = service.getDurationMinutes();
+
+        // Filtro de jornada del local: si está cerrado o sin configurar, no hay slots.
+        Optional<LocalScheduleService.TimeWindow> localWindowOpt = localScheduleService.computeLocalWindow(provider, date);
+        if (localWindowOpt.isEmpty())
+            return List.of();
+        int localOpenMin = toMinutes(localWindowOpt.get().open());
+        int localCloseMin = toMinutes(localWindowOpt.get().close());
 
         if (employeeId != null) {
             Employee employee = employeeRepository.findById(employeeId)
@@ -517,8 +578,12 @@ public class AppointmentService {
                 return List.of();
             }
 
-            int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime()));
-            int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime()));
+            int startMin = Math.max(
+                    Math.max(toMinutes(scheduleConfig.getStartTime()), toMinutes(empConfig.getStartTime())),
+                    localOpenMin);
+            int endMin = Math.min(
+                    Math.min(toMinutes(scheduleConfig.getEndTime()), toMinutes(empConfig.getEndTime())),
+                    localCloseMin);
             if (startMin >= endMin)
                 return List.of();
 
@@ -575,8 +640,10 @@ public class AppointmentService {
                         .toList();
                 List<SlotHold> globalHolds = holdsForEmployee(activeHolds, null);
 
-                int startMin = toMinutes(scheduleConfig.getStartTime());
-                int endMin = toMinutes(scheduleConfig.getEndTime());
+                int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), localOpenMin);
+                int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), localCloseMin);
+                if (startMin >= endMin)
+                    return List.of();
                 List<String> slots = generateSlots(startMin, endMin, duration, scheduleConfig.getPauseMinutes());
                 List<Appointment> existing = appointmentRepository.findByProviderAndDate(provider, date)
                         .stream().filter(a -> a.getEmployee() == null).toList();
@@ -603,8 +670,10 @@ public class AppointmentService {
 
             List<Appointment> allExisting = appointmentRepository.findByProviderAndDate(provider, date);
 
-            int schedStart = toMinutes(scheduleConfig.getStartTime());
-            int schedEnd = toMinutes(scheduleConfig.getEndTime());
+            int schedStart = Math.max(toMinutes(scheduleConfig.getStartTime()), localOpenMin);
+            int schedEnd = Math.min(toMinutes(scheduleConfig.getEndTime()), localCloseMin);
+            if (schedStart >= schedEnd)
+                return List.of();
             List<String> allSlots = generateSlots(schedStart, schedEnd, duration, scheduleConfig.getPauseMinutes());
 
             return filterPastSlots(allSlots.stream().filter(slot -> {
@@ -689,11 +758,14 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel a past appointment.");
         }
 
+        LocalDateTime cancelMoment = LocalDateTime.now();
         appointment.setCancelled(true);
         appointment.setCancellationReason("cancelación del prestador");
-        appointment.setCancelledAt(LocalDateTime.now());
+        appointment.setCancelledAt(cancelMoment);
+        appointment.setCancelledBy("PROVIDER");
+        appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
-
+        cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), "PROVIDER");
         boolean notified = false;
         
         if (notifyClient && appointment.getClientTelegramChatId() != null) {
@@ -706,6 +778,23 @@ public class AppointmentService {
         }
         
         return notified;
+    }
+
+    @Transactional
+    public AppointmentDTO updatePayment(Long id, AppointmentPaymentUpdateDTO dto) {
+        Appointment a = appointmentRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: " + id));
+
+        if (dto.paymentStatus() != null)  a.setPaymentStatus(dto.paymentStatus());
+        if (dto.amountPaid() != null)     a.setAmountPaid(dto.amountPaid());
+        if (dto.paymentMethod() != null)  a.setPaymentMethod(dto.paymentMethod());
+
+        if ("FULL_PAID".equals(dto.paymentStatus()) && dto.amountPaid() == null
+                && a.getCatalogService() != null && a.getCatalogService().getPrice() != null) {
+            a.setAmountPaid(a.getCatalogService().getPrice());
+        }
+
+        return AppointmentDTO.from(appointmentRepository.save(a));
     }
 
     private List<String> filterPastSlots(List<String> slots, LocalDate date) {
@@ -873,4 +962,70 @@ public class AppointmentService {
         return userRepository.findByUsername(userDetails.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
+
+        public AppointmentDTO confirmTransfer(Long id) {
+        User provider = getCurrentUser();
+        Appointment a = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!a.getProvider().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (Boolean.TRUE.equals(a.getCancelled())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno cancelado.");
+        }
+        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
+                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
+        }
+
+        var service = a.getCatalogService();
+        java.math.BigDecimal price = service != null && service.getPrice() != null
+                ? service.getPrice() : java.math.BigDecimal.ZERO;
+        a.setAmountPaid(price);
+        a.setPaymentStatus("FULL_PAID");
+        appointmentRepository.save(a);
+
+        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
+        if (a.getClientTelegramChatId() != null) {
+            try { telegramBotService.sendTransferConfirmedNotice(
+                    a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos"); }
+            catch (Exception e) { System.err.println("Error TG confirm: " + e.getMessage()); }
+        }
+        return AppointmentDTO.from(a);
+    }
+
+    public AppointmentDTO rejectTransfer(Long id, String reason) {
+        User provider = getCurrentUser();
+        Appointment a = appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!a.getProvider().getId().equals(provider.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (Boolean.TRUE.equals(a.getCancelled())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno ya cancelado.");
+        }
+        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
+                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
+        }
+        String finalReason = (reason == null || reason.isBlank())
+                ? "Transferencia no recibida" : reason;
+        a.setCancelled(true);
+        a.setCancelledAt(LocalDateTime.now());
+        a.setCancelledBy("PROVIDER");
+        a.setCancellationReason(finalReason);
+        appointmentRepository.save(a);
+
+        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
+        if (a.getClientTelegramChatId() != null) {
+            try {
+                String slug = a.getProvider().getPublicBookingUrl();
+                telegramBotService.sendTransferRejectedNotice(
+                        a.getClientTelegramChatId(), a, finalReason,
+                        slug != null ? slug : frontendUrl);
+            } catch (Exception e) { System.err.println("Error TG reject: " + e.getMessage()); }
+        }
+        return AppointmentDTO.from(a);
+    }
+
 }

@@ -1,6 +1,41 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
 
-import ar.uba.fi.ingsoft1.product_example.appointment.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
@@ -12,30 +47,9 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.*;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = PublicProviderController.class)
-@Import({SecurityConfig.class, JwtService.class})
+@Import({SecurityConfig.class, JwtService.class, ar.uba.fi.ingsoft1.product_example.appointment.LocalScheduleService.class})
 class PublicProviderControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -88,7 +102,35 @@ class PublicProviderControllerTest {
     }
 
     @Test
+    void getProvider_conJornadaConfigurada_devuelveBookingReadyTrue() throws Exception {
+        provider.setDiasAtencion("1,2,3,4,5");
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
+        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of(service));
+
+        mockMvc.perform(get("/public/providers/{slug}", "juan"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingReady").value(true));
+    }
+
+    @Test
+    void getProvider_sinJornadaConfigurada_devuelveBookingReadyFalse() throws Exception {
+        // provider con diasAtencion, horariosPorDia, horarioApertura/Cierre todos en null
+        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of(service));
+
+        mockMvc.perform(get("/public/providers/{slug}", "juan"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingReady").value(false));
+    }
+
+    @Test
     void getActiveDaysReturnsListOfWeekDays() throws Exception {
+        // El provider necesita jornada del local que cubra los días que el servicio activa,
+        // si no la intersección los recorta.
+        provider.setDiasAtencion("1,2,3,4,5,6,7");
+        provider.setHorariosPorDia(
+                "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
+              + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
+
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
         ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
         ScheduleConfig c2 = new ScheduleConfig(); c2.setDayOfWeek(7); c2.setActive(true); // Sunday → 0
@@ -101,6 +143,67 @@ class PublicProviderControllerTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0]").value(1))
                 .andExpect(jsonPath("$[1]").value(0));
+    }
+
+    @Test
+    void getActiveDays_intersectaConJornadaDelLocal() throws Exception {
+        // Local abierto Lu-Vi; servicio activo todos los días (Lu-Do).
+        provider.setDiasAtencion("1,2,3,4,5");
+        provider.setHorariosPorDia(
+                "{\"1\":\"09:00-18:00\",\"2\":\"09:00-18:00\",\"3\":\"09:00-18:00\","
+              + "\"4\":\"09:00-18:00\",\"5\":\"09:00-18:00\"}");
+
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        List<ScheduleConfig> allWeek = new java.util.ArrayList<>();
+        for (int i = 1; i <= 7; i++) {
+            ScheduleConfig c = new ScheduleConfig();
+            c.setDayOfWeek(i);
+            c.setActive(true);
+            allWeek.add(c);
+        }
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(allWeek);
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0]").value(1))
+                .andExpect(jsonPath("$[1]").value(2))
+                .andExpect(jsonPath("$[2]").value(3))
+                .andExpect(jsonPath("$[3]").value(4))
+                .andExpect(jsonPath("$[4]").value(5));
+    }
+
+    @Test
+    void getActiveDays_localSinJornada_devuelveListaVacia() throws Exception {
+        // provider sin diasAtencion / horariosPorDia / horarioApertura/Cierre.
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(List.of(c1));
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void getActiveDays_diaListadoSinHorasNiPerDiaNiGeneral_seExcluye() throws Exception {
+        // diasAtencion incluye Lu y Ma, pero solo Lu tiene per-día y no hay general.
+        // Ma debería quedar excluido aunque el servicio lo tenga activo.
+        provider.setDiasAtencion("1,2");
+        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
+
+        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
+        ScheduleConfig c1 = new ScheduleConfig(); c1.setDayOfWeek(1); c1.setActive(true);
+        ScheduleConfig c2 = new ScheduleConfig(); c2.setDayOfWeek(2); c2.setActive(true);
+        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
+                .thenReturn(List.of(c1, c2));
+
+        mockMvc.perform(get("/public/providers/{slug}/services/{id}/active-days", "juan", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value(1));
     }
 
     @Test
@@ -118,8 +221,8 @@ class PublicProviderControllerTest {
 
         mockMvc.perform(get("/public/providers/{slug}/employees", "juan").param("serviceId", "10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("Ana"));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Ana"));
     }
 
     @Test
@@ -149,15 +252,16 @@ class PublicProviderControllerTest {
 
     private AppointmentCreateDTO sampleCreate() {
         return new AppointmentCreateDTO(10L, null, LocalDate.now().plusDays(1), LocalTime.of(10, 0),
-                "Cliente", "Test", "c@t.com", "111", null, null);
+                "Cliente", "Test", "c@t.com", "111", null, null, null, null, null, null);
     }
 
     @Test
     void createAppointmentWithoutHoldTokenReturns201() throws Exception {
         AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
                 LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
-                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false);
-        when(appointmentService.createPublicAppointment(eq(provider), any(), isNull())).thenReturn(returned);
+                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false,
+                null, null, null, null, null, null, null);
+
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -169,7 +273,8 @@ class PublicProviderControllerTest {
     void createAppointmentWithValidHoldTokenReturns201() throws Exception {
         AppointmentDTO returned = new AppointmentDTO(1L, 10L, "Corte", null, null,
                 LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30),
-                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false);
+                "Cliente", "Test", "c@t.com", "111", null, false, false, null, null, false, null, false,
+                null, null, null, null, null, null, null);
         when(appointmentService.createPublicAppointment(eq(provider), any(), eq("TKN"))).thenReturn(returned);
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
@@ -181,7 +286,7 @@ class PublicProviderControllerTest {
 
     @Test
     void createAppointmentWithExpiredHoldTokenReturns410() throws Exception {
-        when(appointmentService.createPublicAppointment(eq(provider), any(), eq("EXPIRED")))
+        when(appointmentService.createPublicAppointment(any(), any(), eq("EXPIRED")))
                 .thenThrow(new ResponseStatusException(HttpStatus.GONE, "Hold expirado"));
 
         mockMvc.perform(post("/public/providers/{slug}/appointments", "juan")
@@ -189,7 +294,7 @@ class PublicProviderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(sampleCreate())))
                 .andExpect(status().isGone());
-    }
+}
 
     @Test
     void createSlotHoldReturns201WithToken() throws Exception {

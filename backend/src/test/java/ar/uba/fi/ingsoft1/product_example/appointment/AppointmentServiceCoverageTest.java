@@ -1,5 +1,35 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
+
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -12,30 +42,6 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentServiceCoverageTest {
@@ -57,6 +63,9 @@ public class AppointmentServiceCoverageTest {
     @Mock
     private SlotHoldRepository slotHoldRepository;
 
+    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+    @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -68,6 +77,11 @@ public class AppointmentServiceCoverageTest {
     void setUp() {
         provider = new User("prestador@test.com", "pass", UserRole.ADMIN);
         provider.setId(1L);
+        // Jornada del local full-week para que estos tests no entren en el control nuevo.
+        provider.setDiasAtencion("1,2,3,4,5,6,7");
+        provider.setHorariosPorDia(
+                "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
+              + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
 
         JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
@@ -247,7 +261,7 @@ public class AppointmentServiceCoverageTest {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
 
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null, null, null, null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 
@@ -268,7 +282,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_NoEmployee_ValidateSlotWithinSchedule_FailsOutsideHours() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(22, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null, null, null, null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         
@@ -285,7 +299,7 @@ public class AppointmentServiceCoverageTest {
     void createAppointment_AutoAssignSucceeds() {
         LocalDate futureDate = LocalDate.now().plusDays(5);
         LocalTime time = LocalTime.of(10, 0);
-        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null);
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, null, futureDate, time, "Client", null, "cli@mail.com", null, null, null, null, null, null, null);
 
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
 

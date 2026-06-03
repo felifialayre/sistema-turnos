@@ -1,4 +1,5 @@
 import { api } from "@/services/apiClient";
+import { type PageResponse } from "@/services/pagination";
 
 import type { Service } from "./types";
 
@@ -12,10 +13,18 @@ export interface ServiceInput {
   depositRequired?: boolean;
   depositPercentage?: number | null;
   depositRefundable?: boolean | null;
+  cancellationWindowHours?: number | null;
 }
 
 export const servicesApi = {
-  list: () => api.get<Service[]>("/catalog-services"),
+  list: (page: number = 0, pageSize: number = 10, sort?: string) =>
+    api.get<PageResponse<Service>>(
+      `/catalog-services?${new URLSearchParams({
+        page: String(page),
+        size: String(pageSize),
+        ...(sort ? { sort } : {}),
+      }).toString()}`,
+    ),
 
   create: async (data: ServiceInput) => {
     const response = await api.post<Service>("/catalog-services", data);
@@ -30,8 +39,8 @@ export const servicesApi = {
   },
 
   async toggleActive(id: string): Promise<Service> {
-    const list = await servicesApi.list();
-    const target = list.find((service) => service.id === id);
+    const response = await servicesApi.list(0, 1000);
+    const target = response.content.find((service) => service.id === id);
     if (!target) throw new Error("Servicio no encontrado");
     return servicesApi.update(id, { active: !target.active });
   },

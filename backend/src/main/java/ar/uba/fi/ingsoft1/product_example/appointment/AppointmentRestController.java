@@ -6,8 +6,10 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -131,4 +133,33 @@ class AppointmentRestController {
             @RequestParam(required = false) Long employeeId) {
         return ResponseEntity.ok(appointmentService.getBlockedTimeRangesInRange(from, to, employeeId));
     }
+
+    @PatchMapping("/{id}/payment")
+    public AppointmentDTO updatePayment(
+            @PathVariable Long id,
+            @RequestBody AppointmentPaymentUpdateDTO dto) {
+        return appointmentService.updatePayment(id, dto);
+    }
+
+    @GetMapping("/{id}")
+    @Transactional(readOnly = true)
+    public ResponseEntity<AppointmentDTO> getById(@PathVariable Long id) {
+        Appointment appointment = appointmentService.getById(id);
+        return ResponseEntity.ok(AppointmentDTO.from(appointment));
+    }
+
+        @PostMapping("/{id}/confirm-transfer")
+    @Operation(summary = "Provider confirms a pending bank transfer")
+    public AppointmentDTO confirmTransfer(@PathVariable Long id) {
+        return appointmentService.confirmTransfer(id);
+    }
+
+    @PostMapping("/{id}/reject-transfer")
+    @Operation(summary = "Provider rejects a pending bank transfer (cancels appointment)")
+    public AppointmentDTO rejectTransfer(@PathVariable Long id,
+                                         @RequestBody(required = false) java.util.Map<String, String> body) {
+        String reason = body == null ? null : body.get("reason");
+        return appointmentService.rejectTransfer(id, reason);
+    }
+
 }

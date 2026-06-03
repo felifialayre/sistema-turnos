@@ -48,16 +48,33 @@ class UserRestController {
         return ResponseEntity.ok("Registro iniciado. Por favor, revisá tu email para confirmar la cuenta.");
     }
 
+    @PostMapping("/resend-confirmation")
+    @Operation(summary = "Resend confirmation email")
+    ResponseEntity<String> resendConfirmation(@RequestBody java.util.Map<String, String> body) {
+        userService.resendConfirmation(body.get("email"));
+        return ResponseEntity.ok("Email de confirmación reenviado correctamente.");
+    }
+
     @GetMapping("/confirm")
     @Operation(summary = "Confirm user email via token")
     @ApiResponse(responseCode = "302", description = "Redirect to frontend after confirmation")
     ResponseEntity<Void> confirm(@RequestParam("token") String token) {
-        TokenDTO tokens = userService.confirmUser(token);
-        String url = frontendUrl + "/email-confirmed"
-                + "?access=" + tokens.accessToken()
-                + "&refresh=" + tokens.refreshToken();
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(url))
-                .build();
+        try {
+            TokenDTO tokens = userService.confirmUser(token);
+            String url = frontendUrl + "/email-confirmed"
+                    + "?access=" + tokens.accessToken()
+                    + "&refresh=" + tokens.refreshToken();
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(url))
+                    .build();
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            String errorParam = ex.getStatusCode().value() == 409
+                    ? "already_confirmed"
+                    : "invalid_token";
+            String url = frontendUrl + "/email-confirmed?error=" + errorParam;
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(url))
+                    .build();
+        }
     }
 }

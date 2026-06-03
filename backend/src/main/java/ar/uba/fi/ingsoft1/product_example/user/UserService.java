@@ -23,6 +23,7 @@ import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshToken;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 
+
 @Service
 @Transactional(noRollbackFor = ResponseStatusException.class)
 class UserService implements UserDetailsService {
@@ -33,6 +34,9 @@ class UserService implements UserDetailsService {
     private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final String frontendUrl;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ar.uba.fi.ingsoft1.product_example.payment.WalletRepository walletRepository;
+
 
     @Lazy
     @Autowired
@@ -91,7 +95,7 @@ class UserService implements UserDetailsService {
         user.setEnabled(false);
         userRepository.save(user);
 
-        String confirmationToken = jwtService.createToken(
+        String confirmationToken = jwtService.createConfirmationToken(
                 new JwtUserDetails(
                     user.getUsername(),
                     user.getRole(),
@@ -151,8 +155,25 @@ class UserService implements UserDetailsService {
         User user = userRepository.findByUsername(details.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
 
+        // Punto 1 — token de un solo uso:
+        // si ya tiene confirmedAt el token fue usado antes, aunque el JWT siga siendo válido
+        if (user.getConfirmedAt() != null || user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta ya fue confirmada anteriormente.");
+        }
+
         user.setEnabled(true);
+        user.setConfirmedAt(java.time.Instant.now()); // invalida el token para usos futuros
         userRepository.save(user);
+
+        try {
+            walletRepository.findByEmail(user.getUsername())
+                .orElseGet(() -> walletRepository.save(
+                    new ar.uba.fi.ingsoft1.product_example.payment.Wallet(
+                        user.getUsername(), java.math.BigDecimal.ZERO)));
+        } catch (Exception ex) {
+            System.err.println("No se pudo crear wallet para " + user.getUsername() + ": " + ex.getMessage());
+        }
+
 
         if (user.getRole() == UserRole.ADMIN) {
             try {
@@ -162,6 +183,30 @@ class UserService implements UserDetailsService {
 
         return generateTokens(user);
     }
+
+    void resendConfirmation(String email) {
+        User user = userRepository.findByUsername(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No existe una cuenta con ese email."));
+
+        if (user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La cuenta ya fue confirmada. Podés iniciar sesión directamente.");
+        }
+
+        String confirmationToken = jwtService.createConfirmationToken(
+                new JwtUserDetails(
+                        user.getUsername(),
+                        user.getRole(),
+                        user.getRubro() != null ? user.getRubro() : "",
+                        user.getNombre() != null ? user.getNombre() : "",
+                        null,
+                        null
+                ));
+        boolean isClient = user.getRole() == UserRole.USER;
+        emailService.sendConfirmationEmail(user.getUsername(), confirmationToken, isClient, user.getNombre());
+    }
+
 
     Optional<TokenDTO> refresh(RefreshDTO data) {
         return refreshTokenService.findByValue(data.refreshToken())

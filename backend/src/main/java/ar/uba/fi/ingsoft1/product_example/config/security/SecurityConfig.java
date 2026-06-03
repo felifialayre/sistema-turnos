@@ -50,6 +50,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/confirm").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/users/resend-confirmation").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/forgot-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/brands").hasRole(UserRole.ADMIN.toString())
@@ -72,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers("/employees", "/employees/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers("/clients", "/clients/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers("/notifications", "/notifications/**").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/payments/mock/charge").permitAll()
+                        .requestMatchers("/payments/mock/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) ->

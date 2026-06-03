@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -14,10 +15,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/employees")
@@ -29,7 +32,18 @@ class EmployeeRestController {
     private final EmployeeService employeeService;
 
     @GetMapping
-    public List<EmployeeDTO> getEmployees(EmployeeSearchDTO filter) {
+    public PageResponse<EmployeeDTO> getEmployees(
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String sort
+    ) {
+        EmployeeSearchDTO filter = new EmployeeSearchDTO(
+                Optional.ofNullable(active),
+                page,
+                size,
+                Optional.ofNullable(sort)
+        );
         return employeeService.getEmployees(filter);
     }
 
@@ -152,5 +166,12 @@ class EmployeeRestController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEmployee(@PathVariable Long id) {
         employeeService.deleteEmployee(id);
+    }
+
+    @GetMapping("/{id}/deactivation-impact")
+    public ResponseEntity<EmployeeAvailabilityImpactDTO> getDeactivationImpact(@PathVariable Long id) {
+        return employeeService.getDeactivationImpact(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 }

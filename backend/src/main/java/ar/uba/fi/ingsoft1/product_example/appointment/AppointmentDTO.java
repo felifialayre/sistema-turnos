@@ -26,22 +26,63 @@ public record AppointmentDTO(
     LocalDateTime cancelledAt,
     Boolean depositRequired,
     String depositAmount,
-    Boolean depositRefundable
+    Boolean depositRefundable,
+    String paymentStatus,
+    String amountPaid,
+    String amountRemaining,
+    String paymentMethod,
+    String refundAmount,
+    String previewRefundAmount,
+    Integer cancellationWindowHours
 ) {
     public static AppointmentDTO from(Appointment a) {
+        return from(a, null, null);
+    }
+
+    public static AppointmentDTO from(Appointment a, RefundCalculator refundCalculator, LocalDateTime now) {
         var service = a.getCatalogService();
-        Boolean depositRequired = service.getDepositRequired();
-        String depositAmount = null;
-        if (Boolean.TRUE.equals(depositRequired) && service.getDepositPercentage() != null) {
-            depositAmount = service.getPrice()
-                    .multiply(service.getDepositPercentage())
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-                    .toPlainString();
+        
+        Boolean depositRequired = false;
+        String depositAmount = "0.00";
+        Boolean depositRefundable = false;
+        String serviceName = "Servicio no especificado";
+        Long serviceId = null;
+        BigDecimal price = BigDecimal.ZERO;
+
+        if (service != null) {
+            serviceId = service.getId();
+            serviceName = service.getName();
+            depositRequired = service.getDepositRequired() != null ? service.getDepositRequired() : false;
+            price = service.getPrice() == null ? BigDecimal.ZERO : service.getPrice();
+
+            if (Boolean.TRUE.equals(depositRequired)) {
+                depositRefundable = service.getDepositRefundable() != null ? service.getDepositRefundable() : false;
+                if (service.getDepositPercentage() != null) {
+                    depositAmount = price
+                            .multiply(service.getDepositPercentage())
+                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                            .toPlainString();
+                }
+            } else {
+                depositAmount = null;
+                depositRefundable = null;
+            }
         }
+
+        BigDecimal paid = a.getAmountPaid() == null ? BigDecimal.ZERO : a.getAmountPaid();
+        BigDecimal remaining = price.subtract(paid).max(BigDecimal.ZERO);
+
+        String refundAmountStr = a.getRefundAmount() == null ? null : a.getRefundAmount().toPlainString();
+        String previewRefundStr = null;
+        if (refundCalculator != null && now != null && !Boolean.TRUE.equals(a.getCancelled())) {
+            previewRefundStr = refundCalculator.calculate(a, now).toPlainString();
+        }
+        Integer windowHours = service != null ? service.getCancellationWindowHours() : null;
+
         return new AppointmentDTO(
             a.getId(),
-            service.getId(),
-            service.getName(),
+            serviceId,
+            serviceName,
             a.getEmployee() != null ? a.getEmployee().getId() : null,
             a.getEmployee() != null ? a.getEmployee().getName() : null,
             a.getDate(),
@@ -58,7 +99,14 @@ public record AppointmentDTO(
             a.getCancelledAt(),
             depositRequired,
             depositAmount,
-            service.getDepositRefundable()
+            depositRefundable,
+            a.getPaymentStatus() == null ? "NONE" : a.getPaymentStatus(),
+            paid.toPlainString(),
+            remaining.toPlainString(),
+            a.getPaymentMethod(),
+            refundAmountStr,
+            previewRefundStr,
+            windowHours
         );
     }
 }

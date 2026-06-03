@@ -63,6 +63,11 @@ class AppointmentTelegramNotificationTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramBotService telegramBotService;
 
+    @Mock private ClientCancellationCounterService cancellationCounterService;
+
+    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
+    @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -77,6 +82,11 @@ class AppointmentTelegramNotificationTest {
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
         mockProvider.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
+        // Jornada del local full-week para que estos tests no entren en el control nuevo.
+        mockProvider.setDiasAtencion("1,2,3,4,5,6,7");
+        mockProvider.setHorariosPorDia(
+                "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
+              + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
 
         mockService = new CatalogService();
         mockService.setId(10L);
@@ -123,7 +133,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                123456789L
+                123456789L, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
@@ -155,7 +165,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                null
+                null, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
@@ -183,7 +193,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                999888777L
+                999888777L, null, null, null, null
         );
 
         ArgumentCaptor<Appointment> appointmentCaptor = ArgumentCaptor.forClass(Appointment.class);
@@ -216,7 +226,7 @@ class AppointmentTelegramNotificationTest {
                 "juan@test.com",
                 "1234567890",
                 null,
-                123456789L
+                123456789L, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
@@ -243,7 +253,7 @@ class AppointmentTelegramNotificationTest {
                 "maria@test.com",
                 "9876543210",
                 null,
-                555666777L
+                555666777L, null, null, null, null
         );
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {

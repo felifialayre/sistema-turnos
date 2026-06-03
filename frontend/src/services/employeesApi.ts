@@ -1,4 +1,5 @@
 import { api } from "@/services/apiClient";
+import { type PageResponse } from "@/services/pagination";
 
 import type {
   Employee,
@@ -15,7 +16,10 @@ function syncEmployees() {
 }
 
 export const employeesApi = {
-  list: () => api.get<Employee[]>("/employees"),
+  list: (page: number = 0, pageSize: number = 10, sort?: string) =>
+    api.get<PageResponse<Employee>>(
+      `/employees?page=${page}&size=${pageSize}${sort ? `&sort=${encodeURIComponent(sort)}` : ""}`,
+    ),
 
   create: async (data: Omit<Employee, "id" | "active" | "providerProfile">) => {
     const response = await api.post<Employee>("/employees", data);
@@ -87,4 +91,7 @@ export const employeesApi = {
     syncEmployees();
     return response;
   },
+
+  deactivationImpact: (id: string) =>
+    api.get<EmployeeAvailabilityImpact>(`/employees/${id}/deactivation-impact`),
 };

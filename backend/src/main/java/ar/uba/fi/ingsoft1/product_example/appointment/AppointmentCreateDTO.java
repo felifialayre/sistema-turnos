@@ -1,10 +1,11 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public record AppointmentCreateDTO(
     @NotNull Long catalogServiceId,
@@ -16,5 +17,9 @@ public record AppointmentCreateDTO(
     String clientEmail,
     String clientPhone,
     String internalNote,
-    Long telegramChatId
+    Long telegramChatId,
+    String paymentStatus,
+    BigDecimal amountPaid,
+    String paymentMethod,
+    String holdToken
 ) {}
