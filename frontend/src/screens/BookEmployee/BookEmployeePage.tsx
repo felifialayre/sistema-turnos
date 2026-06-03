@@ -31,7 +31,7 @@ export default function BookEmployeePage() {
       return;
     }
 
-    api.get<{ content: PublicEmployee[] }>(`/public/providers/${provider.slug}/employees?serviceId=${draft.serviceId}`)
+    api.get<{ content: PublicEmployee[] }>(`/public/providers/${provider.slug}/employees?serviceId=${draft.serviceId}`, { auth: false })
       .then((response) => {
         setEmployees([
           { id: "any", name: "Cualquier disponible", role: "Te asignaremos el primero disponible" },
