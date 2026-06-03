@@ -19,6 +19,7 @@ export default function CancellationPolicyNotice({ appointment }: { appointment:
   const paidNum = Number(appointment.amountPaid ?? "0");
   const isPositive = refundNum >= paidNum && paidNum > 0;
   const isWarning = refundNum > 0 && refundNum < paidNum;
+  const isDanger = !isPositive && !isWarning;
 
   const bg = isPositive 
     ? "var(--pt-success-light, #d1fae5)" 
