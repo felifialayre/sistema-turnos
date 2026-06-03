@@ -43,6 +43,9 @@ public class ClientServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ClientCancellationCounterRepository counterRepository;
+
     @InjectMocks
     private ClientService clientService;
 
@@ -271,5 +274,163 @@ public class ClientServiceTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> clientService.getClients(new ClientSearchDTO(0, 1000, Optional.empty())));
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+    }
+
+    @Test
+    void cancellationHistoryByEmailOnlyIncludesAppointmentsOfTheLoggedProvider() {
+        User otroProvider = new User();
+        otroProvider.setId(2L);
+        otroProvider.setUsername("otro@test.com");
+
+        Appointment cancelMia = appointment("Juan", "Pérez", "juan@test.com", "111",
+                LocalDate.now().minusDays(2), true);
+        cancelMia.setId(10L);
+        cancelMia.setProvider(mockProvider);
+        cancelMia.setCancelledBy("CLIENT");
+
+        Appointment cancelDeOtro = appointment("Juan", "Pérez", "juan@test.com", "111",
+                LocalDate.now().minusDays(1), true);
+        cancelDeOtro.setId(11L);
+        cancelDeOtro.setProvider(otroProvider);
+        cancelDeOtro.setCancelledBy("CLIENT");
+
+        // La query ya scopea por prestador: solo cancelMia es del provider logueado.
+        // cancelDeOtro queda fuera porque pertenece a otro provider.
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("juan@test.com", mockProvider))
+                .thenReturn(List.of(cancelMia));
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "juan@test.com"))
+                .thenReturn(Optional.empty());
+
+        ClientCancellationHistoryDTO history = clientService.getCancellationHistory("email:juan@test.com");
+
+        assertEquals(1, history.cancellations().size());
+        assertEquals(10L, history.cancellations().get(0).appointmentId());
+    }
+
+    @Test
+    void cancellationHistoryByEmail_usesCounterValuesWhenPresent() {
+        // El counter es la fuente de verdad de los totales históricos:
+        // incluye cancelaciones cuyos appointments ya pueden haber sido purgados.
+        Appointment c1 = appointment("Ana", "G", "ana@test.com", "1", LocalDate.now().minusDays(3), true);
+        c1.setCancelledBy("CLIENT");
+
+        ClientCancellationCounter counter = new ClientCancellationCounter(mockProvider, "ana@test.com");
+        counter.setByClient(7);
+        counter.setByProvider(2);
+
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("ana@test.com", mockProvider))
+                .thenReturn(List.of(c1));
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "ana@test.com"))
+                .thenReturn(Optional.of(counter));
+
+        ClientCancellationHistoryDTO history = clientService.getCancellationHistory("ana@test.com");
+
+        assertEquals(7, history.byClient());
+        assertEquals(2, history.byProvider());
+        assertEquals(9, history.total());
+        // La lista sigue siendo la del repo (un solo appointment), no el conteo del counter.
+        assertEquals(1, history.cancellations().size());
+    }
+
+    @Test
+    void cancellationHistoryByEmail_fallsBackToListCountWhenCounterAbsent() {
+        Appointment porCliente = appointment("Ana", "G", "ana@test.com", "1",
+                LocalDate.now().minusDays(3), true);
+        porCliente.setCancelledBy("CLIENT");
+        Appointment porPrestador = appointment("Ana", "G", "ana@test.com", "1",
+                LocalDate.now().minusDays(2), true);
+        porPrestador.setCancelledBy("PROVIDER");
+
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("ana@test.com", mockProvider))
+                .thenReturn(List.of(porCliente, porPrestador));
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "ana@test.com"))
+                .thenReturn(Optional.empty());
+
+        ClientCancellationHistoryDTO history = clientService.getCancellationHistory("ana@test.com");
+
+        assertEquals(1, history.byClient());
+        assertEquals(1, history.byProvider());
+        assertEquals(2, history.total());
+    }
+
+    @Test
+    void cancellationHistoryForAnonymousClient_filtersByProviderAndCancelledOnly() {
+        // Walk-in sin email: la rama anónima usa findByProvider + filtra por groupingKey.
+        Appointment walkInCancel = appointment("Carlos", "Ruiz", null, "555",
+                LocalDate.now().minusDays(2), true);
+        walkInCancel.setId(20L);
+        walkInCancel.setCancelledBy("PROVIDER");
+
+        Appointment walkInVisita = appointment("Carlos", "Ruiz", null, "555",
+                LocalDate.now().minusDays(5), false);
+        walkInVisita.setId(21L);
+
+        Appointment otroWalkIn = appointment("Otro", "Cliente", null, "999",
+                LocalDate.now().minusDays(1), true);
+        otroWalkIn.setId(22L);
+        otroWalkIn.setCancelledBy("CLIENT");
+
+        when(appointmentRepository.findByProvider(mockProvider))
+                .thenReturn(List.of(walkInCancel, walkInVisita, otroWalkIn));
+
+        ClientCancellationHistoryDTO history =
+                clientService.getCancellationHistory("anon:carlos ruiz|555");
+
+        assertEquals(1, history.cancellations().size());
+        assertEquals(20L, history.cancellations().get(0).appointmentId());
+        assertEquals(1, history.byProvider());
+        assertEquals(0, history.byClient());
+    }
+
+    @Test
+    void cancellationHistory_assignsSYSTEMWhenCancelledByIsNull() {
+        Appointment cancelLegacy = appointment("Ana", "G", "ana@test.com", "1",
+                LocalDate.now().minusDays(2), true);
+        cancelLegacy.setCancelledBy(null);
+
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("ana@test.com", mockProvider))
+                .thenReturn(List.of(cancelLegacy));
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "ana@test.com"))
+                .thenReturn(Optional.empty());
+
+        ClientCancellationHistoryDTO history = clientService.getCancellationHistory("ana@test.com");
+
+        assertEquals("SYSTEM", history.cancellations().get(0).cancelledBy());
+        assertEquals(0, history.byClient());
+        assertEquals(0, history.byProvider());
+    }
+
+    @Test
+    void cancellationHistory_normalizesEmailCaseAndTrim() {
+        Appointment c1 = appointment("Ana", "G", "ana@test.com", "1",
+                LocalDate.now().minusDays(2), true);
+        c1.setCancelledBy("CLIENT");
+
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("ana@test.com", mockProvider))
+                .thenReturn(List.of(c1));
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "ana@test.com"))
+                .thenReturn(Optional.empty());
+
+        // clientId entra con prefijo, espacios y mayúsculas: se normaliza antes de consultar.
+        ClientCancellationHistoryDTO history =
+                clientService.getCancellationHistory("email:  ANA@TEST.COM  ");
+
+        assertEquals(1, history.cancellations().size());
+    }
+
+    @Test
+    void cancellationHistory_emptyResult_returnsZeroCountsAndEmptyName() {
+        when(appointmentRepository.findCancellationsByClientEmailAndProvider("nadie@test.com", mockProvider))
+                .thenReturn(List.of());
+        when(counterRepository.findByProviderAndClientEmail(mockProvider, "nadie@test.com"))
+                .thenReturn(Optional.empty());
+
+        ClientCancellationHistoryDTO history = clientService.getCancellationHistory("nadie@test.com");
+
+        assertEquals(0, history.total());
+        assertEquals(0, history.byClient());
+        assertEquals(0, history.byProvider());
+        assertEquals("", history.clientName());
+        assertTrue(history.cancellations().isEmpty());
     }
 }

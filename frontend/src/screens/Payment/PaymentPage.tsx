@@ -12,7 +12,7 @@ import {
 } from "@/screens/PublicHome/publicBookingStorage";
 import { type MockCardCode, paymentApi } from "@/services/paymentApi";
 import { publicBookingApi } from "@/services/publicBookingApi";
-import { type SavedCard, cvvMatchesCard, getSavedCards, saveCard } from "@/services/savedCardsStorage";
+import { type SavedCard, cvvMatchesCard, deleteCard, getSavedCards, saveCard } from "@/services/savedCardsStorage";
 
 type PaymentMethod = "mp" | "transfer" | "card";
 type CardMode = "mock" | "saved" | "new";
@@ -192,7 +192,7 @@ export default function PaymentPage() {
   const draft = readPublicBookingDraft();
   const service = provider?.services.find((s) => s.id === draft.serviceId) ?? provider?.services[0];
 
-  const [savedCards] = useState<SavedCard[]>(() => getSavedCards());
+  const [savedCards, setSavedCards] = useState<SavedCard[]>(() => getSavedCards());
   const hasSaved = savedCards.length > 0;
 
   const [method, setMethod] = useState<PaymentMethod>("card");
@@ -213,6 +213,20 @@ export default function PaymentPage() {
 
   const [savedCvv, setSavedCvv] = useState("");
   const [savedCvvTouched, setSavedCvvTouched] = useState(false);
+
+  // ── Eliminar tarjeta guardada ───────────────────────────────────────────
+  const handleDeleteCard = (id: string) => {
+    deleteCard(id);
+    const remaining = getSavedCards();
+    setSavedCards(remaining);
+    if (selectedSavedCard?.id === id) {
+      const next = remaining[0] ?? null;
+      setSelectedSavedCard(next);
+      setSavedCvv("");
+      setSavedCvvTouched(false);
+      if (!next) setCardMode("mock");
+    }
+  };
 
   const [cardNumber, setCardNumber] = useState("");
   const [cardName, setCardName] = useState("");
@@ -756,7 +770,13 @@ export default function PaymentPage() {
                       </div>
 
                       {savedCards.map((card) => (
-                        <div key={card.id} style={optionBox(cardMode === "saved" && selectedSavedCard?.id === card.id)}>
+                        <div
+                          key={card.id}
+                          style={{
+                            ...optionBox(cardMode === "saved" && selectedSavedCard?.id === card.id),
+                            position: "relative",
+                          }}
+                        >
                           <label
                             style={{
                               display: "flex",
@@ -801,6 +821,35 @@ export default function PaymentPage() {
                               </div>
                             </div>
                           </label>
+                          <button
+                            type="button"
+                            aria-label={`Eliminar tarjeta terminada en ${card.last4}`}
+                            title="Eliminar tarjeta"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteCard(card.id);
+                            }}
+                            style={{
+                              position: "absolute",
+                              top: 10,
+                              right: 10,
+                              width: 24,
+                              height: 24,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              border: "none",
+                              borderRadius: "50%",
+                              background: "var(--pt-gray-200)",
+                              color: "var(--pt-gray-600)",
+                              fontSize: 14,
+                              lineHeight: 1,
+                              cursor: "pointer",
+                              padding: 0,
+                            }}
+                          >
+                            ✕
+                          </button>
                           {cardMode === "saved" && selectedSavedCard?.id === card.id && (
                             <div style={{ padding: "0 14px 14px" }}>
                               <label style={labelStyle}>CVV</label>
