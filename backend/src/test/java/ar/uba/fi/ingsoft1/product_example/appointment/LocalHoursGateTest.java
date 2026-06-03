@@ -61,9 +61,11 @@ class LocalHoursGateTest {
     @InjectMocks private AppointmentService appointmentService;
 
     private User provider;
-    // 2026-06-01 es LUNES (dayOfWeek = 1), 2026-06-06 es SÁBADO (dayOfWeek = 6).
-    private static final LocalDate LUNES = LocalDate.of(2026, 6, 1);
-    private static final LocalDate SABADO = LocalDate.of(2026, 6, 6);
+    // Apuntamos siempre al próximo LUNES/SÁBADO en el futuro: con fechas hardcoded los tests
+    // empezaban a romperse cuando la fecha pasaba (el service rechaza turnos en el pasado con 400).
+    private static final LocalDate LUNES =
+            LocalDate.now().with(java.time.DayOfWeek.MONDAY).plusWeeks(2);
+    private static final LocalDate SABADO = LUNES.plusDays(5);
 
     @BeforeEach
     void setUp() {
