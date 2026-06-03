@@ -65,7 +65,7 @@ export default function PublicHomePage() {
       }
       setLoading(true);
       try {
-        const data = await api.get<PublicProvider>(`/public/providers/${slug}`);
+        const data = await api.get<PublicProvider>(`/public/providers/${slug}`, { auth: false });
         if (!cancelled) {
           savePublicBookingProvider({
             slug,
