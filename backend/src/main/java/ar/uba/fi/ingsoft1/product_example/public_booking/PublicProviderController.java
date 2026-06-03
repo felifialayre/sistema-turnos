@@ -13,7 +13,6 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -50,7 +49,7 @@ import java.util.stream.Collectors;
 @Tag(name = "Public provider")
 class PublicProviderController {
 
-    private final UserRepository userRepository;
+    private final ProviderLookupService providerLookupService;
     private final CatalogServiceRepository catalogServiceRepository;
     private final AppointmentService appointmentService;
     private final SlotHoldService slotHoldService;
@@ -63,7 +62,7 @@ class PublicProviderController {
             @PathVariable String slug,
             @PathVariable Long serviceId
     ) {
-        User provider = findProviderBySlug(slug);
+        User provider = providerLookupService.findBySlug(slug);
         ar.uba.fi.ingsoft1.product_example.catalog.CatalogService service =
                 catalogServiceRepository.findById(serviceId)
                         .filter(s -> s.getUser().getId().equals(provider.getId()))
@@ -81,7 +80,7 @@ class PublicProviderController {
 
     @GetMapping("/{slug}")
     PublicProviderDTO getProvider(@PathVariable String slug) {
-        User provider = findProviderBySlug(slug);
+        User provider = providerLookupService.findBySlug(slug);
 
         List<CatalogServiceDTO> services = catalogServiceRepository.findByUserAndActive(provider, true)
                 .stream()
@@ -145,7 +144,7 @@ class PublicProviderController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String sort
     ) {
-        User provider = findProviderBySlug(slug);
+        User provider = providerLookupService.findBySlug(slug);
 
         List<PublicEmployeeDTO> allItems = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
@@ -169,7 +168,7 @@ class PublicProviderController {
             @RequestParam(required = false) Long employeeId,
             @RequestParam(required = false) String holdToken
     ) {
-        User provider = findProviderBySlug(slug);
+        User provider = providerLookupService.findBySlug(slug);
         return appointmentService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId, holdToken);
     }
 
@@ -182,7 +181,7 @@ class PublicProviderController {
     ) {
         String token = holdToken != null ? holdToken : data.holdToken();
         AppointmentCreateDTO effectiveData = overrideEmailIfClientLoggedIn(data);
-        return appointmentService.createPublicAppointment(findProviderBySlug(slug), effectiveData, token);
+        return appointmentService.createPublicAppointment(providerLookupService.findBySlug(slug), effectiveData, token);
     }
 
     private AppointmentCreateDTO overrideEmailIfClientLoggedIn(AppointmentCreateDTO data) {
@@ -221,7 +220,7 @@ class PublicProviderController {
             @PathVariable String slug,
             @Valid @RequestBody SlotHoldCreateDTO data
     ) {
-        return slotHoldService.createHold(findProviderBySlug(slug), data);
+        return slotHoldService.createHold(providerLookupService.findBySlug(slug), data);
     }
 
     @GetMapping("/{slug}/slot-holds/{token}")
@@ -233,19 +232,5 @@ class PublicProviderController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void releaseSlotHold(@PathVariable String slug, @PathVariable String token) {
         slotHoldService.releaseHold(token);
-    }
-
-    private User findProviderBySlug (String slug) {
-        return userRepository.findAll().stream()
-                .filter(user -> user.getRole() == UserRole.ADMIN)
-                .filter(user -> matchesSlug(user, slug))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
-    }
-
-    private boolean matchesSlug(User user, String slug) {
-        String username = user.getUsername();
-        String expectedSlug = username.contains("@") ? username.substring(0, username.indexOf("@")) : username;
-        return expectedSlug.equalsIgnoreCase(slug);
     }
 }
