@@ -1,0 +1,22 @@
+package ar.uba.fi.ingsoft1.product_example.public_booking;
+
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@RequiredArgsConstructor
+class ProviderLookupService {
+
+    private final UserRepository userRepository;
+
+    User findBySlug(String slug) {
+        return userRepository.findBySlug(UserRole.ADMIN, slug).stream()
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
+    }
+}
