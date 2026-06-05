@@ -3,7 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.employee;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalTime;
 
-record EmployeeAvailabilityConfigDTO(
+public record EmployeeAvailabilityConfigDTO(
         Long id,
         Integer dayOfWeek,
         Boolean active,

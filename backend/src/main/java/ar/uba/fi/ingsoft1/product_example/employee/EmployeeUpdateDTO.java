@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-record EmployeeUpdateDTO(
+public record EmployeeUpdateDTO(
         @Pattern(regexp = ".*\\S.*", message = "El nombre es obligatorio")
         @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
         String name,

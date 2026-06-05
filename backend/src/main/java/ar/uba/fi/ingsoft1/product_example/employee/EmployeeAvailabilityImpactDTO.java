@@ -4,7 +4,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 
 import java.util.List;
 
-record EmployeeAvailabilityImpactDTO(
+public record EmployeeAvailabilityImpactDTO(
         long affectedFutureAppointments,
         List<AppointmentDTO> appointmentsOutsideAvailability
 ) {

@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-record EmployeeCreateDTO(
+public record EmployeeCreateDTO(
         @NotBlank(message = "El nombre es obligatorio")
         @Size(max = 100)
         String name,

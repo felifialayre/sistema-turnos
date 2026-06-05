@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
-record EmployeeDTO(
+public record EmployeeDTO(
         long id,
         String name,
         String lastName,

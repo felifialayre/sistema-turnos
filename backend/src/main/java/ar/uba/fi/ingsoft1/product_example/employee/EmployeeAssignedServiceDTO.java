@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.employee;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 
-record EmployeeAssignedServiceDTO(
+public record EmployeeAssignedServiceDTO(
         long id,
         String name,
         Integer durationMinutes,

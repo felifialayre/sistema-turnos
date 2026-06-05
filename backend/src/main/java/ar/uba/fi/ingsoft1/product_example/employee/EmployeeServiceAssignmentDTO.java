@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 
-record EmployeeServiceAssignmentDTO(
+public record EmployeeServiceAssignmentDTO(
         @NotNull
         List<Long> serviceIds
 ) {}
