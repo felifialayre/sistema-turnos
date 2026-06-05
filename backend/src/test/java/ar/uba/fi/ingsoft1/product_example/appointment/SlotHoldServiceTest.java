@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.Mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -228,6 +229,62 @@ class SlotHoldServiceTest {
         verify(appointmentService).resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0));
     }
 
+
+    @Test
+    void findActiveHolds_returnsHoldsForProviderAndDate() {
+        LocalDateTime now = LocalDateTime.now();
+        SlotHold h1 = new SlotHold(provider, employee, service, date,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "t1", now.plusMinutes(5), now);
+        SlotHold h2 = new SlotHold(provider, null, service, date,
+                LocalTime.of(11, 0), LocalTime.of(11, 30), "t2", now.plusMinutes(5), now);
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any(LocalDateTime.class)))
+                .thenReturn(List.of(h1, h2));
+
+        List<SlotHold> result = slotHoldService.findActiveHolds(provider, date, null);
+
+        assertEquals(2, result.size());
+        assertEquals("t1", result.get(0).getToken());
+        assertEquals("t2", result.get(1).getToken());
+    }
+
+    @Test
+    void findActiveHolds_excludesHoldMatchingExcludeToken() {
+        LocalDateTime now = LocalDateTime.now();
+        SlotHold keep = new SlotHold(provider, employee, service, date,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "keep", now.plusMinutes(5), now);
+        SlotHold drop = new SlotHold(provider, null, service, date,
+                LocalTime.of(11, 0), LocalTime.of(11, 30), "drop", now.plusMinutes(5), now);
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any(LocalDateTime.class)))
+                .thenReturn(List.of(keep, drop));
+
+        List<SlotHold> result = slotHoldService.findActiveHolds(provider, date, "drop");
+
+        assertEquals(1, result.size());
+        assertEquals("keep", result.get(0).getToken());
+    }
+
+    @Test
+    void findActiveHolds_nullExcludeTokenKeepsAll() {
+        LocalDateTime now = LocalDateTime.now();
+        SlotHold h1 = new SlotHold(provider, employee, service, date,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "a", now.plusMinutes(5), now);
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any(LocalDateTime.class)))
+                .thenReturn(List.of(h1));
+
+        List<SlotHold> result = slotHoldService.findActiveHolds(provider, date, null);
+
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void findActiveHolds_emptyWhenNoHolds() {
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any(LocalDateTime.class)))
+                .thenReturn(List.of());
+
+        List<SlotHold> result = slotHoldService.findActiveHolds(provider, date, null);
+
+        assertEquals(0, result.size());
+    }
 
     private SlotHold liveHold() {
         LocalDateTime now = LocalDateTime.now();

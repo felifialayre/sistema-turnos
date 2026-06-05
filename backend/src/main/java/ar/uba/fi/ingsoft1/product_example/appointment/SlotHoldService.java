@@ -13,8 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -79,5 +81,12 @@ public class SlotHoldService {
         return employeeRepository.findById(employeeId)
                 .filter(e -> e.getUser().getId().equals(provider.getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+    }
+
+    public List<SlotHold> findActiveHolds(User provider, LocalDate date, String excludeHoldToken) {
+        return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(provider, date, LocalDateTime.now())
+                .stream()
+                .filter(h -> excludeHoldToken == null || !excludeHoldToken.equals(h.getToken()))
+                .toList();
     }
 }
