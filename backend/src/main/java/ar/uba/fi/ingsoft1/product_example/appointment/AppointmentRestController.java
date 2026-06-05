@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 class AppointmentRestController {
 
     private final AppointmentService appointmentService;
+    private final BlockedDayService blockedDayService;
 
     @PostMapping(produces = "application/json")
     @Operation(summary = "Create a manual appointment for a walk-in client")
@@ -58,7 +59,7 @@ class AppointmentRestController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long employeeId) {
-        return ResponseEntity.ok(appointmentService.getBlockedDaysInRange(from, to, employeeId));
+        return ResponseEntity.ok(blockedDayService.getBlockedDaysInRange(from, to, employeeId));
     }
 
     @GetMapping("/blocked-days/details")
@@ -66,7 +67,7 @@ class AppointmentRestController {
     ResponseEntity<List<BlockedDayDetailDTO>> getBlockedDayDetails(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(appointmentService.getBlockedDayDetailsInRange(from, to));
+        return ResponseEntity.ok(blockedDayService.getBlockedDayDetailsInRange(from, to));
     }
 
     @GetMapping("/available-slots")
@@ -92,7 +93,7 @@ class AppointmentRestController {
     public ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long employeeId) {
-        return ResponseEntity.ok(appointmentService.previewBlockDay(date, employeeId));
+        return ResponseEntity.ok(blockedDayService.previewBlockDay(date, employeeId));
     }
 
     @PostMapping("/block-day")
@@ -100,7 +101,7 @@ class AppointmentRestController {
     ResponseEntity<BlockDayResultDTO> blockDay(
             @Valid @RequestBody BlockDayDTO dto,
             @RequestParam(defaultValue = "false") boolean cancelExisting) {
-        return ResponseEntity.ok(appointmentService.blockDay(dto, cancelExisting));
+        return ResponseEntity.ok(blockedDayService.blockDay(dto, cancelExisting));
     }
 
     @DeleteMapping("/block-day")
@@ -108,7 +109,7 @@ class AppointmentRestController {
     ResponseEntity<Void> unblockDay(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long employeeId) {
-        appointmentService.unblockDay(date, employeeId);
+        blockedDayService.unblockDay(date, employeeId);
         return ResponseEntity.noContent().build();
     }
 

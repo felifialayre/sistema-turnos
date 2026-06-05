@@ -43,6 +43,8 @@ class AppointmentRestControllerTest {
 
     @MockitoBean
     private AppointmentService appointmentService;
+    @MockitoBean
+    private BlockedDayService blockedDayService;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test
@@ -163,7 +165,7 @@ class AppointmentRestControllerTest {
     @WithMockUser
     void previewBlockDayReturns200() throws Exception {
         BlockDayPreviewDTO preview = new BlockDayPreviewDTO(2, List.of("Client 1", "Client 2"), false);
-        when(appointmentService.previewBlockDay(LocalDate.of(2025, 10, 10), null)).thenReturn(preview);
+        when(blockedDayService.previewBlockDay(LocalDate.of(2025, 10, 10), null)).thenReturn(preview);
 
         mockMvc.perform(get("/appointments/block-day/preview")
                         .param("date", "2025-10-10")
@@ -176,7 +178,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void blockDayReturnsCancellationSummary() throws Exception {
-        when(appointmentService.blockDay(any(BlockDayDTO.class), eq(true)))
+        when(blockedDayService.blockDay(any(BlockDayDTO.class), eq(true)))
                 .thenReturn(new BlockDayResultDTO(3, 2, 1));
 
         mockMvc.perform(post("/appointments/block-day")
@@ -255,7 +257,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getBlockedDaysReturnsListOfDates() throws Exception {
-        when(appointmentService.getBlockedDaysInRange(any(), any(), isNull()))
+        when(blockedDayService.getBlockedDaysInRange(any(), any(), isNull()))
                 .thenReturn(List.of("2026-05-25", "2026-05-26"));
 
         mockMvc.perform(get("/appointments/blocked-days")
@@ -267,7 +269,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getBlockedDaysWithEmployeeIdFiltersByEmployee() throws Exception {
-        when(appointmentService.getBlockedDaysInRange(any(), any(), eq(5L)))
+        when(blockedDayService.getBlockedDaysInRange(any(), any(), eq(5L)))
                 .thenReturn(List.of("2026-05-25"));
 
         mockMvc.perform(get("/appointments/blocked-days")
@@ -275,13 +277,13 @@ class AppointmentRestControllerTest {
                         .param("employeeId", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
-        verify(appointmentService).getBlockedDaysInRange(any(), any(), eq(5L));
+        verify(blockedDayService).getBlockedDaysInRange(any(), any(), eq(5L));
     }
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getBlockedDayDetailsReturns200WithList() throws Exception {
-        when(appointmentService.getBlockedDayDetailsInRange(any(), any()))
+        when(blockedDayService.getBlockedDayDetailsInRange(any(), any()))
                 .thenReturn(List.of(new BlockedDayDetailDTO(LocalDate.now(), null, null, "vacaciones")));
 
         mockMvc.perform(get("/appointments/blocked-days/details")
@@ -293,7 +295,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void unblockDayReturns204() throws Exception {
-        doNothing().when(appointmentService).unblockDay(any(LocalDate.class), isNull());
+        doNothing().when(blockedDayService).unblockDay(any(LocalDate.class), isNull());
 
         mockMvc.perform(delete("/appointments/block-day").param("date", "2026-05-25"))
                 .andExpect(status().isNoContent());
@@ -302,13 +304,13 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void unblockDayWithEmployeeIdReturns204AndForwardsParam() throws Exception {
-        doNothing().when(appointmentService).unblockDay(any(LocalDate.class), eq(5L));
+        doNothing().when(blockedDayService).unblockDay(any(LocalDate.class), eq(5L));
 
         mockMvc.perform(delete("/appointments/block-day")
                         .param("date", "2026-05-25")
                         .param("employeeId", "5"))
                 .andExpect(status().isNoContent());
-        verify(appointmentService).unblockDay(any(LocalDate.class), eq(5L));
+        verify(blockedDayService).unblockDay(any(LocalDate.class), eq(5L));
     }
 
     @Test
