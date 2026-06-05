@@ -13,14 +13,12 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
@@ -55,6 +53,7 @@ public class AppointmentService {
     // Se inyecta lazy para romper el ciclo SlotHoldService -> AppointmentService.
     // Cuando se hagan TIDSG1-339 y TIDSG1-344 este @Lazy se puede quitar.
     private final SlotHoldService slotHoldService;
+    private final CurrentUserResolver currentUserResolver;
 
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
@@ -74,7 +73,8 @@ public class AppointmentService {
             RefundCalculator refundCalculator,
             NotificationService notificationService,
             TelegramBotService telegramBotService,
-            @Lazy SlotHoldService slotHoldService) {
+            @Lazy SlotHoldService slotHoldService,
+            CurrentUserResolver currentUserResolver) {
         this.appointmentRepository = appointmentRepository;
         this.blockedDayRepository = blockedDayRepository;
         this.blockedTimeRangeRepository = blockedTimeRangeRepository;
@@ -90,10 +90,11 @@ public class AppointmentService {
         this.notificationService = notificationService;
         this.telegramBotService = telegramBotService;
         this.slotHoldService = slotHoldService;
+        this.currentUserResolver = currentUserResolver;
     }
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         return createAppointmentForProvider(provider, dto, true);
     }
 
@@ -282,20 +283,20 @@ public class AppointmentService {
 
 
     public List<AppointmentDTO> getAppointmentsByDate(LocalDate date) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         return appointmentRepository.findByProviderAndDate(provider, date)
                 .stream().map(AppointmentDTO::from).toList();
     }
 
     public List<AppointmentDTO> getAppointmentsByRange(LocalDate from, LocalDate to) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         return appointmentRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream().map(AppointmentDTO::from).toList();
     }
 
 
     public List<BlockedDayDetailDTO> getBlockedDayDetailsInRange(LocalDate from, LocalDate to) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         return blockedDayRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
                 .map(BlockedDayDetailDTO::from)
@@ -303,7 +304,7 @@ public class AppointmentService {
     }
 
     public List<String> getBlockedDaysInRange(LocalDate from, LocalDate to, Long employeeId) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         return blockedDayRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
                 .filter(b -> {
@@ -317,7 +318,7 @@ public class AppointmentService {
     }
 
     public BlockDayPreviewDTO previewBlockDay(LocalDate date, Long employeeId) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
 
         List<Appointment> appointments = appointmentRepository
                 .findByProviderAndDate(provider, date)
@@ -344,7 +345,7 @@ public class AppointmentService {
 
     @Transactional
     public BlockDayResultDTO blockDay(BlockDayDTO dto, boolean cancelExisting) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
         LocalDate today = ZonedDateTime.now(zone).toLocalDate();
 
@@ -421,7 +422,7 @@ public class AppointmentService {
 
     @Transactional
     public BlockedTimeRangeDTO createBlockedTimeRange(BlockTimeRangeCreateDTO dto) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
 
         if (!dto.endTime().isAfter(dto.startTime())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time.");
@@ -474,7 +475,7 @@ public class AppointmentService {
 
     @Transactional
     public void deleteBlockedTimeRange(Long id) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         BlockedTimeRange range = blockedTimeRangeRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Blocked time range not found."));
         if (!range.getProvider().getId().equals(provider.getId())) {
@@ -485,7 +486,7 @@ public class AppointmentService {
     }
 
     public List<BlockedTimeRangeDTO> getBlockedTimeRangesInRange(LocalDate from, LocalDate to, Long employeeId) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         return blockedTimeRangeRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
                 .filter(b -> {
@@ -506,7 +507,7 @@ public class AppointmentService {
     }
 
     public void unblockDay(LocalDate date, Long employeeId) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
 
         BlockedDay blocked;
         if (employeeId != null) {
@@ -540,7 +541,7 @@ public class AppointmentService {
     }
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
@@ -757,7 +758,7 @@ public class AppointmentService {
     }
 
     public boolean cancelAppointment(Long appointmentId, boolean notifyClient) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found."));
@@ -977,15 +978,8 @@ public class AppointmentService {
         }
     }
 
-    private User getCurrentUser() {
-        JwtUserDetails userDetails = (JwtUserDetails) SecurityContextHolder.getContext().getAuthentication()
-                .getPrincipal();
-        return userRepository.findByUsername(userDetails.username())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-    }
-
         public AppointmentDTO confirmTransfer(Long id) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!a.getProvider().getId().equals(provider.getId())) {
@@ -1016,7 +1010,7 @@ public class AppointmentService {
     }
 
     public AppointmentDTO rejectTransfer(Long id, String reason) {
-        User provider = getCurrentUser();
+        User provider = currentUserResolver.get();
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!a.getProvider().getId().equals(provider.getId())) {

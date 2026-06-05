@@ -50,6 +50,7 @@ class AppointmentServiceHoldTest {
     @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private SlotHoldService slotHoldService;
+    @Mock private CurrentUserResolver currentUserResolver;
 
     private AppointmentService appointmentService;
 
@@ -65,7 +66,8 @@ class AppointmentServiceHoldTest {
                 appointmentRepository, blockedDayRepository, blockedTimeRangeRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
-                new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService);
+                new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService,
+                currentUserResolver);
 
         // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
@@ -122,6 +124,8 @@ class AppointmentServiceHoldTest {
         lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
                 .thenReturn(List.of(new ScheduleConfig(
                         1L, service, dayOfWeek, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0)));
+
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
     }
 
     @Test

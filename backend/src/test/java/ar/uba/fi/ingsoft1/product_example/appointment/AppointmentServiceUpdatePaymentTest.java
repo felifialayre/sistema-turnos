@@ -39,6 +39,7 @@ class AppointmentServiceUpdatePaymentTest {
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private NotificationService notificationService;
     @Mock private TelegramBotService telegramBotService;
+    @Mock private CurrentUserResolver currentUserResolver;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 

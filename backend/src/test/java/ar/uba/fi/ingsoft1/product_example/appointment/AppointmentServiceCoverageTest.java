@@ -65,6 +65,7 @@ public class AppointmentServiceCoverageTest {
     private SlotHoldRepository slotHoldRepository;
 
     @Mock private SlotHoldService slotHoldService;
+    @Mock private CurrentUserResolver currentUserResolver;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
@@ -94,6 +95,7 @@ public class AppointmentServiceCoverageTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
 
         // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {

@@ -54,6 +54,7 @@ class AppointmentServiceTransferTest {
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private NotificationService notificationService;
     @Mock private TelegramBotService telegramBotService;
+    @Mock private CurrentUserResolver currentUserResolver;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -83,6 +84,7 @@ class AppointmentServiceTransferTest {
         lenient().when(ctx.getAuthentication()).thenReturn(auth);
         SecurityContextHolder.setContext(ctx);
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
     }
 
     private Appointment pendingTransferAppointment(User owner, BigDecimal catalogPrice) {

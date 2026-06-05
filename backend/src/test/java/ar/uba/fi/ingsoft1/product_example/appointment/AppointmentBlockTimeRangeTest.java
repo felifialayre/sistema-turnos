@@ -44,6 +44,9 @@ public class AppointmentBlockTimeRangeTest {
     @Mock
     private SlotHoldRepository slotHoldRepository;
 
+    @Mock
+    private CurrentUserResolver currentUserResolver;
+
     @InjectMocks
     private AppointmentService appointmentService;
 
@@ -64,6 +67,7 @@ public class AppointmentBlockTimeRangeTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(currentUserResolver.get()).thenReturn(mockProvider);
 
         futureDate = ZonedDateTime.now(ZONE).toLocalDate().plusDays(5);
     }

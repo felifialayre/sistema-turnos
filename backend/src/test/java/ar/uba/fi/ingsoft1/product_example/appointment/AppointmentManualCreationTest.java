@@ -70,6 +70,9 @@ public class AppointmentManualCreationTest {
     @Mock
     private SlotHoldRepository slotHoldRepository;
 
+    @Mock
+    private CurrentUserResolver currentUserResolver;
+
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -104,6 +107,7 @@ public class AppointmentManualCreationTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(currentUserResolver.get()).thenReturn(mockProvider);
 
         mockService = new CatalogService();
         mockService.setId(10L);

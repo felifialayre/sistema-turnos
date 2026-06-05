@@ -56,6 +56,7 @@ class LocalHoursGateTest {
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private TelegramBotService telegramBotService;
     @Mock private SlotHoldService slotHoldService;
+    @Mock private CurrentUserResolver currentUserResolver;
 
     // LocalScheduleService va como Spy: usa la lógica real, no un mock,
     // así los tests de acá ejercitan la cascada completa (Appointment → Local).
@@ -86,6 +87,7 @@ class LocalHoursGateTest {
         SecurityContextHolder.setContext(ctx);
         lenient().when(userRepository.findByUsername("prestador@test.com"))
                 .thenReturn(Optional.of(provider));
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
 
         // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
