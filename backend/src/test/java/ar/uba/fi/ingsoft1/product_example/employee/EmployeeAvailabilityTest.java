@@ -56,12 +56,12 @@ public class EmployeeAvailabilityTest {
 
         JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
-        when(authentication.getPrincipal()).thenReturn(jwtUser);
+        lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
-        when(securityContext.getAuthentication()).thenReturn(authentication);
+        lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockUser));
+        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockUser));
 
         mockEmployee = new Employee();
         mockEmployee.setId(1L);
