@@ -43,6 +43,7 @@ export default function PublicHomePage() {
   const navigate = useNavigate();
   const [provider, setProvider] = useState<PublicProvider | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState("");
 
@@ -64,8 +65,9 @@ export default function PublicHomePage() {
         return;
       }
       setLoading(true);
+      setError(false);
       try {
-        const data = await api.get<PublicProvider>(`/public/providers/${slug}`);
+        const data = await api.get<PublicProvider>(`/public/providers/${slug}`, { auth: false });
         if (!cancelled) {
           savePublicBookingProvider({
             slug,
@@ -94,6 +96,7 @@ export default function PublicHomePage() {
           navigate("/prestador/no-encontrado", { replace: true });
         } else if (!cancelled) {
           setProvider(null);
+          setError(true);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -146,7 +149,18 @@ export default function PublicHomePage() {
     );
   }
 
-  if (!provider) return null;
+  if (error || !provider) {
+    return (
+      <PublicShell>
+        <div className="pt-container" style={{ padding: "64px 0", textAlign: "center", color: "var(--pt-gray-500)" }}>
+          <p style={{ marginBottom: 16 }}>No pudimos cargar la información del prestador. Por favor, intentá de nuevo.</p>
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+            Reintentar
+          </button>
+        </div>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell>
