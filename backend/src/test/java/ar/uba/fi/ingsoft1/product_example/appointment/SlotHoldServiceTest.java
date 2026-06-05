@@ -286,6 +286,50 @@ class SlotHoldServiceTest {
         assertEquals(0, result.size());
     }
 
+    @Test
+    void filterHoldsByEmployee_nullEmployeeIdKeepsOnlyHoldsWithoutEmployee() {
+        LocalDateTime now = LocalDateTime.now();
+        SlotHold withEmp = new SlotHold(provider, employee, service, date,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "we", now.plusMinutes(5), now);
+        SlotHold noEmp = new SlotHold(provider, null, service, date,
+                LocalTime.of(11, 0), LocalTime.of(11, 30), "ne", now.plusMinutes(5), now);
+
+        List<SlotHold> result = slotHoldService.filterHoldsByEmployee(List.of(withEmp, noEmp), null);
+
+        assertEquals(1, result.size());
+        assertEquals("ne", result.get(0).getToken());
+    }
+
+    @Test
+    void filterHoldsByEmployee_specificEmployeeIdReturnsMatchingHolds() {
+        LocalDateTime now = LocalDateTime.now();
+        Employee otherEmp = new Employee();
+        otherEmp.setId(200L);
+        SlotHold match = new SlotHold(provider, employee, service, date,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "m", now.plusMinutes(5), now);
+        SlotHold otherEmpHold = new SlotHold(provider, otherEmp, service, date,
+                LocalTime.of(11, 0), LocalTime.of(11, 30), "o", now.plusMinutes(5), now);
+
+        List<SlotHold> result = slotHoldService.filterHoldsByEmployee(List.of(match, otherEmpHold), 100L);
+
+        assertEquals(1, result.size());
+        assertEquals("m", result.get(0).getToken());
+    }
+
+    @Test
+    void filterHoldsByEmployee_specificEmployeeIdExcludesHoldsWithoutEmployee() {
+        LocalDateTime now = LocalDateTime.now();
+        SlotHold withEmp = new SlotHold(provider, employee, service, date,
+                LocalTime.of(10, 0), LocalTime.of(10, 30), "we", now.plusMinutes(5), now);
+        SlotHold noEmp = new SlotHold(provider, null, service, date,
+                LocalTime.of(11, 0), LocalTime.of(11, 30), "ne", now.plusMinutes(5), now);
+
+        List<SlotHold> result = slotHoldService.filterHoldsByEmployee(List.of(withEmp, noEmp), 100L);
+
+        assertEquals(1, result.size());
+        assertEquals("we", result.get(0).getToken());
+    }
+
     private SlotHold liveHold() {
         LocalDateTime now = LocalDateTime.now();
         return new SlotHold(provider, employee, service, date,

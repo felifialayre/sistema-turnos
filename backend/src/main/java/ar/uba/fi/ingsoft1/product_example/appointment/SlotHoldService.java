@@ -89,4 +89,12 @@ public class SlotHoldService {
                 .filter(h -> excludeHoldToken == null || !excludeHoldToken.equals(h.getToken()))
                 .toList();
     }
+
+    public List<SlotHold> filterHoldsByEmployee(List<SlotHold> holds, Long employeeId) {
+        return holds.stream()
+                .filter(h -> employeeId == null
+                        ? h.getEmployee() == null
+                        : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
+                .toList();
+    }
 }
