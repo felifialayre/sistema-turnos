@@ -24,10 +24,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeService;
 import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 
@@ -37,7 +37,8 @@ class UserServiceTest {
     private UserRepository userRepository;
     private BCryptPasswordEncoder passwordEncoder;
     private EmailService emailService;
-    private EmployeeService employeeService;
+    private EmployeeManagementService employeeService;
+
 
     private static final String USERNAME = "prestador@mail.com";
     private static final String PASSWORD = "password123";
@@ -53,7 +54,7 @@ class UserServiceTest {
 
         userRepository = mock(UserRepository.class);
         emailService = mock(EmailService.class);
-        employeeService = mock(EmployeeService.class);
+        employeeService = mock(EmployeeManagementService.class);
 
         when(userRepository.findByUsername(anyString())).thenReturn(Optional.empty());
         when(userRepository.findByUsername(USERNAME))

@@ -1,5 +1,11 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
+import ar.uba.fi.ingsoft1.product_example.employee.*;
+import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -35,13 +41,22 @@ public class EmployeeProfileTest {
     private EmployeeRepository employeeRepository;
 
     @Mock
+    private CatalogServiceRepository catalogServiceRepository;
+
+    @Mock
+    private EmployeeAvailabilityService availabilityService;
+
+    @Mock
+    private EmployeeImpactService impactService;
+
+    @Mock
     private UserRepository userRepository;
 
     @Mock
     private AppointmentRepository appointmentRepository;
 
     @InjectMocks
-    private EmployeeService employeeService;
+    private EmployeeManagementService managementService;
 
     private Validator validator;
     private User mockUser;
@@ -84,8 +99,7 @@ public class EmployeeProfileTest {
             saved.setId(11L);
             return saved;
         });
-
-        EmployeeDTO result = employeeService.createEmployee(dto);
+        EmployeeDTO result = managementService.createEmployee(mockUser, dto);
 
         assertNotNull(result);
         assertEquals("Ana", result.name());
@@ -119,17 +133,16 @@ public class EmployeeProfileTest {
         when(employeeRepository.save(any(Employee.class))).thenReturn(mockEmployee);
 
         EmployeeUpdateDTO deactivateDto = new EmployeeUpdateDTO(null, null, null, null, null, false);
-        Optional<EmployeeDTO> deactivatedResult = employeeService.updateEmployee(10L, deactivateDto);
-        
-        assertTrue(deactivatedResult.isPresent());
-        assertFalse(deactivatedResult.get().active(), "Employee should be inactive");
+        EmployeeDTO deactivatedResult = managementService.updateEmployee(mockUser, 10L, deactivateDto);
+        assertNotNull(deactivatedResult);
+        assertFalse(deactivatedResult.active());
+
         assertFalse(mockEmployee.getActive());
 
         EmployeeUpdateDTO reactivateDto = new EmployeeUpdateDTO(null, null, null, null, null, true);
-        Optional<EmployeeDTO> reactivatedResult = employeeService.updateEmployee(10L, reactivateDto);
-        
-        assertTrue(reactivatedResult.isPresent());
-        assertTrue(reactivatedResult.get().active(), "Employee should be active again");
+        EmployeeDTO reactivatedResult = managementService.updateEmployee(mockUser, 10L, reactivateDto);
+        assertNotNull(reactivatedResult);
+        assertTrue(reactivatedResult.active());
         assertTrue(mockEmployee.getActive());
     }
 
@@ -137,8 +150,7 @@ public class EmployeeProfileTest {
     void logicallyDeletesEmployee() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
                 .thenReturn(Optional.of(mockEmployee));
-
-        employeeService.deleteEmployee(10L);
+        managementService.deleteEmployee(mockUser, 10L);
 
         assertTrue(mockEmployee.getDeleted(), "Employee should be marked as deleted");
         assertFalse(mockEmployee.getActive(), "Deleted employee should be inactive");
@@ -165,8 +177,7 @@ public class EmployeeProfileTest {
 
         when(employeeRepository.findByUserAndDeletedFalse(mockUser))
                 .thenReturn(List.of(activeEmp, inactiveEmp));
-
-        List<EmployeeDTO> result = employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty(), 0, 10, Optional.empty())).content();
+        List<EmployeeDTO> result = managementService.getEmployees(mockUser, new EmployeeSearchDTO(Optional.empty(), 0, 10, Optional.empty())).content();
 
         assertEquals(2, result.size());
         assertTrue(result.get(0).active());

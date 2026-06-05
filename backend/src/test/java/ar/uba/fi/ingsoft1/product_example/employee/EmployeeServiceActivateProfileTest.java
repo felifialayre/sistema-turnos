@@ -4,6 +4,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,12 +33,14 @@ import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 class EmployeeServiceActivateProfileTest {
 
     @Mock private EmployeeRepository employeeRepository;
-    @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private CatalogServiceRepository catalogServiceRepository;
     @Mock private AppointmentRepository appointmentRepository;
     @Mock private UserRepository userRepository;
+    @Mock private EmployeeAvailabilityService availabilityService;
+    @Mock private EmployeeImpactService impactService;
 
-    @InjectMocks private EmployeeService employeeService;
+    @InjectMocks
+    private EmployeeManagementService employeeService;
 
     private User provider;
 
@@ -65,6 +70,7 @@ class EmployeeServiceActivateProfileTest {
         assertTrue(saved.getProviderProfile());
         assertTrue(saved.getActive());
         assertFalse(Boolean.TRUE.equals(saved.getDeleted()));
+        verify(availabilityService).getOrCreateConfigs(any(Employee.class));
     }
 
     @Test
@@ -78,7 +84,6 @@ class EmployeeServiceActivateProfileTest {
 
         when(employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(provider))
                 .thenReturn(Optional.of(existing));
-        when(catalogServiceRepository.findByUserAndActive(provider, true)).thenReturn(List.of());
         when(employeeRepository.save(any(Employee.class))).thenAnswer(i -> {
             Employee e = i.getArgument(0);
             if (e.getId() == null) e.setId(999L);
@@ -89,7 +94,8 @@ class EmployeeServiceActivateProfileTest {
 
         assertTrue(existing.getActive());
         assertFalse(existing.getDeleted());
-        verify(availabilityRepository, never()).save(any());
+        
+        verify(availabilityService, never()).getOrCreateConfigs(any());
     }
 
     @Test
