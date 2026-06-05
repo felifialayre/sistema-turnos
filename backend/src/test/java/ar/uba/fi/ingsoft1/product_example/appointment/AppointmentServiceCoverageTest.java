@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -63,6 +64,8 @@ public class AppointmentServiceCoverageTest {
     @Mock
     private SlotHoldRepository slotHoldRepository;
 
+    @Mock private SlotHoldService slotHoldService;
+
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -91,6 +94,27 @@ public class AppointmentServiceCoverageTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
+
+        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
+        lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
+            User p = inv.getArgument(0);
+            LocalDate d = inv.getArgument(1);
+            String excludeToken = inv.getArgument(2);
+            return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(p, d, LocalDateTime.now())
+                    .stream()
+                    .filter(h -> excludeToken == null || !excludeToken.equals(h.getToken()))
+                    .toList();
+        });
+        lenient().when(slotHoldService.filterHoldsByEmployee(any(), any())).thenAnswer(inv -> {
+            List<SlotHold> holds = inv.getArgument(0);
+            Long employeeId = inv.getArgument(1);
+            if (holds == null) return List.of();
+            return holds.stream()
+                    .filter(h -> employeeId == null
+                            ? h.getEmployee() == null
+                            : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
+                    .toList();
+        });
 
         mockService = new CatalogService("Corte", 30, BigDecimal.valueOf(1000), provider);
         mockService.setId(10L);

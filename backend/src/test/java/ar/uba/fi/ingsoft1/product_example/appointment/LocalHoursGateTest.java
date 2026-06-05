@@ -1,7 +1,9 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import org.mockito.InjectMocks;
@@ -52,6 +55,7 @@ class LocalHoursGateTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private TelegramBotService telegramBotService;
+    @Mock private SlotHoldService slotHoldService;
 
     // LocalScheduleService va como Spy: usa la lógica real, no un mock,
     // así los tests de acá ejercitan la cascada completa (Appointment → Local).
@@ -82,6 +86,27 @@ class LocalHoursGateTest {
         SecurityContextHolder.setContext(ctx);
         lenient().when(userRepository.findByUsername("prestador@test.com"))
                 .thenReturn(Optional.of(provider));
+
+        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
+        lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
+            User pArg = inv.getArgument(0);
+            LocalDate dateArg = inv.getArgument(1);
+            String excludeToken = inv.getArgument(2);
+            return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(pArg, dateArg, LocalDateTime.now())
+                    .stream()
+                    .filter(h -> excludeToken == null || !excludeToken.equals(h.getToken()))
+                    .toList();
+        });
+        lenient().when(slotHoldService.filterHoldsByEmployee(any(), any())).thenAnswer(inv -> {
+            List<SlotHold> holds = inv.getArgument(0);
+            Long employeeId = inv.getArgument(1);
+            if (holds == null) return List.of();
+            return holds.stream()
+                    .filter(h -> employeeId == null
+                            ? h.getEmployee() == null
+                            : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
+                    .toList();
+        });
     }
 
     // ---------- Integración con createAppointmentForProvider ----------

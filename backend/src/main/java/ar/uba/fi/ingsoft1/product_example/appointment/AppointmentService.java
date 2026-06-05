@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -30,11 +31,9 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import lombok.RequiredArgsConstructor;
 
 @Service
 @Transactional
-@RequiredArgsConstructor
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
@@ -53,8 +52,45 @@ public class AppointmentService {
 
 
     private final TelegramBotService telegramBotService;
+    // Se inyecta lazy para romper el ciclo SlotHoldService -> AppointmentService.
+    // Cuando se hagan TIDSG1-339 y TIDSG1-344 este @Lazy se puede quitar.
+    private final SlotHoldService slotHoldService;
+
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
+
+    public AppointmentService(
+            AppointmentRepository appointmentRepository,
+            BlockedDayRepository blockedDayRepository,
+            BlockedTimeRangeRepository blockedTimeRangeRepository,
+            CatalogServiceRepository catalogServiceRepository,
+            ScheduleConfigRepository scheduleConfigRepository,
+            UserRepository userRepository,
+            EmployeeRepository employeeRepository,
+            EmployeeAvailabilityConfigRepository availabilityRepository,
+            SlotHoldRepository slotHoldRepository,
+            ClientCancellationCounterService cancellationCounterService,
+            LocalScheduleService localScheduleService,
+            RefundCalculator refundCalculator,
+            NotificationService notificationService,
+            TelegramBotService telegramBotService,
+            @Lazy SlotHoldService slotHoldService) {
+        this.appointmentRepository = appointmentRepository;
+        this.blockedDayRepository = blockedDayRepository;
+        this.blockedTimeRangeRepository = blockedTimeRangeRepository;
+        this.catalogServiceRepository = catalogServiceRepository;
+        this.scheduleConfigRepository = scheduleConfigRepository;
+        this.userRepository = userRepository;
+        this.employeeRepository = employeeRepository;
+        this.availabilityRepository = availabilityRepository;
+        this.slotHoldRepository = slotHoldRepository;
+        this.cancellationCounterService = cancellationCounterService;
+        this.localScheduleService = localScheduleService;
+        this.refundCalculator = refundCalculator;
+        this.notificationService = notificationService;
+        this.telegramBotService = telegramBotService;
+        this.slotHoldService = slotHoldService;
+    }
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
         User provider = getCurrentUser();
@@ -526,7 +562,7 @@ public class AppointmentService {
 
     private List<String> getAvailableSlotsInternal(User provider, CatalogService service, LocalDate date,
             Long employeeId, String excludeHoldToken) {
-        List<SlotHold> activeHolds = activeHolds(provider, date, excludeHoldToken);
+        List<SlotHold> activeHolds = slotHoldService.findActiveHolds(provider, date, excludeHoldToken);
 
         int dayOfWeek = date.getDayOfWeek().getValue();
 
@@ -596,7 +632,7 @@ public class AppointmentService {
                     .toList();
 
             List<BlockedTimeRange> blockedRanges = findApplicableTimeRanges(provider, date, employee);
-            List<SlotHold> employeeHolds = holdsForEmployee(activeHolds, employeeId);
+            List<SlotHold> employeeHolds = slotHoldService.filterHoldsByEmployee(activeHolds, employeeId);
 
             return filterPastSlots(slots.stream().filter(slot -> {
                 int slotStart = toMinutes(LocalTime.parse(slot));
@@ -638,7 +674,7 @@ public class AppointmentService {
                 List<BlockedTimeRange> globalRanges = allRanges.stream()
                         .filter(b -> b.getEmployee() == null)
                         .toList();
-                List<SlotHold> globalHolds = holdsForEmployee(activeHolds, null);
+                List<SlotHold> globalHolds = slotHoldService.filterHoldsByEmployee(activeHolds, null);
 
                 int startMin = Math.max(toMinutes(scheduleConfig.getStartTime()), localOpenMin);
                 int endMin = Math.min(toMinutes(scheduleConfig.getEndTime()), localCloseMin);
@@ -708,26 +744,11 @@ public class AppointmentService {
                                     && toMinutes(b.getEndTime()) > slotStart);
                     if (blockedForCandidate)
                         return false;
-                    return !overlapsAnyHold(holdsForEmployee(activeHolds, candidate.getId()),
+                    return !overlapsAnyHold(slotHoldService.filterHoldsByEmployee(activeHolds, candidate.getId()),
                             LocalTime.parse(slot), duration);
                 });
             }).toList(), date);
         }
-    }
-
-    private List<SlotHold> activeHolds(User provider, LocalDate date, String excludeHoldToken) {
-        return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(provider, date, LocalDateTime.now())
-                .stream()
-                .filter(h -> excludeHoldToken == null || !excludeHoldToken.equals(h.getToken()))
-                .toList();
-    }
-
-    private List<SlotHold> holdsForEmployee(List<SlotHold> holds, Long employeeId) {
-        return holds.stream()
-                .filter(h -> employeeId == null
-                        ? h.getEmployee() == null
-                        : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
-                .toList();
     }
 
     private boolean overlapsAnyHold(List<SlotHold> holds, LocalTime slotStart, int durationMinutes) {
@@ -850,7 +871,7 @@ public class AppointmentService {
         LocalDate weekEnd = date.with(java.time.DayOfWeek.SUNDAY);
         List<Appointment> allThatWeek = appointmentRepository.findByProviderAndDateBetween(provider, weekStart, weekEnd);
 
-        List<SlotHold> activeHolds = activeHolds(provider, date, null);
+        List<SlotHold> activeHolds = slotHoldService.findActiveHolds(provider, date, null);
 
         List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
@@ -891,7 +912,7 @@ public class AppointmentService {
             if (blockedByRange)
                 continue;
 
-            boolean heldByOtherClient = holdsForEmployee(activeHolds, candidate.getId()).stream()
+            boolean heldByOtherClient = slotHoldService.filterHoldsByEmployee(activeHolds, candidate.getId()).stream()
                     .anyMatch(h -> h.overlaps(startTime, endTime));
             if (heldByOtherClient)
                 continue;

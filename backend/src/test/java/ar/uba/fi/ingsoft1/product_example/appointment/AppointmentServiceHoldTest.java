@@ -49,6 +49,7 @@ class AppointmentServiceHoldTest {
     @Mock private BlockedDayRepository blockedDayRepository;
     @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
+    @Mock private SlotHoldService slotHoldService;
 
     private AppointmentService appointmentService;
 
@@ -64,7 +65,28 @@ class AppointmentServiceHoldTest {
                 appointmentRepository, blockedDayRepository, blockedTimeRangeRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
-                new LocalScheduleService(), new RefundCalculator(), null, null);
+                new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService);
+
+        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
+        lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
+            User p = inv.getArgument(0);
+            LocalDate d = inv.getArgument(1);
+            String excludeToken = inv.getArgument(2);
+            return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(p, d, LocalDateTime.now())
+                    .stream()
+                    .filter(h -> excludeToken == null || !excludeToken.equals(h.getToken()))
+                    .toList();
+        });
+        lenient().when(slotHoldService.filterHoldsByEmployee(any(), any())).thenAnswer(inv -> {
+            List<SlotHold> holds = inv.getArgument(0);
+            Long employeeId = inv.getArgument(1);
+            if (holds == null) return List.of();
+            return holds.stream()
+                    .filter(h -> employeeId == null
+                            ? h.getEmployee() == null
+                            : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
+                    .toList();
+        });
 
         date = LocalDate.now().plusDays(3);
         dayOfWeek = date.getDayOfWeek().getValue();
