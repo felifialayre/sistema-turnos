@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.shared;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
