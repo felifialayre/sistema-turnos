@@ -1,4 +1,5 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.booking;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
