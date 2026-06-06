@@ -1,6 +1,6 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
@@ -25,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 
 import java.util.List;
 import java.util.Optional;

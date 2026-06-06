@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
 import ar.uba.fi.ingsoft1.product_example.employee.controller.EmployeeRestController;
 import ar.uba.fi.ingsoft1.product_example.employee.service.*;
@@ -23,6 +23,7 @@ import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 
 import java.util.List;
 
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;

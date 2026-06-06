@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
 import java.util.HashSet;
 import java.util.List;
@@ -22,6 +22,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;

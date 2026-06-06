@@ -27,8 +27,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 
 @ExtendWith(MockitoExtension.class)

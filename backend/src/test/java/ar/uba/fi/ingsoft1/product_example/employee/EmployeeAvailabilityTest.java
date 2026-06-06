@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
@@ -22,6 +22,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
