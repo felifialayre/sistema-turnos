@@ -1,4 +1,5 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.cleanup;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 
 import java.time.LocalDate;
 
