@@ -1,4 +1,12 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockDayDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockDayPreviewDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockDayResultDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayDetailDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayService;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockTimeRangeCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
 import java.time.LocalDate;
 import java.time.LocalTime;

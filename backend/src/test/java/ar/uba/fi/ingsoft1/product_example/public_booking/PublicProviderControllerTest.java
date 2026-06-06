@@ -1,4 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,9 +34,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
-import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
@@ -48,7 +49,7 @@ import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 
 @WebMvcTest(controllers = PublicProviderController.class)
-@Import({SecurityConfig.class, JwtService.class, ar.uba.fi.ingsoft1.product_example.appointment.LocalScheduleService.class})
+@Import({SecurityConfig.class, JwtService.class, ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService.class})
 class PublicProviderControllerTest {
 
     @Autowired private MockMvc mockMvc;

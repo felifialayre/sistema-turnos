@@ -1,4 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.catalog;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;

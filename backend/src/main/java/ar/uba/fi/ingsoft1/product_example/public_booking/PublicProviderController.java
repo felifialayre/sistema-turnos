@@ -1,11 +1,12 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
-import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -55,7 +56,7 @@ class PublicProviderController {
     private final SlotHoldService slotHoldService;
     private final EmployeeRepository employeeRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
-    private final ar.uba.fi.ingsoft1.product_example.appointment.LocalScheduleService localScheduleService;
+    private final ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService localScheduleService;
 
     @GetMapping("/{slug}/services/{serviceId}/active-days")
     List<Integer> getActiveDays(
