@@ -1,4 +1,5 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.client;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationHistoryDTO;
 
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import java.util.List;
