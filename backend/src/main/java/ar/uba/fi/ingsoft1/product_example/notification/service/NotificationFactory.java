@@ -1,0 +1,30 @@
+package ar.uba.fi.ingsoft1.product_example.notification.service;
+
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
+import ar.uba.fi.ingsoft1.product_example.user.User;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+
+@Component
+class NotificationFactory {
+
+    Notification create(User provider, String title, String body, String type) {
+        Notification n = new Notification();
+        n.setProvider(provider);
+        n.setTitle(title);
+        n.setBody(body);
+        n.setType(type);
+        n.setRead(false);
+        n.setCreatedAt(LocalDateTime.now());
+        n.setActionRequired(false);
+        return n;
+    }
+
+    Notification createWithAction(User provider, String title, String body, String type, Long appointmentId) {
+        Notification n = create(provider, title, body, type);
+        n.setAppointmentId(appointmentId);
+        n.setActionRequired(true);
+        return n;
+    }
+}

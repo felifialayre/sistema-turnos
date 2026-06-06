@@ -1,8 +1,8 @@
-package ar.uba.fi.ingsoft1.product_example.notification;
+package ar.uba.fi.ingsoft1.product_example.notification.dto;
 
 import java.util.Optional;
 
-record NotificationSearchDTO(
+public record NotificationSearchDTO(
         int page,
         int size,
         Optional<String> sort

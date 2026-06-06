@@ -1,23 +1,23 @@
-package ar.uba.fi.ingsoft1.product_example.notification;
+package ar.uba.fi.ingsoft1.product_example.notification.scheduler;
 
-import java.time.LocalDateTime;
-
+import ar.uba.fi.ingsoft1.product_example.notification.repository.NotificationRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class NotificationCleanupScheduler {
 
-    private final NotificationRepository notificationRepository;
-
     private static final long READ_RETENTION_DAYS   = 30;
     private static final long UNREAD_RETENTION_DAYS = 90;
+
+    private final NotificationRepository notificationRepository;
 
     @Scheduled(cron = "0 0 3 * * *")
     @Transactional

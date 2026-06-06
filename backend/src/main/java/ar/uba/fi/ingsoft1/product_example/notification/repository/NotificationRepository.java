@@ -1,20 +1,22 @@
-package ar.uba.fi.ingsoft1.product_example.notification;
+package ar.uba.fi.ingsoft1.product_example.notification.repository;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import java.time.LocalDateTime;
+import java.util.List;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
     List<Notification> findByProviderOrderByCreatedAtDesc(User provider);
 
     List<Notification> findByProviderAndReadFalse(User provider);
+
+    List<Notification> findByTypeAndAppointmentIdAndActionRequiredTrue(String type, Long appointmentId);
 
     @Modifying
     @Query("DELETE FROM Notification n WHERE n.read = true AND n.createdAt < :cutoff")

@@ -1,4 +1,6 @@
-package ar.uba.fi.ingsoft1.product_example.notification;
+package ar.uba.fi.ingsoft1.product_example.notification.dto;
+
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 
 import java.time.LocalDateTime;
 
