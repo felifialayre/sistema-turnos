@@ -24,23 +24,23 @@ public class StartCommand implements TelegramCommand {
 
     @Override
     public void execute(Long chatId, String text) {
-    String[] parts = text.trim().split("\\s+", 2);
-    String token = parts.length > 1 ? parts[1].trim() : "";
+        String[] parts = text.trim().split("\\s+", 2);
+        String token = parts.length > 1 ? parts[1].trim() : "";
 
-    if (token.isEmpty()) {
-        apiClient.sendMessage(chatId, "¡Hola! Soy el bot de la plataforma. Para comunicarte con un prestador, necesitás usar su link personalizado.");
-        return;
-    }
+        if (token.isEmpty()) {
+            apiClient.sendMessage(chatId, "Ups, el link no corresponde a ningún prestador válido.");
+            return;
+        }
 
-    try {
-        userRepository.findByTelegramToken(token).ifPresentOrElse(
-                provider -> sendWelcomeMessage(chatId, provider),
-                () -> apiClient.sendMessage(chatId, "Ups, el link que usaste no corresponde a ningún prestador válido o fue dado de baja.")
-        );
-    } catch (Exception e) {
-        apiClient.sendMessage(chatId, "Ocurrió un error al procesar tu solicitud. Por favor, intentá directamente desde la web.");
+        try {
+            userRepository.findByTelegramToken(token).ifPresentOrElse(
+                    provider -> sendWelcomeMessage(chatId, provider),
+                    () -> apiClient.sendMessage(chatId, "Ups, el link no corresponde a ningún prestador válido.")
+            );
+        } catch (Exception e) {
+            apiClient.sendMessage(chatId, "Ocurrió un error al procesar tu solicitud. Por favor, intentá directamente desde la web.");
+        }
     }
-}
 
     private void sendWelcomeMessage(Long chatId, User provider) {
         String message = """
