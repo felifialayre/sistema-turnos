@@ -1,5 +1,6 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalTime;
 

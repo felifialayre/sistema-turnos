@@ -1,8 +1,9 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 
 public record EmployeeUpdateDTO(
         @Pattern(regexp = ".*\\S.*", message = "El nombre es obligatorio")

@@ -1,8 +1,10 @@
 package ar.uba.fi.ingsoft1.product_example.employee.factory;
 
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import org.springframework.stereotype.Component;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 
 import java.time.LocalTime;
 import java.util.ArrayList;

@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.employee.controller;
 
-import ar.uba.fi.ingsoft1.product_example.employee.*;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.*;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.service.*;
 import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
