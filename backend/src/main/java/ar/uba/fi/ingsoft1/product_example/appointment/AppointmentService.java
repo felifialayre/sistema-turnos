@@ -28,7 +28,8 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabili
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
@@ -220,6 +221,7 @@ public class AppointmentService {
             try {
                 java.math.BigDecimal declared = dto.amountPaid() == null ? java.math.BigDecimal.ZERO : dto.amountPaid();
                 notificationService.notifyTransferPending(
+                        new AppointmentNotificationContext(
                         provider.getId(),
                         savedAppointment.getId(),
                         savedAppointment.getClientName(),
@@ -228,6 +230,7 @@ public class AppointmentService {
                         savedAppointment.getDate(),
                         savedAppointment.getStartTime(),
                         declared
+                        )  
                 );
             } catch (Exception e) {
                 System.err.println("Error notificando transfer pending al prestador: " + e.getMessage());

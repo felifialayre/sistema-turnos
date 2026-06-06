@@ -19,7 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
-import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
+import ar.uba.fi.ingsoft1.product_example.notification.email.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshToken;
 import ar.uba.fi.ingsoft1.product_example.user.refresh_token.RefreshTokenService;
 
