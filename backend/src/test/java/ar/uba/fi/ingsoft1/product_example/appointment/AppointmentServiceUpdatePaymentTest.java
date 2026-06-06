@@ -15,8 +15,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;

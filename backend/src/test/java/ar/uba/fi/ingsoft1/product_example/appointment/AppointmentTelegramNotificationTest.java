@@ -35,8 +35,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;

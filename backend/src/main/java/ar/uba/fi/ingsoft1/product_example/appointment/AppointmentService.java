@@ -17,8 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import org.springframework.context.event.EventListener;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
@@ -1028,4 +1030,10 @@ public class AppointmentService {
         return AppointmentDTO.from(a);
     }
 
+    @EventListener
+    public void handleCatalogServiceDeleted(CatalogServiceDeletedEvent event) {
+        List<Appointment> turnosCancelados = appointmentRepository.findByCatalogServiceAndCancelledTrue(event.getCatalogService());
+        turnosCancelados.forEach(turno -> turno.setCatalogService(null));
+        appointmentRepository.saveAll(turnosCancelados);
+    }
 }

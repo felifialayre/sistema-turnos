@@ -27,8 +27,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
@@ -360,8 +360,8 @@ class AppointmentServiceTransferTest {
         SlotHold hold = mock(SlotHold.class);
         User holdProvider = new User();
         holdProvider.setId(provider.getId());
-        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService holdService =
-                new ar.uba.fi.ingsoft1.product_example.catalog.CatalogService();
+        ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService holdService =
+                new ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService();
         holdService.setId(10L);
         when(hold.isActive(org.mockito.ArgumentMatchers.any(java.time.LocalDateTime.class))).thenReturn(true);
         when(hold.getProvider()).thenReturn(holdProvider);
@@ -370,7 +370,6 @@ class AppointmentServiceTransferTest {
         when(hold.getStartTime()).thenReturn(java.time.LocalTime.of(9, 0));
         when(slotHoldRepository.findByToken("ok-token")).thenReturn(Optional.of(hold));
 
-        // DTO pide otro horario distinto al del hold (14:00 vs 09:00)
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, null, java.time.LocalDate.of(2030, 6, 10), java.time.LocalTime.of(14, 0),
                 "Ana", "Gómez", "ana@mail.com", "11111", null, null, null, null, "TRANSFER", "ok-token");
@@ -380,8 +379,6 @@ class AppointmentServiceTransferTest {
         assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(slotHoldRepository, never()).delete(org.mockito.ArgumentMatchers.any());
     }
-
-    // -------- Resiliencia a fallos de Telegram (criterio "no bloquea el flujo principal") --------
 
     @Test
     void confirmTransfer_completesSuccessfullyEvenIfTelegramFails() {
