@@ -35,7 +35,7 @@ import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 

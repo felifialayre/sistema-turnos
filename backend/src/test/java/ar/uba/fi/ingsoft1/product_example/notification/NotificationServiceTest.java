@@ -1,5 +1,11 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
+import ar.uba.fi.ingsoft1.product_example.notification.repository.NotificationRepository;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationSearchDTO;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

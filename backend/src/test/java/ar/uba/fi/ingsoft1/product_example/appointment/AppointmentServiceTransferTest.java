@@ -32,7 +32,7 @@ import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepos
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
