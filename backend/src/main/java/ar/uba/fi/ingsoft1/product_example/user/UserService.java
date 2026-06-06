@@ -86,6 +86,9 @@ class UserService implements UserDetailsService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El email ya se encuentra registrado.");
         }
         var user = data.asUser(passwordEncoder::encode);
+        if (data.role() == null) {
+           throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol inválido.");
+        }
 
         String token = UUID.randomUUID().toString().substring(0, 8);
         user.setTelegramToken(token);
@@ -185,27 +188,27 @@ class UserService implements UserDetailsService {
     }
 
     void resendConfirmation(String email) {
-        User user = userRepository.findByUsername(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No existe una cuenta con ese email."));
+    User user = userRepository.findByUsername(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "No existe una cuenta con ese email."));
 
-        if (user.isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "La cuenta ya fue confirmada. Podés iniciar sesión directamente.");
-        }
-
-        String confirmationToken = jwtService.createConfirmationToken(
-                new JwtUserDetails(
-                        user.getUsername(),
-                        user.getRole(),
-                        user.getRubro() != null ? user.getRubro() : "",
-                        user.getNombre() != null ? user.getNombre() : "",
-                        null,
-                        null
-                ));
-        boolean isClient = user.getRole() == UserRole.USER;
-        emailService.sendConfirmationEmail(user.getUsername(), confirmationToken, isClient, user.getNombre());
+    if (user.isEnabled()) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "La cuenta ya fue confirmada. Podés iniciar sesión directamente.");
     }
+
+    String confirmationToken = jwtService.createConfirmationToken(
+            new JwtUserDetails(
+                    user.getUsername(),
+                    user.getRole(),
+                    user.getRubro() != null ? user.getRubro() : "",
+                    user.getNombre() != null ? user.getNombre() : "",
+                    user.getTelegramBotLink(),
+                    user.getPublicBookingUrl()
+            ));
+    boolean isClient = user.getRole() == UserRole.USER;
+    emailService.sendConfirmationEmail(user.getUsername(), confirmationToken, isClient, user.getNombre());
+}
 
 
     Optional<TokenDTO> refresh(RefreshDTO data) {

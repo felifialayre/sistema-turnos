@@ -32,7 +32,7 @@ import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificati
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -56,8 +56,8 @@ public class AppointmentService {
     private final RefundCalculator refundCalculator;
     private final NotificationService notificationService;
 
-
-    private final TelegramBotService telegramBotService;
+    private final TelegramNotificationService telegramNotificationService;
+    
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
 
@@ -236,12 +236,12 @@ public class AppointmentService {
                 System.err.println("Error notificando transfer pending al prestador: " + e.getMessage());
             }
             if (dto.telegramChatId() != null) {
-                try { telegramBotService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
+                try { telegramNotificationService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
                 catch (Exception e) { System.err.println("Error TG pending: " + e.getMessage()); }
             }
         } else if (dto.telegramChatId() != null) {
             try {
-                telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
+                telegramNotificationService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
             } catch (Exception e) {
                 System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
             }
@@ -383,7 +383,7 @@ public class AppointmentService {
     private boolean notifyClientOfCancellation(Appointment appointment, String bookingUrl) {
         if (appointment.getClientTelegramChatId() == null) return false;
         try {
-            return telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
+            return telegramNotificationService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
         } catch (Exception e) {
             System.err.println("Error al notificar la cancelación de jornada: " + e.getMessage());
             return false;
@@ -778,7 +778,7 @@ public class AppointmentService {
         if (notifyClient && appointment.getClientTelegramChatId() != null) {
             try {
                 String bookingUrl = provider.getPublicBookingUrl();
-                notified = telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
+                notified = telegramNotificationService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
             } catch (Exception e) {
                 System.err.println("Error al enviar notificación de cancelación: " + e.getMessage());
             }
@@ -994,7 +994,7 @@ public class AppointmentService {
 
         try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
         if (a.getClientTelegramChatId() != null) {
-            try { telegramBotService.sendTransferConfirmedNotice(
+            try { telegramNotificationService.sendTransferConfirmedNotice(
                     a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos"); }
             catch (Exception e) { System.err.println("Error TG confirm: " + e.getMessage()); }
         }
@@ -1027,7 +1027,7 @@ public class AppointmentService {
         if (a.getClientTelegramChatId() != null) {
             try {
                 String slug = a.getProvider().getPublicBookingUrl();
-                telegramBotService.sendTransferRejectedNotice(
+                telegramNotificationService.sendTransferRejectedNotice(
                         a.getClientTelegramChatId(), a, finalReason,
                         slug != null ? slug : frontendUrl);
             } catch (Exception e) { System.err.println("Error TG reject: " + e.getMessage()); }
