@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
