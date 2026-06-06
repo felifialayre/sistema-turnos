@@ -19,7 +19,6 @@ public class TelegramPollingTask {
     private final TelegramApiClient apiClient;
     private final CommandHandler commandHandler;
     private long lastUpdateId = 0;
-    private boolean initialized = false;
 
     public TelegramPollingTask(TelegramApiClient apiClient, CommandHandler commandHandler) {
         this.apiClient = apiClient;
@@ -35,14 +34,11 @@ public class TelegramPollingTask {
             }
         } catch (Exception e) {
             log.warn("No se pudo inicializar el offset de Telegram: {}", e.getMessage());
-        } finally {
-            initialized = true;
         }
     }
 
     @Scheduled(fixedDelay = 2000)
     public void pollTelegramUpdates() {
-        if (!initialized) return;
         try {
             var updates = apiClient.getUpdates(lastUpdateId + 1);
             for (var update : updates) {

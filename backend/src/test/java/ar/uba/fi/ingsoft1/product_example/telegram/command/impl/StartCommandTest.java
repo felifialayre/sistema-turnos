@@ -68,8 +68,6 @@ class StartCommandTest {
 
     @Test
     void executeWithMissingTokenHandlesGracefully() {
-        when(userRepository.findByTelegramToken("")).thenReturn(Optional.empty());
-
         startCommand.execute(123456L, "/start ");
 
         verify(apiClient).sendMessage(eq(123456L), argThat(text ->
