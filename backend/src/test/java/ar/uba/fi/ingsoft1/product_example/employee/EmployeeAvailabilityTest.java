@@ -5,8 +5,8 @@ import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService
 import ar.uba.fi.ingsoft1.product_example.employee.factory.EmployeeAvailabilityFactory;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;

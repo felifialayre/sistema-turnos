@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;

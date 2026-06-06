@@ -1,7 +1,9 @@
 package ar.uba.fi.ingsoft1.product_example.employee.service;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import org.springframework.context.event.EventListener;
+import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceCreatedEvent;
+import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.*;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -138,5 +140,28 @@ public class EmployeeManagementService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         employee.setActive(false);
         return new EmployeeDTO(employeeRepository.save(employee));
+    }
+
+    @EventListener
+    public void handleCatalogServiceCreated(CatalogServiceCreatedEvent event) {
+    employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(event.getCurrentUser())
+            .filter(employee -> Boolean.TRUE.equals(employee.getActive()))
+            .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
+            .ifPresent(employee -> {
+                employee.getAssignedServices().add(event.getCatalogService());
+                employeeRepository.save(employee);
+            });
+    }
+
+    @EventListener
+    public void handleCatalogServiceDeleted(CatalogServiceDeletedEvent event) {
+        employeeRepository.findAll().stream()
+            .filter(e -> e.getUser().getId().equals(event.getCurrentUser().getId()))
+            .forEach(employee -> {
+                boolean removed = employee.getAssignedServices().removeIf(s -> s.getId().equals(event.getCatalogService().getId()));
+                if (removed) {
+                    employeeRepository.save(employee);
+                }
+            });
     }
 }

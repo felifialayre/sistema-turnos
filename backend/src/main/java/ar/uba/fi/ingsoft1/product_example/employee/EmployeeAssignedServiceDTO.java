@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 
 public record EmployeeAssignedServiceDTO(
         long id,

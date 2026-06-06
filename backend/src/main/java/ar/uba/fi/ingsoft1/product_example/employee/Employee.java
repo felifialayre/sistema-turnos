@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
