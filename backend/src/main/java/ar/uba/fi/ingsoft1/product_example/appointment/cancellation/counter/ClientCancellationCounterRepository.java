@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter;
 
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,4 +1,5 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter;
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
