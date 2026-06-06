@@ -1,10 +1,10 @@
-package ar.uba.fi.ingsoft1.product_example.catalog;
+package ar.uba.fi.ingsoft1.product_example.catalog.dto;
 
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 
-record CatalogServiceCreateDTO(
+public record CatalogServiceCreateDTO(
         @NotBlank(message = "El nombre es obligatorio")
         @Size(max = 100)
         String name,

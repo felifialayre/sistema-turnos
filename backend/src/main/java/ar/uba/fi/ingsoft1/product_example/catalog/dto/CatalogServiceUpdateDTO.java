@@ -1,5 +1,6 @@
-package ar.uba.fi.ingsoft1.product_example.catalog;
+package ar.uba.fi.ingsoft1.product_example.catalog.dto;
 
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -8,7 +9,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
-record CatalogServiceUpdateDTO(
+public record CatalogServiceUpdateDTO(
     @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
     String name,
 

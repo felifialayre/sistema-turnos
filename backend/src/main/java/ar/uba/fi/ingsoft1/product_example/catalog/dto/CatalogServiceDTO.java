@@ -1,5 +1,6 @@
-package ar.uba.fi.ingsoft1.product_example.catalog;
+package ar.uba.fi.ingsoft1.product_example.catalog.dto;
 
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 

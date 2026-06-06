@@ -1,24 +1,19 @@
-package ar.uba.fi.ingsoft1.product_example.catalog;
+package ar.uba.fi.ingsoft1.product_example.catalog.controller;
 
+import ar.uba.fi.ingsoft1.product_example.catalog.dto.*;
+import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogCommandService;
+import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogQueryService;
+import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -26,29 +21,25 @@ import java.util.Optional;
 @Validated
 @RequiredArgsConstructor
 @Tag(name = "Catalog services")
-class CatalogServiceRestController {
+public class CatalogServiceRestController {
 
-    private final CatalogServiceService catalogServiceService;
+    private final CatalogQueryService queryService;
+    private final CatalogCommandService commandService;
+    private final SecurityContextHelper securityContextHelper;
 
     @GetMapping
     public PageResponse<CatalogServiceDTO> getServices(
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String sort
-    ) {
-        CatalogServiceSearchDTO filter = new CatalogServiceSearchDTO(
-                Optional.ofNullable(active),
-                page,
-                size,
-                Optional.ofNullable(sort)
-        );
-        return catalogServiceService.getServices(filter);
+            @RequestParam(required = false) String sort) {
+        User currentUser = securityContextHelper.getCurrentUser();
+        return queryService.getServices(currentUser, new CatalogServiceSearchDTO(Optional.ofNullable(active), page, size, Optional.ofNullable(sort)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<CatalogServiceDTO> getServiceById(@PathVariable long id) {
-        return catalogServiceService.getServiceById(id)
+        return queryService.getServiceById(securityContextHelper.getCurrentUser(), id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
@@ -56,15 +47,13 @@ class CatalogServiceRestController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CatalogServiceDTO createService(@Valid @RequestBody CatalogServiceCreateDTO data) {
-        return catalogServiceService.createService(data);
+        return commandService.createService(securityContextHelper.getCurrentUser(), data);
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<CatalogServiceDTO> updateService(
-            @PathVariable Long id,
-            @Valid @RequestBody CatalogServiceUpdateDTO data
-    ) {
-        return catalogServiceService.updateService(id, data)
+            @PathVariable Long id, @Valid @RequestBody CatalogServiceUpdateDTO data) {
+        return commandService.updateService(securityContextHelper.getCurrentUser(), id, data)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
@@ -72,6 +61,6 @@ class CatalogServiceRestController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteService(@PathVariable Long id) {
-        catalogServiceService.deleteService(id);
+        commandService.deleteService(securityContextHelper.getCurrentUser(), id);
     }
 }

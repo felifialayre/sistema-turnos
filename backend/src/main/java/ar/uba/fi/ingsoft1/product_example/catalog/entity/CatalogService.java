@@ -1,22 +1,15 @@
-package ar.uba.fi.ingsoft1.product_example.catalog;
+package ar.uba.fi.ingsoft1.product_example.catalog.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.OneToMany;
-import java.util.List;
-import java.util.ArrayList;
-import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
+
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "catalog_services")

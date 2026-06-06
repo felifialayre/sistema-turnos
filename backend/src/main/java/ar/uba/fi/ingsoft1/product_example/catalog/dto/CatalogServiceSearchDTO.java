@@ -1,8 +1,8 @@
-package ar.uba.fi.ingsoft1.product_example.catalog;
+package ar.uba.fi.ingsoft1.product_example.catalog.dto;
 
 import java.util.Optional;
 
-record CatalogServiceSearchDTO(
+public record CatalogServiceSearchDTO(
         Optional<Boolean> active,
         int page,
         int size,
