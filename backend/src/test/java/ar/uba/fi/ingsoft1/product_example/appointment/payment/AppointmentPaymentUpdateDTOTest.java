@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.payment;
 
 import java.math.BigDecimal;
 
