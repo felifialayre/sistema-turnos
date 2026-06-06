@@ -36,6 +36,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -55,7 +56,8 @@ public class AppointmentCancellationTest {
     private SlotHoldRepository slotHoldRepository;
 
     @Mock
-    private ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService telegramBotService;
+    private TelegramNotificationService telegramNotificationService;
+
 
     @Mock
     private ClientCancellationCounterService cancellationCounterService;
@@ -192,13 +194,13 @@ public class AppointmentCancellationTest {
         appointment.setClientTelegramChatId(123456789L); 
 
         when(appointmentRepository.findById(50L)).thenReturn(Optional.of(appointment));
-        when(telegramBotService.sendCancellationNotice(eq(123456789L), eq(appointment), any())).thenReturn(true);
+        when(telegramNotificationService.sendCancellationNotice(eq(123456789L), eq(appointment), any())).thenReturn(true);
 
         boolean notified = appointmentService.cancelAppointment(50L, true);
 
         // We verified that it was canceled, the message was sent, and the method returned true
         assertTrue(notified);
-        verify(telegramBotService).sendCancellationNotice(eq(123456789L), eq(appointment), any());
+        verify(telegramNotificationService).sendCancellationNotice(eq(123456789L), eq(appointment), any());
         verify(appointmentRepository).save(any(Appointment.class));
     }
 
@@ -216,7 +218,7 @@ public class AppointmentCancellationTest {
         
         // We simulate that Telegram goes down or gives an error when sending the message
         doThrow(new RuntimeException("Telegram API Error"))
-            .when(telegramBotService).sendCancellationNotice(anyLong(), any(), any());
+            .when(telegramNotificationService).sendCancellationNotice(anyLong(), any(), any());
 
         // We execute by passing true to the checkbox
         boolean notified = appointmentService.cancelAppointment(60L, true);

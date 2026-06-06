@@ -7,11 +7,12 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.dto.CatalogServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -64,7 +65,7 @@ class PublicProviderController {
             @PathVariable Long serviceId
     ) {
         User provider = providerLookupService.findBySlug(slug);
-        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService service =
+        ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService service =
                 catalogServiceRepository.findById(serviceId)
                         .filter(s -> s.getUser().getId().equals(provider.getId()))
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));

@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.user;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.notification.EmailService;
+import ar.uba.fi.ingsoft1.product_example.notification.email.EmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

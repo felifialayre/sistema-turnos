@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 
 class NotificationTest {
 

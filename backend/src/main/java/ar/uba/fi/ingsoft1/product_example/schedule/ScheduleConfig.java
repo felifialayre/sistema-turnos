@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.schedule;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;

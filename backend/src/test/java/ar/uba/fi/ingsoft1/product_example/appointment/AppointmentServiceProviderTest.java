@@ -42,16 +42,17 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -68,7 +69,7 @@ class AppointmentServiceProviderTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
     @Mock private SlotHoldService slotHoldService;
     @Mock private CurrentUserResolver currentUserResolver;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
@@ -343,6 +344,6 @@ class AppointmentServiceProviderTest {
                 "AS-14: la cita debe quedar marcada como createdManually=true");
         assertEquals("Cliente Manual", saved.getClientName());
         assertEquals(emp, saved.getEmployee());
-        verify(telegramBotService, never()).sendAppointmentConfirmation(any(), any(), any());
+        verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
     }
 }

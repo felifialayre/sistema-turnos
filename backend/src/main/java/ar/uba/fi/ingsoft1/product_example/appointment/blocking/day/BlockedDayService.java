@@ -17,9 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import lombok.RequiredArgsConstructor;
 
@@ -33,7 +33,7 @@ public class BlockedDayService {
     private final EmployeeRepository employeeRepository;
     private final AppointmentRepository appointmentRepository;
     private final ClientCancellationCounterService cancellationCounterService;
-    private final TelegramBotService telegramBotService;
+    private final TelegramNotificationService telegramNotificationService;
     private final CurrentUserResolver currentUserResolver;
 
     public List<BlockedDayDetailDTO> getBlockedDayDetailsInRange(LocalDate from, LocalDate to) {
@@ -172,7 +172,7 @@ public class BlockedDayService {
     private boolean notifyClientOfCancellation(Appointment appointment, String bookingUrl) {
         if (appointment.getClientTelegramChatId() == null) return false;
         try {
-            return telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
+            return telegramNotificationService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
         } catch (Exception e) {
             System.err.println("Error al notificar la cancelación de jornada: " + e.getMessage());
             return false;

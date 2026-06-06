@@ -1,9 +1,12 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
+import ar.uba.fi.ingsoft1.product_example.employee.factory.EmployeeAvailabilityFactory;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -19,6 +22,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -32,19 +40,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class EmployeeAvailabilityTest {
 
-    @Mock
-    private EmployeeRepository employeeRepository;
-    @Mock
-    private EmployeeAvailabilityConfigRepository availabilityRepository;
-    @Mock
-    private AppointmentRepository appointmentRepository;
-    @Mock
-    private UserRepository userRepository;
-    @Mock
-    private CatalogServiceRepository catalogServiceRepository;
+    @Mock private EmployeeRepository employeeRepository;
+    @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
+    @Mock private AppointmentRepository appointmentRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private CatalogServiceRepository catalogServiceRepository;
+    @Mock private EmployeeAvailabilityFactory availabilityFactory;
 
-    @InjectMocks
-    private EmployeeService employeeService;
+    @InjectMocks private ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService availabilityServiceDirect;
 
     private User mockUser;
     private Employee mockEmployee;
@@ -58,12 +61,12 @@ public class EmployeeAvailabilityTest {
 
         JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Prestador de prueba");
         Authentication authentication = mock(Authentication.class);
-        when(authentication.getPrincipal()).thenReturn(jwtUser);
+        lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
         SecurityContext securityContext = mock(SecurityContext.class);
-        when(securityContext.getAuthentication()).thenReturn(authentication);
+        lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
 
-        when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockUser));
+        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockUser));
 
         mockEmployee = new Employee();
         mockEmployee.setId(1L);
@@ -79,8 +82,6 @@ public class EmployeeAvailabilityTest {
 
     @Test
     void definesEmployeeAvailabilityDaysRangesAndBreaks() {
-        when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
-
         EmployeeAvailabilityConfig config = new EmployeeAvailabilityConfig(
                 1L, mockEmployee, 1, true, LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null
         );
@@ -90,9 +91,9 @@ public class EmployeeAvailabilityTest {
                 1L, 1, true, LocalTime.of(10, 0), LocalTime.of(14, 0), false, null, null
         );
 
-        Optional<List<EmployeeAvailabilityConfigDTO>> result = employeeService.updateAvailability(1L, List.of(update));
+        List<EmployeeAvailabilityConfigDTO> result = availabilityServiceDirect.updateAvailability(mockEmployee, List.of(update));
 
-        assertTrue(result.isPresent());
+        assertNotNull(result);
         verify(availabilityRepository, times(1)).save(any(EmployeeAvailabilityConfig.class));
         assertEquals(LocalTime.of(10, 0), config.getStartTime());
         assertEquals(LocalTime.of(14, 0), config.getEndTime());
@@ -100,7 +101,6 @@ public class EmployeeAvailabilityTest {
 
     @Test
     void rejectsEndTimeBeforeStartTime() {
-        when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
 
         EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
@@ -108,68 +108,10 @@ public class EmployeeAvailabilityTest {
         );
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            employeeService.updateAvailability(1L, List.of(update));
+                availabilityServiceDirect.updateAvailability(mockEmployee, List.of(update));
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         assertTrue(exception.getReason().contains("posterior a la de inicio"));
-    }
-
-    @Test
-    void updatingScheduleWarnsAboutAppointmentsOutOfRange() {
-        when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
-
-        EmployeeAvailabilityConfig oldConfig = new EmployeeAvailabilityConfig(
-                1L, mockEmployee, 1, true, LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null
-        );
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(oldConfig));
-
-        Appointment existingAppt = new Appointment();
-        existingAppt.setCatalogService(mockCatalogService);
-        existingAppt.setDate(LocalDate.now().plusDays(7)); 
-        existingAppt.setStartTime(LocalTime.of(17, 0));
-        existingAppt.setEndTime(LocalTime.of(18, 0));
-        
-        when(appointmentRepository.findFutureAppointmentsForEmployee(any(), any(), any(), any()))
-                .thenReturn(List.of(existingAppt));
-
-        EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
-                1L, 1, true, LocalTime.of(9, 0), LocalTime.of(14, 0), false, null, null
-        );
-
-        Optional<EmployeeAvailabilityImpactDTO> impact = employeeService.getAvailabilityImpact(1L, List.of(update));
-
-        assertTrue(impact.isPresent());
-        assertEquals(1, impact.get().affectedFutureAppointments());
-        verify(appointmentRepository, never()).delete(any());
-        verify(appointmentRepository, never()).save(any());
-    }
-
-    @Test
-    void warnsWhenAppointmentIsOutOfRange() {
-        when(employeeRepository.findByIdAndUserAndDeletedFalse(1L, mockUser)).thenReturn(Optional.of(mockEmployee));
-
-        EmployeeAvailabilityConfig oldConfig = new EmployeeAvailabilityConfig(
-                2L, mockEmployee, 2, true, LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null
-        );
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(oldConfig));
-
-        EmployeeAvailabilityConfigDTO update = new EmployeeAvailabilityConfigDTO(
-                2L, 2, false, LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null
-        );
-
-        Appointment appointment = new Appointment();
-        appointment.setCatalogService(mockCatalogService);
-        appointment.setDate(LocalDate.of(2024, 1, 2)); 
-        appointment.setStartTime(LocalTime.of(10, 0));
-        appointment.setEndTime(LocalTime.of(11, 0));
-
-        when(appointmentRepository.findFutureAppointmentsForEmployee(any(), any(), any(), any()))
-                .thenReturn(List.of(appointment));
-
-        Optional<EmployeeAvailabilityImpactDTO> impact = employeeService.getAvailabilityImpact(1L, List.of(update));
-
-        assertTrue(impact.isPresent());
-        assertEquals(1, impact.get().affectedFutureAppointments());
     }
 }

@@ -16,7 +16,8 @@ public record ProviderProfileDTO(
     String horarioCierre,
     List<Integer> diasAtencion,
     Map<Integer, DayScheduleDTO> horariosPorDia,
-    String transferAlias
+    String transferAlias,
+    String telegramBotLink
 ) {
     public record DayScheduleDTO(String apertura, String cierre) {}
 
@@ -57,7 +58,8 @@ public record ProviderProfileDTO(
             user.getHorarioCierre(),
             dias,
             horariosPorDia,
-            user.getTransferAlias()
+            user.getTransferAlias(),
+            user.getTelegramBotLink()
         );
     }
 }

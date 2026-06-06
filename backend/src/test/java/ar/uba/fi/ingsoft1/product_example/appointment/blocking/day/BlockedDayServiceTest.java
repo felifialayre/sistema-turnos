@@ -35,9 +35,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,7 +49,7 @@ class BlockedDayServiceTest {
     @Mock private BlockedDayRepository blockedDayRepository;
     @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
     @Mock private EmployeeRepository employeeRepository;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private CurrentUserResolver currentUserResolver;
 
@@ -188,8 +188,8 @@ class BlockedDayServiceTest {
 
         when(appointmentRepository.findByProviderAndDate(provider, futureDate))
                 .thenReturn(List.of(withTelegram, telegramFails, withoutTelegram));
-        when(telegramBotService.sendCancellationNotice(eq(111L), any(), any())).thenReturn(true);
-        when(telegramBotService.sendCancellationNotice(eq(222L), any(), any())).thenReturn(false);
+        when(telegramNotificationService.sendCancellationNotice(eq(111L), any(), any())).thenReturn(true);
+        when(telegramNotificationService.sendCancellationNotice(eq(222L), any(), any())).thenReturn(false);
 
         BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
 
@@ -199,7 +199,7 @@ class BlockedDayServiceTest {
         assertEquals(1, result.notified());
         assertEquals(2, result.failed());
         verify(appointmentRepository, times(3)).save(any());
-        verify(telegramBotService, never()).sendCancellationNotice(eq(0L), any(), any());
+        verify(telegramNotificationService, never()).sendCancellationNotice(eq(0L), any(), any());
     }
 
     @Test
@@ -212,7 +212,7 @@ class BlockedDayServiceTest {
 
         when(appointmentRepository.findByProviderAndDate(provider, futureDate))
                 .thenReturn(List.of(appt));
-        when(telegramBotService.sendCancellationNotice(eq(111L), any(), any()))
+        when(telegramNotificationService.sendCancellationNotice(eq(111L), any(), any()))
                 .thenThrow(new RuntimeException("telegram down"));
 
         BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
@@ -237,7 +237,7 @@ class BlockedDayServiceTest {
         assertEquals(0, result.notified());
         assertEquals(0, result.failed());
         verify(appointmentRepository, never()).save(any());
-        verify(telegramBotService, never()).sendCancellationNotice(any(), any(), any());
+        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
     }
 
     // === Tests movidos desde AppointmentServiceProviderTest ===

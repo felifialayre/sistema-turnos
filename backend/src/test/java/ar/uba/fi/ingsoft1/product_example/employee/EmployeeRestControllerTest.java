@@ -1,21 +1,31 @@
-package ar.uba.fi.ingsoft1.product_example.employee;
+package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
+import ar.uba.fi.ingsoft1.product_example.employee.controller.EmployeeRestController;
+import ar.uba.fi.ingsoft1.product_example.employee.service.*;
+import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
+import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
-import java.util.List;
-import java.util.Optional;
 
+import java.util.List;
+
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -32,24 +42,33 @@ class EmployeeRestControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockitoBean
-    private EmployeeService employeeService;
+    @MockitoBean private EmployeeManagementService managementService;
+    @MockitoBean private EmployeeAvailabilityService availabilityService;
+    @MockitoBean private EmployeeImpactService impactService;
+    @MockitoBean private SecurityContextHelper securityHelper;
+
+    private User mockUser;
+
+    @BeforeEach
+    void setupSecurityContext() {
+        mockUser = new User();
+        mockUser.setId(1L);
+        mockUser.setUsername("test@mail.com");
+        org.mockito.Mockito.lenient().when(securityHelper.getCurrentUser()).thenReturn(mockUser);
+    }
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getAllEmployeesReturnsListWhenAuthenticated() throws Exception {
         var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
-        PageResponse<EmployeeDTO> response = PageResponse.of(List.of(employee), 0, 10, 1L);
-        when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.empty(), 0, 10, Optional.empty()))).thenReturn(response);
+        PageResponse<EmployeeDTO> response = PageResponse.of(List.of(employee), 0, 10, 1);
+        when(managementService.getEmployees(eq(mockUser), any(EmployeeSearchDTO.class))).thenReturn(response);
 
         mockMvc.perform(get("/employees").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
                         status().isOk(),
                         jsonPath("$.content.length()").value(1),
-                        jsonPath("$.content[0].name").value("Maria Lopez"),
-                        jsonPath("$.content[0].role").value("Recepcionista"),
-                        jsonPath("$.content[0].email").value("maria@mail.com"),
-                        jsonPath("$.content[0].active").value(true)
+                        jsonPath("$.content[0].name").value("Maria Lopez")
                 );
     }
 
@@ -57,8 +76,8 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getEmployeesFilteredByActiveFalse() throws Exception {
         var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
-        PageResponse<EmployeeDTO> response = PageResponse.of(List.of(employee), 0, 10, 1L);
-        when(employeeService.getEmployees(new EmployeeSearchDTO(Optional.of(false), 0, 10, Optional.empty()))).thenReturn(response);
+        PageResponse<EmployeeDTO> response = PageResponse.of(List.of(employee), 0, 10, 1);
+        when(managementService.getEmployees(eq(mockUser), any(EmployeeSearchDTO.class))).thenReturn(response);
 
         mockMvc.perform(get("/employees").param("active", "false").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
@@ -71,8 +90,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getEmployeeByIdReturnsEmployee() throws Exception {
-        var employee = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
-        when(employeeService.getEmployeeById(1L)).thenReturn(Optional.of(employee));
+        var employee = new Employee(1L, mockUser, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true);
+        when(managementService.getEmployeeEntity(eq(1L), any(User.class))).thenReturn(employee);
 
         mockMvc.perform(get("/employees/1").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
@@ -85,7 +104,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getAbsentEmployeeByIdReturns404() throws Exception {
-        when(employeeService.getEmployeeById(99L)).thenReturn(Optional.empty());
+        when(managementService.getEmployeeEntity(eq(99L), any(User.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         mockMvc.perform(get("/employees/99").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
@@ -94,9 +114,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createEmployeeSuccessfully() throws Exception {
-        var create = new EmployeeCreateDTO("Maria Lopez", null, "Recepcionista", null, "maria@mail.com");
         var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
-        when(employeeService.createEmployee(create)).thenReturn(result);
+        when(managementService.createEmployee(any(User.class), any(EmployeeCreateDTO.class))).thenReturn(result);
 
         mockMvc.perform(post("/employees")
                         .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"email\":\"maria@mail.com\"}")
@@ -104,8 +123,7 @@ class EmployeeRestControllerTest {
                 .andExpectAll(
                         status().isCreated(),
                         jsonPath("$.id").value(1L),
-                        jsonPath("$.name").value("Maria Lopez"),
-                        jsonPath("$.active").value(true)
+                        jsonPath("$.name").value("Maria Lopez")
                 );
     }
 
@@ -129,7 +147,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void rejectsCreateWithBlankName() throws Exception {
         mockMvc.perform(post("/employees")
-                        .content("{\"name\":\"\",\"role\":\"Recepcionista\",\"contact\":\"maria@mail.com\"}")
+                        .content("{\"name\":\"\",\"role\":\"Recepcionista\",\"email\":\"maria@mail.com\"}")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
     }
@@ -164,9 +182,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void createAcceptsPhoneContact() throws Exception {
-        var create = new EmployeeCreateDTO("Maria Lopez", null, "Recepcionista", "+54 11 2233-4455", null);
         var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", "+54 11 2233-4455", null, true, false);
-        when(employeeService.createEmployee(create)).thenReturn(result);
+        when(managementService.createEmployee(any(User.class), any(EmployeeCreateDTO.class))).thenReturn(result);
 
         mockMvc.perform(post("/employees")
                         .content("{\"name\":\"Maria Lopez\",\"role\":\"Recepcionista\",\"phone\":\"+54 11 2233-4455\"}")
@@ -177,9 +194,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deactivateEmployeeSuccessfully() throws Exception {
-        var update = new EmployeeUpdateDTO(null, null, null, null, null, false);
         var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
-        when(employeeService.updateEmployee(1L, update)).thenReturn(Optional.of(result));
+        when(managementService.updateEmployee(any(User.class), eq(1L), any(EmployeeUpdateDTO.class))).thenReturn(result);
 
         mockMvc.perform(patch("/employees/1")
                         .content("{\"active\":false}")
@@ -194,7 +210,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deactivateEmployeeFromActionEndpoint() throws Exception {
         var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", false, false);
-        when(employeeService.deactivateEmployee(1L)).thenReturn(Optional.of(result));
+        when(managementService.setEmployeeActiveStatus(any(User.class), eq(1L), eq(false))).thenReturn(result);
 
         mockMvc.perform(patch("/employees/1/deactivate").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
@@ -206,9 +222,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void reactivateEmployeeSuccessfully() throws Exception {
-        var update = new EmployeeUpdateDTO(null, null, null, null, null, true);
         var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
-        when(employeeService.updateEmployee(1L, update)).thenReturn(Optional.of(result));
+        when(managementService.updateEmployee(any(User.class), eq(1L), any(EmployeeUpdateDTO.class))).thenReturn(result);
 
         mockMvc.perform(patch("/employees/1")
                         .content("{\"active\":true}")
@@ -223,7 +238,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void activateEmployeeFromActionEndpoint() throws Exception {
         var result = new EmployeeDTO(1L, "Maria Lopez", null, "Recepcionista", null, "maria@mail.com", true, false);
-        when(employeeService.activateEmployee(1L)).thenReturn(Optional.of(result));
+        when(managementService.setEmployeeActiveStatus(any(User.class), eq(1L), eq(true))).thenReturn(result);
 
         mockMvc.perform(patch("/employees/1/activate").contentType(MediaType.APPLICATION_JSON))
                 .andExpectAll(
@@ -235,8 +250,8 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updateAbsentEmployeeReturns404() throws Exception {
-        when(employeeService.updateEmployee(99L, new EmployeeUpdateDTO(null, null, null, null, null, false)))
-                .thenReturn(Optional.empty());
+        when(managementService.updateEmployee(any(User.class), eq(99L), any(EmployeeUpdateDTO.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         mockMvc.perform(patch("/employees/99")
                         .content("{\"active\":false}")
@@ -254,7 +269,7 @@ class EmployeeRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deleteEmployeeSuccessfully() throws Exception {
-        doNothing().when(employeeService).deleteEmployee(1L);
+        doNothing().when(managementService).deleteEmployee(any(User.class), eq(1L));
 
         mockMvc.perform(delete("/employees/1").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNoContent());

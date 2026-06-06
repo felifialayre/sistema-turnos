@@ -1,7 +1,10 @@
 package ar.uba.fi.ingsoft1.product_example.schedule;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import org.springframework.context.event.EventListener;
+import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceCreatedEvent;
+import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
@@ -98,5 +101,16 @@ public class ScheduleService {
         JwtUserDetails userDetails = (JwtUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return userRepository.findByUsername(userDetails.username())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    @EventListener
+    public void handleCatalogServiceCreated(CatalogServiceCreatedEvent event) {
+        createDefaultSchedule(event.getCatalogService());
+    }
+
+    @EventListener
+    public void handleCatalogServiceDeleted(CatalogServiceDeletedEvent event) {
+        scheduleRepository.deleteAll(scheduleRepository.findByCatalogServiceOrderByDayOfWeekAsc(event.getCatalogService()));
+        scheduleRepository.flush();
     }
 }

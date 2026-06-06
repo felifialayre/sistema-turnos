@@ -35,14 +35,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -61,7 +61,7 @@ class AppointmentServiceTransferTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private NotificationService notificationService;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
     @Mock private CurrentUserResolver currentUserResolver;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
@@ -162,7 +162,7 @@ class AppointmentServiceTransferTest {
 
         appointmentService.confirmTransfer(77L);
 
-        verify(telegramBotService).sendTransferConfirmedNotice(
+        verify(telegramNotificationService).sendTransferConfirmedNotice(
                 eqLong(123456L), eqAppointment(a), eqLink("http://localhost:20000/mis-turnos"));
     }
 
@@ -174,7 +174,7 @@ class AppointmentServiceTransferTest {
 
         appointmentService.confirmTransfer(77L);
 
-        verify(telegramBotService, never()).sendTransferConfirmedNotice(
+        verify(telegramNotificationService, never()).sendTransferConfirmedNotice(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
@@ -370,8 +370,8 @@ class AppointmentServiceTransferTest {
         SlotHold hold = mock(SlotHold.class);
         User holdProvider = new User();
         holdProvider.setId(provider.getId());
-        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService holdService =
-                new ar.uba.fi.ingsoft1.product_example.catalog.CatalogService();
+        ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService holdService =
+                new ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService();
         holdService.setId(10L);
         when(hold.isActive(org.mockito.ArgumentMatchers.any(java.time.LocalDateTime.class))).thenReturn(true);
         when(hold.getProvider()).thenReturn(holdProvider);
@@ -380,7 +380,6 @@ class AppointmentServiceTransferTest {
         when(hold.getStartTime()).thenReturn(java.time.LocalTime.of(9, 0));
         when(slotHoldRepository.findByToken("ok-token")).thenReturn(Optional.of(hold));
 
-        // DTO pide otro horario distinto al del hold (14:00 vs 09:00)
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, null, java.time.LocalDate.of(2030, 6, 10), java.time.LocalTime.of(14, 0),
                 "Ana", "Gómez", "ana@mail.com", "11111", null, null, null, null, "TRANSFER", "ok-token");
@@ -391,15 +390,13 @@ class AppointmentServiceTransferTest {
         verify(slotHoldRepository, never()).delete(org.mockito.ArgumentMatchers.any());
     }
 
-    // -------- Resiliencia a fallos de Telegram (criterio "no bloquea el flujo principal") --------
-
     @Test
     void confirmTransfer_completesSuccessfullyEvenIfTelegramFails() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("1500"));
         a.setClientTelegramChatId(123456L);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
         org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
-                .when(telegramBotService)
+                .when(telegramNotificationService)
                 .sendTransferConfirmedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 
         AppointmentDTO result = appointmentService.confirmTransfer(77L);
@@ -431,7 +428,7 @@ class AppointmentServiceTransferTest {
         provider.setPublicBookingUrl("http://localhost:20000/reservar/x");
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
         org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
-                .when(telegramBotService)
+                .when(telegramNotificationService)
                 .sendTransferRejectedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 

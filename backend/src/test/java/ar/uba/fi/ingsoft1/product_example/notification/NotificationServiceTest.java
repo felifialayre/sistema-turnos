@@ -1,5 +1,11 @@
 package ar.uba.fi.ingsoft1.product_example.notification;
 
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
+import ar.uba.fi.ingsoft1.product_example.notification.repository.NotificationRepository;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationSearchDTO;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -23,12 +29,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationFactory;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.User;
@@ -40,6 +48,7 @@ class NotificationServiceTest {
 
     @Mock private NotificationRepository notificationRepository;
     @Mock private UserRepository userRepository;
+    @Spy private NotificationFactory notificationFactory;
 
     @InjectMocks private NotificationService notificationService;
 
@@ -422,7 +431,7 @@ class NotificationServiceTest {
         pending.setActionRequired(true);
         pending.setRead(false);
 
-        when(notificationRepository.findAll()).thenReturn(List.of(pending));
+        when(notificationRepository.findByTypeAndAppointmentIdAndActionRequiredTrue("transfer_pending", 42L)).thenReturn(List.of(pending));
 
         notificationService.resolveTransferNotifications(42L);
 
@@ -439,7 +448,7 @@ class NotificationServiceTest {
         other.setActionRequired(true);
         other.setRead(false);
 
-        when(notificationRepository.findAll()).thenReturn(List.of(other));
+        when(notificationRepository.findByTypeAndAppointmentIdAndActionRequiredTrue("transfer_pending", 42L)).thenReturn(Collections.emptyList());
 
         notificationService.resolveTransferNotifications(42L);
 
@@ -456,7 +465,7 @@ class NotificationServiceTest {
         turno.setActionRequired(true);
         turno.setRead(false);
 
-        when(notificationRepository.findAll()).thenReturn(List.of(turno));
+        when(notificationRepository.findByTypeAndAppointmentIdAndActionRequiredTrue("transfer_pending", 42L)).thenReturn(Collections.emptyList());
 
         notificationService.resolveTransferNotifications(42L);
 
@@ -473,7 +482,7 @@ class NotificationServiceTest {
         done.setActionRequired(false);
         done.setRead(true);
 
-        when(notificationRepository.findAll()).thenReturn(List.of(done));
+        when(notificationRepository.findByTypeAndAppointmentIdAndActionRequiredTrue("transfer_pending", 42L)).thenReturn(Collections.emptyList());
 
         notificationService.resolveTransferNotifications(42L);
 

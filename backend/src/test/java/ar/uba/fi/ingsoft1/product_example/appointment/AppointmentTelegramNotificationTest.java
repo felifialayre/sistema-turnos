@@ -42,16 +42,18 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -68,7 +70,7 @@ class AppointmentTelegramNotificationTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
 
     @Mock private ClientCancellationCounterService cancellationCounterService;
 
@@ -154,7 +156,7 @@ class AppointmentTelegramNotificationTest {
 
         appointmentService.createAppointment(dto);
 
-        verify(telegramBotService).sendAppointmentConfirmation(
+        verify(telegramNotificationService).sendAppointmentConfirmation(
                 eq(123456789L),
                 any(Appointment.class),
                 contains("/mis-turnos")
@@ -186,7 +188,7 @@ class AppointmentTelegramNotificationTest {
 
         appointmentService.createAppointment(dto);
 
-        verify(telegramBotService, never()).sendAppointmentConfirmation(any(), any(), any());
+        verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
     }
 
     @Test
@@ -224,7 +226,7 @@ class AppointmentTelegramNotificationTest {
         setupValidAppointmentCreation();
 
         doThrow(new RuntimeException("Telegram API Error"))
-                .when(telegramBotService).sendAppointmentConfirmation(anyLong(), any(), any());
+                .when(telegramNotificationService).sendAppointmentConfirmation(anyLong(), any(), any());
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 mockService.getId(),
@@ -274,7 +276,7 @@ class AppointmentTelegramNotificationTest {
 
         appointmentService.createAppointmentForProvider(mockProvider, dto);
 
-        verify(telegramBotService).sendAppointmentConfirmation(
+        verify(telegramNotificationService).sendAppointmentConfirmation(
                 eq(555666777L),
                 any(Appointment.class),
                 anyString()
@@ -292,13 +294,13 @@ class AppointmentTelegramNotificationTest {
         appointment.setClientTelegramChatId(111222333L);
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(appointment));
-        when(telegramBotService.sendCancellationNotice(eq(111222333L), eq(appointment), anyString()))
+        when(telegramNotificationService.sendCancellationNotice(eq(111222333L), eq(appointment), anyString()))
                 .thenReturn(true);
 
         boolean notified = appointmentService.cancelAppointment(10L, true);
 
         assertTrue(notified);
-        verify(telegramBotService).sendCancellationNotice(eq(111222333L), eq(appointment), anyString());
+        verify(telegramNotificationService).sendCancellationNotice(eq(111222333L), eq(appointment), anyString());
     }
 
     @Test
@@ -316,7 +318,7 @@ class AppointmentTelegramNotificationTest {
         boolean notified = appointmentService.cancelAppointment(10L, false);
 
         assertFalse(notified);
-        verify(telegramBotService, never()).sendCancellationNotice(any(), any(), any());
+        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
     }
 
     @Test
@@ -334,7 +336,7 @@ class AppointmentTelegramNotificationTest {
         boolean notified = appointmentService.cancelAppointment(10L, true);
 
         assertFalse(notified);
-        verify(telegramBotService, never()).sendCancellationNotice(any(), any(), any());
+        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
     }
 
     @Test
@@ -349,7 +351,7 @@ class AppointmentTelegramNotificationTest {
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(appointment));
         doThrow(new RuntimeException("Telegram down"))
-                .when(telegramBotService).sendCancellationNotice(anyLong(), any(), any());
+                .when(telegramNotificationService).sendCancellationNotice(anyLong(), any(), any());
 
         boolean notified = appointmentService.cancelAppointment(10L, true);
 
@@ -371,12 +373,12 @@ class AppointmentTelegramNotificationTest {
         appointment.setClientTelegramChatId(111222333L);
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(appointment));
-        when(telegramBotService.sendCancellationNotice(anyLong(), any(), anyString()))
+        when(telegramNotificationService.sendCancellationNotice(anyLong(), any(), anyString()))
                 .thenReturn(true);
 
         appointmentService.cancelAppointment(10L, true);
 
-        verify(telegramBotService).sendCancellationNotice(
+        verify(telegramNotificationService).sendCancellationNotice(
                 anyLong(),
                 any(),
                 eq("http://example.com/reservar/test-provider")

@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import lombok.RequiredArgsConstructor;
 
@@ -102,12 +103,12 @@ public class ClientAppointmentService {
                     ? appointment.getCatalogService().getName()
                     : null;
             notificationService.notifyAppointmentCancelledByClient(
-                    providerId,
-                    appointment.getClientName(),
-                    appointment.getClientLastName(),
-                    serviceName,
-                    appointment.getDate(),
-                    appointment.getStartTime()
+                providerId,
+                appointment.getClientName(),
+                appointment.getClientLastName(),
+                serviceName,
+                appointment.getDate(),
+                appointment.getStartTime()
             );
         } catch (Exception e) {
             System.err.println("Error al notificar la cancelación al prestador: " + e.getMessage());

@@ -30,16 +30,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.notification.NotificationService;
+import org.springframework.context.event.EventListener;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 
@@ -61,13 +64,11 @@ public class AppointmentService {
     private final RefundCalculator refundCalculator;
     private final NotificationService notificationService;
 
-
-    private final TelegramBotService telegramBotService;
+    private final TelegramNotificationService telegramNotificationService;
     // Se inyecta lazy para romper el ciclo SlotHoldService -> AppointmentService.
     // Cuando se hagan TIDSG1-339 y TIDSG1-344 este @Lazy se puede quitar.
     private final SlotHoldService slotHoldService;
     private final CurrentUserResolver currentUserResolver;
-
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
 
@@ -85,7 +86,7 @@ public class AppointmentService {
             LocalScheduleService localScheduleService,
             RefundCalculator refundCalculator,
             NotificationService notificationService,
-            TelegramBotService telegramBotService,
+            TelegramNotificationService telegramNotificationService,
             @Lazy SlotHoldService slotHoldService,
             CurrentUserResolver currentUserResolver) {
         this.appointmentRepository = appointmentRepository;
@@ -101,7 +102,7 @@ public class AppointmentService {
         this.localScheduleService = localScheduleService;
         this.refundCalculator = refundCalculator;
         this.notificationService = notificationService;
-        this.telegramBotService = telegramBotService;
+        this.telegramNotificationService = telegramNotificationService;
         this.slotHoldService = slotHoldService;
         this.currentUserResolver = currentUserResolver;
     }
@@ -266,6 +267,7 @@ public class AppointmentService {
             try {
                 java.math.BigDecimal declared = dto.amountPaid() == null ? java.math.BigDecimal.ZERO : dto.amountPaid();
                 notificationService.notifyTransferPending(
+                        new AppointmentNotificationContext(
                         provider.getId(),
                         savedAppointment.getId(),
                         savedAppointment.getClientName(),
@@ -274,17 +276,18 @@ public class AppointmentService {
                         savedAppointment.getDate(),
                         savedAppointment.getStartTime(),
                         declared
+                        )  
                 );
             } catch (Exception e) {
                 System.err.println("Error notificando transfer pending al prestador: " + e.getMessage());
             }
             if (dto.telegramChatId() != null) {
-                try { telegramBotService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
+                try { telegramNotificationService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
                 catch (Exception e) { System.err.println("Error TG pending: " + e.getMessage()); }
             }
         } else if (dto.telegramChatId() != null) {
             try {
-                telegramBotService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
+                telegramNotificationService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
             } catch (Exception e) {
                 System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
             }
@@ -663,7 +666,7 @@ public class AppointmentService {
         if (notifyClient && appointment.getClientTelegramChatId() != null) {
             try {
                 String bookingUrl = provider.getPublicBookingUrl();
-                notified = telegramBotService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
+                notified = telegramNotificationService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
             } catch (Exception e) {
                 System.err.println("Error al enviar notificación de cancelación: " + e.getMessage());
             }
@@ -872,7 +875,7 @@ public class AppointmentService {
 
         try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
         if (a.getClientTelegramChatId() != null) {
-            try { telegramBotService.sendTransferConfirmedNotice(
+            try { telegramNotificationService.sendTransferConfirmedNotice(
                     a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos"); }
             catch (Exception e) { System.err.println("Error TG confirm: " + e.getMessage()); }
         }
@@ -905,7 +908,7 @@ public class AppointmentService {
         if (a.getClientTelegramChatId() != null) {
             try {
                 String slug = a.getProvider().getPublicBookingUrl();
-                telegramBotService.sendTransferRejectedNotice(
+                telegramNotificationService.sendTransferRejectedNotice(
                         a.getClientTelegramChatId(), a, finalReason,
                         slug != null ? slug : frontendUrl);
             } catch (Exception e) { System.err.println("Error TG reject: " + e.getMessage()); }
@@ -913,4 +916,10 @@ public class AppointmentService {
         return AppointmentDTO.from(a);
     }
 
+    @EventListener
+    public void handleCatalogServiceDeleted(CatalogServiceDeletedEvent event) {
+        List<Appointment> turnosCancelados = appointmentRepository.findByCatalogServiceAndCancelledTrue(event.getCatalogService());
+        turnosCancelados.forEach(turno -> turno.setCatalogService(null));
+        appointmentRepository.saveAll(turnosCancelados);
+    }
 }
