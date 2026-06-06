@@ -7,9 +7,9 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 
 @Component
-class NotificationFactory {
+public class NotificationFactory {
 
-    Notification create(User provider, String title, String body, String type) {
+    public Notification create(User provider, String title, String body, String type) {
         Notification n = new Notification();
         n.setProvider(provider);
         n.setTitle(title);
@@ -21,7 +21,7 @@ class NotificationFactory {
         return n;
     }
 
-    Notification createWithAction(User provider, String title, String body, String type, Long appointmentId) {
+    public Notification createWithAction(User provider, String title, String body, String type, Long appointmentId) {
         Notification n = create(provider, title, body, type);
         n.setAppointmentId(appointmentId);
         n.setActionRequired(true);

@@ -98,15 +98,12 @@ public class ClientAppointmentService {
                     ? appointment.getCatalogService().getName()
                     : null;
             notificationService.notifyAppointmentCancelledByClient(
-                AppointmentNotificationContext.of(
-                    providerId,
-                    appointment.getId(),
-                    appointment.getClientName(),
-                    appointment.getClientLastName(),
-                    serviceName,
-                    appointment.getDate(),
-                    appointment.getStartTime()
-                )
+                providerId,
+                appointment.getClientName(),
+                appointment.getClientLastName(),
+                serviceName,
+                appointment.getDate(),
+                appointment.getStartTime()
             );
         } catch (Exception e) {
             System.err.println("Error al notificar la cancelación al prestador: " + e.getMessage());
