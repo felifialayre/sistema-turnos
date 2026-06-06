@@ -42,7 +42,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -59,7 +59,7 @@ class AppointmentServiceProviderTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -423,6 +423,6 @@ class AppointmentServiceProviderTest {
                 "AS-14: la cita debe quedar marcada como createdManually=true");
         assertEquals("Cliente Manual", saved.getClientName());
         assertEquals(emp, saved.getEmployee());
-        verify(telegramBotService, never()).sendAppointmentConfirmation(any(), any(), any());
+        verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
     }
 }

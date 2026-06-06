@@ -35,7 +35,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -62,7 +62,7 @@ public class AppointmentBlockDayTest {
     private SlotHoldRepository slotHoldRepository;
 
     @Mock
-    private TelegramBotService telegramBotService;
+    private TelegramNotificationService telegramNotificationService;
 
     @Mock
     private ClientCancellationCounterService cancellationCounterService;
@@ -209,8 +209,8 @@ public class AppointmentBlockDayTest {
 
         when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
                 .thenReturn(List.of(withTelegram, telegramFails, withoutTelegram));
-        when(telegramBotService.sendCancellationNotice(eq(111L), any(), any())).thenReturn(true);
-        when(telegramBotService.sendCancellationNotice(eq(222L), any(), any())).thenReturn(false);
+        when(telegramNotificationService.sendCancellationNotice(eq(111L), any(), any())).thenReturn(true);
+        when(telegramNotificationService.sendCancellationNotice(eq(222L), any(), any())).thenReturn(false);
 
         BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
 
@@ -220,7 +220,7 @@ public class AppointmentBlockDayTest {
         assertEquals(1, result.notified());
         assertEquals(2, result.failed());
         verify(appointmentRepository, times(3)).save(any());
-        verify(telegramBotService, never()).sendCancellationNotice(eq(0L), any(), any());
+        verify(telegramNotificationService, never()).sendCancellationNotice(eq(0L), any(), any());
     }
 
     @Test
@@ -233,7 +233,7 @@ public class AppointmentBlockDayTest {
 
         when(appointmentRepository.findByProviderAndDate(mockProvider, futureDate))
                 .thenReturn(List.of(appt));
-        when(telegramBotService.sendCancellationNotice(eq(111L), any(), any()))
+        when(telegramNotificationService.sendCancellationNotice(eq(111L), any(), any()))
                 .thenThrow(new RuntimeException("telegram down"));
 
         BlockDayDTO blockDto = new BlockDayDTO(futureDate, null, null);
@@ -258,6 +258,6 @@ public class AppointmentBlockDayTest {
         assertEquals(0, result.notified());
         assertEquals(0, result.failed());
         verify(appointmentRepository, never()).save(any());
-        verify(telegramBotService, never()).sendCancellationNotice(any(), any(), any());
+        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
     }
 }

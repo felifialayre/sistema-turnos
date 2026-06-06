@@ -21,7 +21,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabili
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,7 +38,7 @@ class AppointmentServiceUpdatePaymentTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private NotificationService notificationService;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 

@@ -34,7 +34,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabili
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.TelegramBotService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.UserRole;
@@ -53,7 +53,7 @@ class AppointmentServiceTransferTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private NotificationService notificationService;
-    @Mock private TelegramBotService telegramBotService;
+    @Mock private TelegramNotificationService telegramNotificationService;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -152,7 +152,7 @@ class AppointmentServiceTransferTest {
 
         appointmentService.confirmTransfer(77L);
 
-        verify(telegramBotService).sendTransferConfirmedNotice(
+        verify(telegramNotificationService).sendTransferConfirmedNotice(
                 eqLong(123456L), eqAppointment(a), eqLink("http://localhost:20000/mis-turnos"));
     }
 
@@ -164,7 +164,7 @@ class AppointmentServiceTransferTest {
 
         appointmentService.confirmTransfer(77L);
 
-        verify(telegramBotService, never()).sendTransferConfirmedNotice(
+        verify(telegramNotificationService, never()).sendTransferConfirmedNotice(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
@@ -386,7 +386,7 @@ class AppointmentServiceTransferTest {
         a.setClientTelegramChatId(123456L);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
         org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
-                .when(telegramBotService)
+                .when(telegramNotificationService)
                 .sendTransferConfirmedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 
         AppointmentDTO result = appointmentService.confirmTransfer(77L);
@@ -418,7 +418,7 @@ class AppointmentServiceTransferTest {
         provider.setPublicBookingUrl("http://localhost:20000/reservar/x");
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
         org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
-                .when(telegramBotService)
+                .when(telegramNotificationService)
                 .sendTransferRejectedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 
