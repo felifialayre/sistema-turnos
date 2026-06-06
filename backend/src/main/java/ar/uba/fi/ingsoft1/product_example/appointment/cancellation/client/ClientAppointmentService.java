@@ -1,4 +1,9 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.client;
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;

@@ -1,4 +1,5 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
+package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.client;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
