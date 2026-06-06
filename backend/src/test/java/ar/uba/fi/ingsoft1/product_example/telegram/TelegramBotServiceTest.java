@@ -24,7 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.employee.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.User;
 import ar.uba.fi.ingsoft1.product_example.user.UserRepository;

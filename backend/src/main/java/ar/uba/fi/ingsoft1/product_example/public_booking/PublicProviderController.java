@@ -5,9 +5,11 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldDTO;
+
 import ar.uba.fi.ingsoft1.product_example.appointment.SlotHoldService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.dto.CatalogServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
@@ -64,7 +66,7 @@ class PublicProviderController {
             @PathVariable Long serviceId
     ) {
         User provider = findProviderBySlug(slug);
-        ar.uba.fi.ingsoft1.product_example.catalog.CatalogService service =
+        ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService service =
                 catalogServiceRepository.findById(serviceId)
                         .filter(s -> s.getUser().getId().equals(provider.getId()))
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));

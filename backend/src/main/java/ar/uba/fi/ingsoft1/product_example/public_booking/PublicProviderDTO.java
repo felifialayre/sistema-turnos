@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.catalog.dto.CatalogServiceDTO;
 
 import java.util.List;
 import java.util.Map;
