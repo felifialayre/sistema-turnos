@@ -29,25 +29,39 @@ export function useWeekData(weekStart: Date, weekEnd: Date, employeeFilter: stri
       if (Number.isFinite(parsed)) employeeId = parsed;
     }
 
-    Promise.all([
-      appointmentsApi.getByRange(from, to),
-      appointmentsApi.getBlockedDays(from, to, employeeId),
-      appointmentsApi.getBlockedDayDetails(from, to),
-      appointmentsApi.getBlockedTimeRanges(from, to, null),
-    ])
-      .then(([appointmentsResponse, blocked, details, ranges]) => {
+    Promise.all([appointmentsApi.getByRange(from, to), appointmentsApi.getBlocks(from, to)])
+      .then(([appointmentsResponse, blocks]) => {
         setAppointments(appointmentsResponse);
-        setBlockedDays(new Set(blocked));
+
+        const matchesEmployeeScope = (b: { employeeId: number | null }) =>
+          employeeId === null ? b.employeeId === null : b.employeeId === null || b.employeeId === employeeId;
+
+        const fullDays = new Set(blocks.filter((b) => b.fullDay && matchesEmployeeScope(b)).map((b) => b.date));
+        setBlockedDays(fullDays);
 
         const byDate: Record<string, BlockedDayDetail[]> = {};
-        for (const detail of details) {
-          (byDate[detail.date] ??= []).push(detail);
+        for (const b of blocks.filter((block) => block.fullDay)) {
+          (byDate[b.date] ??= []).push({
+            id: b.id,
+            date: b.date,
+            employeeId: b.employeeId,
+            employeeName: b.employeeName,
+            reason: b.reason,
+          });
         }
         setBlockedDetailsByDate(byDate);
 
         const rangesByDate: Record<string, BlockedTimeRange[]> = {};
-        for (const range of ranges) {
-          (rangesByDate[range.date] ??= []).push(range);
+        for (const b of blocks.filter((block) => !block.fullDay)) {
+          (rangesByDate[b.date] ??= []).push({
+            id: b.id,
+            date: b.date,
+            startTime: b.startTime ?? "",
+            endTime: b.endTime ?? "",
+            employeeId: b.employeeId,
+            employeeName: b.employeeName,
+            reason: b.reason,
+          });
         }
         setBlockedRangesByDate(rangesByDate);
       })
