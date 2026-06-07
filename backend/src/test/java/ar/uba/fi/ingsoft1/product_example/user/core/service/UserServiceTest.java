@@ -33,7 +33,7 @@ import ar.uba.fi.ingsoft1.product_example.user.core.service.UserService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.payment.WalletRepository;
+import ar.uba.fi.ingsoft1.product_example.payment.repository.WalletRepository;
 
 class UserServiceTest {
 
