@@ -7,8 +7,8 @@ import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationSearchDTO
 import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 import ar.uba.fi.ingsoft1.product_example.notification.repository.NotificationRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;

@@ -11,7 +11,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAvailabilityConfi
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAvailabilityImpactDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDeletePreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImpactDTO;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

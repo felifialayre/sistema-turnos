@@ -40,8 +40,8 @@ import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @WebMvcTest(controllers = ClientAppointmentController.class)
 @Import({SecurityConfig.class, JwtService.class, ClientAppointmentService.class, RefundCalculator.class})

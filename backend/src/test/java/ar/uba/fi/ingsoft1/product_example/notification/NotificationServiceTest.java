@@ -39,9 +39,9 @@ import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationFactory;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {

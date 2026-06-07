@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter;
 
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

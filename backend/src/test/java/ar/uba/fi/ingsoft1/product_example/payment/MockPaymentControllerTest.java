@@ -28,7 +28,7 @@ import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentRequestDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentResponseDTO;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @WebMvcTest(controllers = MockPaymentController.class)
 @Import({SecurityConfig.class, JwtService.class})

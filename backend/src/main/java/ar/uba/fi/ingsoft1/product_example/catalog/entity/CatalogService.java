@@ -1,7 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.catalog.entity;
 
 import jakarta.persistence.*;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;
