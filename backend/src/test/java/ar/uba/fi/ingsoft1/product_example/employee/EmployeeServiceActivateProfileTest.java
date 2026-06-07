@@ -27,9 +27,9 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeServiceActivateProfileTest {

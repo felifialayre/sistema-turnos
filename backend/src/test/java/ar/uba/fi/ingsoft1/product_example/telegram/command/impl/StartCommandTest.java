@@ -1,8 +1,8 @@
 package ar.uba.fi.ingsoft1.product_example.telegram.command.impl;
 
 import ar.uba.fi.ingsoft1.product_example.telegram.client.TelegramApiClient;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

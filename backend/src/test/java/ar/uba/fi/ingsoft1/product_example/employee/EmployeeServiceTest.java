@@ -4,8 +4,8 @@ import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepos
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;

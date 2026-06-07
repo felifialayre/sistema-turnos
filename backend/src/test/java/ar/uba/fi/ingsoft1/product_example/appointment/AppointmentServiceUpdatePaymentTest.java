@@ -30,7 +30,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentServiceUpdatePaymentTest {
