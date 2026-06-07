@@ -1,11 +1,10 @@
-package ar.uba.fi.ingsoft1.product_example.public_booking;
+package ar.uba.fi.ingsoft1.product_example.public_booking.dto;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.dto.CatalogServiceDTO;
-
 import java.util.List;
 import java.util.Map;
 
-record PublicProviderDTO(
+public record PublicProviderDTO(
         String name,
         String rubro,
         String publicBookingUrl,
@@ -18,5 +17,5 @@ record PublicProviderDTO(
         String transferAlias,
         boolean bookingReady
 ) {
-    record DayScheduleDTO(String apertura, String cierre) {}
+    public record DayScheduleDTO(String apertura, String cierre) {}
 }
