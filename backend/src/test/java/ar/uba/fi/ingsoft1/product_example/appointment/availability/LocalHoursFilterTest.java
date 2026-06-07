@@ -75,6 +75,7 @@ class LocalHoursFilterTest {
     @Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
     // Apuntamos siempre al próximo LUNES/SÁBADO en el futuro: con fechas hardcoded los tests
@@ -215,7 +216,7 @@ class LocalHoursFilterTest {
                 .thenReturn(java.util.List.of(buildSchedule(svc, 6, LocalTime.of(9, 0), LocalTime.of(18, 0))));
         stubEmptyEnvironment(svc, SABADO);
 
-        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+        java.util.List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(
                 provider, 10L, SABADO, null, null);
         assertTrue(slots.isEmpty(), "esperaba lista vacía, fue: " + slots);
     }
@@ -230,7 +231,7 @@ class LocalHoursFilterTest {
                 .thenReturn(java.util.List.of(buildSchedule(svc, 1, LocalTime.of(9, 0), LocalTime.of(22, 0))));
         stubEmptyEnvironment(svc, LUNES);
 
-        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+        java.util.List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(
                 provider, 10L, LUNES, null, null);
 
         assertTrue(slots.contains("17:00"), "esperaba 17:00 incluido, fue: " + slots);
@@ -245,7 +246,7 @@ class LocalHoursFilterTest {
                 .thenReturn(java.util.List.of(buildSchedule(svc, 1, LocalTime.of(9, 0), LocalTime.of(18, 0))));
         stubEmptyEnvironment(svc, LUNES);
 
-        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+        java.util.List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(
                 provider, 10L, LUNES, null, null);
         assertTrue(slots.isEmpty(), "esperaba [], fue: " + slots);
     }

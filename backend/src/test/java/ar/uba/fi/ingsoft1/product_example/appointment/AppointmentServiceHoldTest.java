@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
@@ -61,6 +62,7 @@ class AppointmentServiceHoldTest {
     @Mock private CurrentUserResolver currentUserResolver;
 
     private AppointmentService appointmentService;
+    private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
     private CatalogService service;
@@ -70,12 +72,16 @@ class AppointmentServiceHoldTest {
 
     @BeforeEach
     void setUp() {
+        slotAvailabilityService = new SlotAvailabilityService(
+                appointmentRepository, blockRepository, catalogServiceRepository, scheduleConfigRepository,
+                employeeRepository, availabilityRepository, slotHoldService, new LocalScheduleService(),
+                currentUserResolver);
         appointmentService = new AppointmentService(
                 appointmentRepository, blockRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
                 new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService,
-                currentUserResolver);
+                currentUserResolver, slotAvailabilityService);
 
         // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {

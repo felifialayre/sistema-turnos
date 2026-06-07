@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
@@ -74,6 +75,7 @@ class AppointmentServiceProviderTest {
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
 
@@ -155,7 +157,7 @@ class AppointmentServiceProviderTest {
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(true);
         lenient().when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
 
-        List<String> result = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null);
+        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
         assertTrue(result.isEmpty(),
                 "AS-09: un día bloqueado globalmente no debe ofrecer slots disponibles");
     }
@@ -185,7 +187,7 @@ class AppointmentServiceProviderTest {
         lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
                 .thenReturn(List.of());
 
-        List<String> result = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 7L);
+        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 7L);
         assertTrue(result.isEmpty(),
                 "AS-10: si el día está bloqueado para el empleado indicado, no debe haber slots");
     }
@@ -209,7 +211,7 @@ class AppointmentServiceProviderTest {
         btr.setEndTime(LocalTime.of(11, 0));
         when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(btr));
 
-        List<String> result = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null);
+        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
 
         assertFalse(result.contains("10:00"), "AS-11: 10:00 cae dentro del rango bloqueado");
         assertFalse(result.contains("10:30"), "AS-11: 10:30 cae dentro del rango bloqueado");
@@ -240,7 +242,7 @@ class AppointmentServiceProviderTest {
         existing.setEmployee(null);
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(existing));
 
-        List<String> result = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null);
+        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
 
         assertFalse(result.contains("10:00"),
                 "AS-12: el slot ocupado por una cita existente no debe estar disponible");

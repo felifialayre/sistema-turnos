@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
@@ -78,6 +79,9 @@ public class AppointmentServiceCoverageTest {
 
     @InjectMocks
     private AppointmentService appointmentService;
+
+    @InjectMocks
+    private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
     private CatalogService mockService;
@@ -162,7 +166,7 @@ public class AppointmentServiceCoverageTest {
         when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
         
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.getAvailableSlots(99L, LocalDate.now(), null));
+            () -> slotAvailabilityService.getAvailableSlots(99L, LocalDate.now(), null));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
@@ -175,7 +179,7 @@ public class AppointmentServiceCoverageTest {
         when(catalogServiceRepository.findById(20L)).thenReturn(Optional.of(otherService));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.getAvailableSlots(20L, LocalDate.now(), null));
+            () -> slotAvailabilityService.getAvailableSlots(20L, LocalDate.now(), null));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
@@ -185,7 +189,7 @@ public class AppointmentServiceCoverageTest {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of());
 
-        List<String> slots = appointmentService.getAvailableSlots(10L, date, null);
+        List<String> slots = slotAvailabilityService.getAvailableSlots(10L, date, null);
         assertTrue(slots.isEmpty());
     }
 
@@ -205,7 +209,7 @@ public class AppointmentServiceCoverageTest {
         when(employeeRepository.findById(200L)).thenReturn(Optional.of(otherEmployee));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.getAvailableSlots(10L, date, 200L));
+            () -> slotAvailabilityService.getAvailableSlots(10L, date, 200L));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
@@ -228,7 +232,7 @@ public class AppointmentServiceCoverageTest {
         when(appointmentRepository.findByProviderAndDate(provider, today)).thenReturn(List.of(existing));
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
 
-        List<String> slots = appointmentService.getAvailableSlots(10L, today, 100L);
+        List<String> slots = slotAvailabilityService.getAvailableSlots(10L, today, 100L);
 
         assertNotNull(slots);
         assertFalse(slots.contains("09:00"));
@@ -253,7 +257,7 @@ public class AppointmentServiceCoverageTest {
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, futureDate, mockEmployee)).thenReturn(false);
         when(blockRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
 
-        List<String> slots = appointmentService.getAvailableSlots(10L, futureDate, 100L);
+        List<String> slots = slotAvailabilityService.getAvailableSlots(10L, futureDate, 100L);
 
         assertTrue(slots.contains("09:00"));
         assertTrue(slots.contains("11:30"));
@@ -280,7 +284,7 @@ public class AppointmentServiceCoverageTest {
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, futureDate, mockEmployee)).thenReturn(false);
         when(blockRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
 
-        List<String> slots = appointmentService.getAvailableSlots(10L, futureDate, 100L);
+        List<String> slots = slotAvailabilityService.getAvailableSlots(10L, futureDate, 100L);
 
         assertTrue(slots.contains("11:30"));
         assertFalse(slots.contains("12:00"));
