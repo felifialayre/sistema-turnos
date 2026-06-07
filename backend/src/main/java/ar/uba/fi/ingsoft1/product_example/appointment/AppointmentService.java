@@ -2,9 +2,9 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
@@ -15,12 +15,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,9 +57,7 @@ public class AppointmentService {
     private final NotificationService notificationService;
 
     private final TelegramNotificationService telegramNotificationService;
-    // Se inyecta lazy para romper el ciclo SlotHoldService -> AppointmentService.
-    // Cuando se hagan TIDSG1-339 y TIDSG1-344 este @Lazy se puede quitar.
-    private final SlotHoldService slotHoldService;
+    private final EmployeeAssignmentService employeeAssignmentService;
     private final CurrentUserResolver currentUserResolver;
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
@@ -81,7 +76,7 @@ public class AppointmentService {
             RefundCalculator refundCalculator,
             NotificationService notificationService,
             TelegramNotificationService telegramNotificationService,
-            @Lazy SlotHoldService slotHoldService,
+            EmployeeAssignmentService employeeAssignmentService,
             CurrentUserResolver currentUserResolver) {
         this.appointmentRepository = appointmentRepository;
         this.blockRepository = blockRepository;
@@ -96,7 +91,7 @@ public class AppointmentService {
         this.refundCalculator = refundCalculator;
         this.notificationService = notificationService;
         this.telegramNotificationService = telegramNotificationService;
-        this.slotHoldService = slotHoldService;
+        this.employeeAssignmentService = employeeAssignmentService;
         this.currentUserResolver = currentUserResolver;
     }
 
@@ -139,18 +134,6 @@ public class AppointmentService {
                     "La reserva temporal no coincide con el turno solicitado.");
         }
         return hold;
-    }
-
-    public Employee resolveEmployeeForHold(User provider, CatalogService service, LocalDate date, LocalTime startTime) {
-        if (!hasActiveEmployees(provider)) {
-            return null;
-        }
-        LocalTime endTime = startTime.plusMinutes(service.getDurationMinutes());
-        Employee employee = autoAssignEmployee(provider, service, date, startTime, endTime);
-        if (employee == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario seleccionado ya no está disponible.");
-        }
-        return employee;
     }
 
     public AppointmentDTO createAppointmentForProvider(User provider, AppointmentCreateDTO dto, boolean createdManually) {
@@ -197,8 +180,8 @@ public class AppointmentService {
             validateSlotWithinEmployeeAvailability(employee, dto.date(), dto.startTime(), service.getDurationMinutes());
         } else {
             LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
-            employee = autoAssignEmployee(provider, service, dto.date(), dto.startTime(), endTime);
-            if (employee == null && hasActiveEmployees(provider)) {
+            employee = employeeAssignmentService.autoAssignEmployee(provider, service, dto.date(), dto.startTime(), endTime);
+            if (employee == null && employeeAssignmentService.hasActiveEmployees(provider)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No employee is available for this slot.");
             }
         }
@@ -372,74 +355,6 @@ public class AppointmentService {
         }
 
         return AppointmentDTO.from(appointmentRepository.save(a));
-    }
-
-    private Employee autoAssignEmployee(User provider, CatalogService service, LocalDate date, LocalTime startTime,
-            LocalTime endTime) {
-        int dayOfWeek = date.getDayOfWeek().getValue();
-
-        List<Appointment> allThatDay = appointmentRepository.findByProviderAndDate(provider, date);
-
-        LocalDate weekStart = date.with(java.time.DayOfWeek.MONDAY);
-        LocalDate weekEnd = date.with(java.time.DayOfWeek.SUNDAY);
-        List<Appointment> allThatWeek = appointmentRepository.findByProviderAndDateBetween(provider, weekStart, weekEnd);
-
-        List<SlotHold> activeHolds = slotHoldService.findActiveHolds(provider, date, null);
-
-        List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
-                .stream()
-                .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
-                .filter(e -> !blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, e))
-                .sorted(Comparator
-                        .comparingLong((Employee e) ->
-                                allThatWeek.stream()
-                                        .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(e.getId()))
-                                        .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
-                                        .count()
-                        )
-                        .thenComparingLong(e ->
-                                allThatDay.stream()
-                                        .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(e.getId()))
-                                        .filter(a -> !Boolean.TRUE.equals(a.getCancelled()))
-                                        .count()
-                        )
-                )
-                .toList();
-
-        for (Employee candidate : candidates) {
-            Optional<EmployeeAvailabilityConfig> configOpt = availabilityRepository
-                    .findByEmployeeOrderByDayOfWeekAsc(candidate)
-                    .stream()
-                    .filter(c -> c.getDayOfWeek().equals(dayOfWeek) && Boolean.TRUE.equals(c.getActive()))
-                    .findFirst();
-
-            if (configOpt.isEmpty())
-                continue;
-
-            EmployeeAvailabilityConfig config = configOpt.get();
-            if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime()))
-                continue;
-
-            boolean blockedByRange = Block.applicablePartial(blockRepository.findByProviderAndDate(provider, date), candidate).stream()
-                    .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(startTime));
-            if (blockedByRange)
-                continue;
-
-            boolean heldByOtherClient = slotHoldService.filterHoldsByEmployee(activeHolds, candidate.getId()).stream()
-                    .anyMatch(h -> h.overlaps(startTime, endTime));
-            if (heldByOtherClient)
-                continue;
-
-            boolean overlaps = appointmentRepository.existsOverlappingEmployeeSlot(provider, candidate, date, startTime,
-                    endTime);
-            if (!overlaps)
-                return candidate;
-        }
-        return null;
-    }
-
-    private boolean hasActiveEmployees(User provider) {
-        return !employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true).isEmpty();
     }
 
     private void validateSlotWithinSchedule(CatalogService service, LocalDate date, LocalTime startTime,

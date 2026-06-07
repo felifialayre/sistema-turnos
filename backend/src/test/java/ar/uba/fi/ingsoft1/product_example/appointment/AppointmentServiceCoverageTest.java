@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -67,6 +68,7 @@ public class AppointmentServiceCoverageTest {
     private SlotHoldRepository slotHoldRepository;
 
     @Mock private SlotHoldService slotHoldService;
+    @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
@@ -164,12 +166,11 @@ public class AppointmentServiceCoverageTest {
 
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-        
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
-        lenient().when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
+        when(employeeAssignmentService.autoAssignEmployee(any(), any(), any(), any(), any())).thenReturn(null);
+        when(employeeAssignmentService.hasActiveEmployees(provider)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> appointmentService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         assertTrue(ex.getReason().contains("No employee is available"));
@@ -203,10 +204,8 @@ public class AppointmentServiceCoverageTest {
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
         
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
-        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), false, null, null);
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
-        
+        when(employeeAssignmentService.autoAssignEmployee(any(), any(), any(), any(), any())).thenReturn(mockEmployee);
+
         when(appointmentRepository.existsOverlappingEmployeeSlot(any(), any(), any(), any(), any())).thenReturn(false);
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(any(), any(), any())).thenReturn(false);
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);

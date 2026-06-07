@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -67,6 +68,7 @@ class AppointmentServiceProviderTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramNotificationService telegramNotificationService;
     @Mock private SlotHoldService slotHoldService;
+    @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
@@ -154,30 +156,12 @@ class AppointmentServiceProviderTest {
         emp1.setActive(true); emp1.setDeleted(false);
         emp1.setAssignedServices(Set.of(svc));
 
-        Employee emp2 = new Employee();
-        emp2.setId(2L); emp2.setUser(provider); emp2.setName("Bob");
-        emp2.setActive(true); emp2.setDeleted(false);
-        emp2.setAssignedServices(Set.of(svc));
-
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true))
-                .thenReturn(List.of(emp1, emp2));
+        when(employeeAssignmentService.autoAssignEmployee(eq(provider), eq(svc), eq(date), eq(LocalTime.of(9, 0)), any()))
+                .thenReturn(emp1);
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(eq(provider), eq(date), any(Employee.class)))
-                .thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
         when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
-        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
-        when(appointmentRepository.findByProviderAndDateBetween(eq(provider), any(), any())).thenReturn(List.of());
         when(appointmentRepository.existsOverlappingEmployeeSlot(any(), any(), any(), any(), any())).thenReturn(false);
-        lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
-                .thenReturn(List.of());
-
-        EmployeeAvailabilityConfig avail = new EmployeeAvailabilityConfig();
-        avail.setDayOfWeek(date.getDayOfWeek().getValue());
-        avail.setActive(true);
-        avail.setStartTime(LocalTime.of(9, 0));
-        avail.setEndTime(LocalTime.of(12, 0));
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(any())).thenReturn(List.of(avail));
-
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
@@ -190,7 +174,7 @@ class AppointmentServiceProviderTest {
         verify(appointmentRepository).save(captor.capture());
         Appointment saved = captor.getValue();
 
-        assertNotNull(saved.getEmployee(), "AS-13: debe asignar automáticamente un empleado");
+        assertSame(emp1, saved.getEmployee(), "AS-13: usa el empleado auto-asignado");
         assertSame(svc, saved.getCatalogService());
         assertEquals(LocalTime.of(9, 0), saved.getStartTime());
     }
