@@ -1,6 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
@@ -16,7 +15,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -66,7 +64,6 @@ public class AppointmentService {
     // Cuando se hagan TIDSG1-339 y TIDSG1-344 este @Lazy se puede quitar.
     private final SlotHoldService slotHoldService;
     private final CurrentUserResolver currentUserResolver;
-    private final SlotAvailabilityService slotAvailabilityService;
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
 
@@ -85,8 +82,7 @@ public class AppointmentService {
             NotificationService notificationService,
             TelegramNotificationService telegramNotificationService,
             @Lazy SlotHoldService slotHoldService,
-            CurrentUserResolver currentUserResolver,
-            SlotAvailabilityService slotAvailabilityService) {
+            CurrentUserResolver currentUserResolver) {
         this.appointmentRepository = appointmentRepository;
         this.blockRepository = blockRepository;
         this.catalogServiceRepository = catalogServiceRepository;
@@ -102,7 +98,6 @@ public class AppointmentService {
         this.telegramNotificationService = telegramNotificationService;
         this.slotHoldService = slotHoldService;
         this.currentUserResolver = currentUserResolver;
-        this.slotAvailabilityService = slotAvailabilityService;
     }
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
@@ -316,19 +311,6 @@ public class AppointmentService {
                 .filter(b -> b.getEmployee() == null
                         || (employee != null && b.getEmployee().getId().equals(employee.getId())))
                 .toList();
-    }
-
-    public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date, Long employeeId) {
-        return slotAvailabilityService.getAvailableSlotsForProvider(provider, catalogServiceId, date, employeeId);
-    }
-
-    public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date,
-            Long employeeId, String excludeHoldToken) {
-        return slotAvailabilityService.getAvailableSlotsForProvider(provider, catalogServiceId, date, employeeId, excludeHoldToken);
-    }
-
-    public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
-        return slotAvailabilityService.getAvailableSlots(catalogServiceId, date, employeeId);
     }
 
     public Appointment getById(Long id) {

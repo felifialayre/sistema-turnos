@@ -81,7 +81,7 @@ class AppointmentServiceHoldTest {
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
                 new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService,
-                currentUserResolver, slotAvailabilityService);
+                currentUserResolver);
 
         // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
@@ -147,7 +147,7 @@ class AppointmentServiceHoldTest {
         when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
                 .thenReturn(List.of(hold("other", LocalTime.of(10, 0), LocalTime.of(10, 30))));
 
-        List<String> slots = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L);
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 100L);
 
         assertTrue(slots.contains("09:00"));
         assertFalse(slots.contains("10:00"), "A held slot must not be offered to other clients");
@@ -158,7 +158,7 @@ class AppointmentServiceHoldTest {
         when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
                 .thenReturn(List.of(hold("mine", LocalTime.of(10, 0), LocalTime.of(10, 30))));
 
-        List<String> slots = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L, "mine");
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 100L, "mine");
 
         assertTrue(slots.contains("10:00"), "The client's own held slot stays selectable when going back");
     }
