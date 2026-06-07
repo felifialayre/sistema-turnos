@@ -1,7 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
@@ -69,10 +69,7 @@ public class AppointmentManualCreationTest {
 
 
     @Mock
-    private BlockedDayRepository blockedDayRepository;
-
-    @Mock
-    private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    private BlockRepository blockRepository;
 
     @Mock
     private SlotHoldRepository slotHoldRepository;
@@ -155,8 +152,8 @@ public class AppointmentManualCreationTest {
         when(appointmentRepository.existsOverlappingEmployeeSlot(
                 eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
         )).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
             Appointment saved = invocation.getArgument(0);
@@ -205,8 +202,8 @@ public class AppointmentManualCreationTest {
         when(appointmentRepository.existsOverlappingEmployeeSlot(
                 eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
         )).thenReturn(true);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 

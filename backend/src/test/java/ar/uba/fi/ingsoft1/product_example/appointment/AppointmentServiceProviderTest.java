@@ -1,8 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRange;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -61,8 +60,7 @@ import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 class AppointmentServiceProviderTest {
 
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private BlockedDayRepository blockedDayRepository;
-    @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    @Mock private BlockRepository blockRepository;
     @Mock private CatalogServiceRepository catalogServiceRepository;
     @Mock private ScheduleConfigRepository scheduleConfigRepository;
     @Mock private UserRepository userRepository;
@@ -154,7 +152,7 @@ class AppointmentServiceProviderTest {
         mockOpenSchedule(svc, date);
         lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
                 .thenReturn(List.of());
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)).thenReturn(true);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(true);
         lenient().when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
 
         List<String> result = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null);
@@ -174,8 +172,8 @@ class AppointmentServiceProviderTest {
         emp.setAssignedServices(Set.of(svc));
 
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, emp)).thenReturn(true);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp)).thenReturn(true);
 
         // mock de availabilityRepository para que no falle antes del blocked check
         EmployeeAvailabilityConfig avail = new EmployeeAvailabilityConfig();
@@ -198,18 +196,18 @@ class AppointmentServiceProviderTest {
         CatalogService svc = mockService(10L, 30);
         mockOpenSchedule(svc, date); // 09:00 - 12:00
 
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
                 .thenReturn(List.of());
 
-        BlockedTimeRange btr = new BlockedTimeRange();
+        Block btr = new Block();
         btr.setProvider(provider);
         btr.setDate(date);
         btr.setStartTime(LocalTime.of(10, 0));
         btr.setEndTime(LocalTime.of(11, 0));
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(btr));
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(btr));
 
         List<String> result = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null);
 
@@ -227,8 +225,8 @@ class AppointmentServiceProviderTest {
         CatalogService svc = mockService(10L, 30);
         mockOpenSchedule(svc, date);
 
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
         lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
                 .thenReturn(List.of());
@@ -268,10 +266,10 @@ class AppointmentServiceProviderTest {
 
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true))
                 .thenReturn(List.of(emp1, emp2));
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(eq(provider), eq(date), any(Employee.class)))
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(eq(provider), eq(date), any(Employee.class)))
                 .thenReturn(false);
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(appointmentRepository.findByProviderAndDateBetween(eq(provider), any(), any())).thenReturn(List.of());
         when(appointmentRepository.existsOverlappingEmployeeSlot(any(), any(), any(), any(), any())).thenReturn(false);
@@ -323,9 +321,9 @@ class AppointmentServiceProviderTest {
         avail.setEndTime(LocalTime.of(12, 0));
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp)).thenReturn(List.of(avail));
 
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, emp)).thenReturn(false);
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp)).thenReturn(false);
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(appointmentRepository.existsOverlappingEmployeeSlot(provider, emp, date,
                 LocalTime.of(9, 0), LocalTime.of(9, 30))).thenReturn(false);
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));

@@ -3,8 +3,8 @@ import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -57,8 +57,7 @@ import ar.uba.fi.ingsoft1.product_example.user.UserRole;
 class LocalHoursGateTest {
 
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private BlockedDayRepository blockedDayRepository;
-    @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    @Mock private BlockRepository blockRepository;
     @Mock private CatalogServiceRepository catalogServiceRepository;
     @Mock private ScheduleConfigRepository scheduleConfigRepository;
     @Mock private UserRepository userRepository;
@@ -195,9 +194,9 @@ class LocalHoursGateTest {
                 .thenReturn(java.util.List.of());
         lenient().when(appointmentRepository.findByProviderAndDate(provider, date))
                 .thenReturn(java.util.List.of());
-        lenient().when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date))
+        lenient().when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date))
                 .thenReturn(false);
-        lenient().when(blockedTimeRangeRepository.findByProviderAndDate(provider, date))
+        lenient().when(blockRepository.findByProviderAndDate(provider, date))
                 .thenReturn(java.util.List.of());
         lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(
                 org.mockito.ArgumentMatchers.eq(provider),

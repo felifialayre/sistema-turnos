@@ -1,7 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -55,8 +55,7 @@ class AppointmentServiceHoldTest {
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private ScheduleConfigRepository scheduleConfigRepository;
     @Mock private UserRepository userRepository;
-    @Mock private BlockedDayRepository blockedDayRepository;
-    @Mock private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    @Mock private BlockRepository blockRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private SlotHoldService slotHoldService;
     @Mock private CurrentUserResolver currentUserResolver;
@@ -72,7 +71,7 @@ class AppointmentServiceHoldTest {
     @BeforeEach
     void setUp() {
         appointmentService = new AppointmentService(
-                appointmentRepository, blockedDayRepository, blockedTimeRangeRepository,
+                appointmentRepository, blockRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
                 new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService,
