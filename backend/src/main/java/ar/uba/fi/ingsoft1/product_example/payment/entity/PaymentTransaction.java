@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.payment;
+package ar.uba.fi.ingsoft1.product_example.payment.model;
 
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -29,11 +29,9 @@ public class PaymentTransaction {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
-    /** APPROVED | REJECTED_INSUFFICIENT_FUNDS | REJECTED_OTHER | REJECTED_CARD */
     @Column(nullable = false, length = 40)
     private String status;
 
-    /** APRO | OTHE | FUND | WALLET */
     @Column(length = 10)
     private String simulatedCard;
 

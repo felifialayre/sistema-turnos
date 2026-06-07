@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.payment.dto;
 
-import ar.uba.fi.ingsoft1.product_example.payment.PaymentTransaction;
+import ar.uba.fi.ingsoft1.product_example.payment.model.PaymentTransaction;
 import java.math.BigDecimal;
 
 public record MockPaymentResponseDTO(

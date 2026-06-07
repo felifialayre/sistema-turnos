@@ -25,8 +25,8 @@ import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.core.dto.UserCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.TokenDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.token.RefreshTokenService;
-import ar.uba.fi.ingsoft1.product_example.payment.WalletRepository;
-import ar.uba.fi.ingsoft1.product_example.payment.Wallet;
+import ar.uba.fi.ingsoft1.product_example.payment.repository.WalletRepository;
+import ar.uba.fi.ingsoft1.product_example.payment.model.Wallet;
 
 @Service
 @Transactional(noRollbackFor = ResponseStatusException.class)

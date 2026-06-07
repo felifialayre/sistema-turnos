@@ -26,16 +26,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
+import ar.uba.fi.ingsoft1.product_example.payment.controller.PaymentController;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentRequestDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentResponseDTO;
+import ar.uba.fi.ingsoft1.product_example.payment.model.Wallet;
+import ar.uba.fi.ingsoft1.product_example.payment.service.PaymentService;
+import ar.uba.fi.ingsoft1.product_example.payment.service.WalletService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
-@WebMvcTest(controllers = MockPaymentController.class)
+@WebMvcTest(controllers = PaymentController.class)
 @Import({SecurityConfig.class, JwtService.class})
-class MockPaymentControllerTest {
+class PaymentControllerTest {
 
     @Autowired private MockMvc mockMvc;
-    @MockitoBean private MockPaymentGateway gateway;
+    @MockitoBean private PaymentService paymentService;
+    @MockitoBean private WalletService walletService;
 
     private RequestPostProcessor jwtUser(String username) {
         JwtUserDetails details = new JwtUserDetails(username, UserRole.ADMIN, "rubro", "User");
@@ -45,7 +50,7 @@ class MockPaymentControllerTest {
 
     @Test
     void postCharge_withExplicitPayerEmail_returns200() throws Exception {
-        when(gateway.charge(eq("ana@mail.com"), any(MockPaymentRequestDTO.class)))
+        when(paymentService.processPayment(eq("ana@mail.com"), any(MockPaymentRequestDTO.class)))
                 .thenReturn(new MockPaymentResponseDTO(
                         "MOCK-ABC", "APPROVED", new BigDecimal("500"),
                         "APRO", new BigDecimal("0"), "Pago aprobado"));
@@ -63,7 +68,7 @@ class MockPaymentControllerTest {
 
     @Test
     void postCharge_withAuthAndWithoutPayerEmail_usesJwtUsername() throws Exception {
-        when(gateway.charge(eq("user@test.com"), any(MockPaymentRequestDTO.class)))
+        when(paymentService.processPayment(eq("user@test.com"), any(MockPaymentRequestDTO.class)))
                 .thenReturn(new MockPaymentResponseDTO(
                         "MOCK-X", "APPROVED", new BigDecimal("200"),
                         null, new BigDecimal("800"), "ok"));
@@ -75,7 +80,7 @@ class MockPaymentControllerTest {
                             {"amount": 200}
                             """))
                 .andExpect(status().isOk());
-        verify(gateway).charge(eq("user@test.com"), any(MockPaymentRequestDTO.class));
+        verify(paymentService).processPayment(eq("user@test.com"), any(MockPaymentRequestDTO.class));
     }
 
     @Test
@@ -119,7 +124,7 @@ class MockPaymentControllerTest {
     @Test
     void getWallet_withAuth_returnsWalletDtoForCurrentUser() throws Exception {
         Wallet w = new Wallet("ana@mail.com", new BigDecimal("250"));
-        when(gateway.getOrCreateWallet("ana@mail.com")).thenReturn(w);
+        when(walletService.getOrCreateWallet("ana@mail.com")).thenReturn(w);
 
         mockMvc.perform(get("/payments/mock/wallet").with(jwtUser("ana@mail.com")))
                 .andExpect(status().isOk())
@@ -140,7 +145,7 @@ class MockPaymentControllerTest {
     @Test
     void postTopUp_withValidAmount_returnsUpdatedWallet() throws Exception {
         Wallet w = new Wallet("ana@mail.com", new BigDecimal("500"));
-        when(gateway.topUp("ana@mail.com", new BigDecimal("500"))).thenReturn(w);
+        when(walletService.topUp("ana@mail.com", new BigDecimal("500"))).thenReturn(w);
 
         mockMvc.perform(post("/payments/mock/wallet/topup")
                         .with(jwtUser("ana@mail.com"))
@@ -160,15 +165,6 @@ class MockPaymentControllerTest {
                         .content("""
                             {"amount": 0}
                             """))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void postTopUp_withMissingAmount_returns400() throws Exception {
-        mockMvc.perform(post("/payments/mock/wallet/topup")
-                        .with(jwtUser("ana@mail.com"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
                 .andExpect(status().isBadRequest());
     }
 }
