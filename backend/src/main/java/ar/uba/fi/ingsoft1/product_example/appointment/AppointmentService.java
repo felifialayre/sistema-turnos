@@ -213,7 +213,7 @@ public class AppointmentService {
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
 
-        boolean overlapsBlockedRange = findApplicablePartialBlocks(provider, dto.date(), employee).stream()
+        boolean overlapsBlockedRange = Block.applicablePartial(blockRepository.findByProviderAndDate(provider, dto.date()), employee).stream()
                 .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(dto.startTime()));
         if (overlapsBlockedRange) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -304,15 +304,6 @@ public class AppointmentService {
     }
 
 
-    private List<Block> findApplicablePartialBlocks(User provider, LocalDate date, Employee employee) {
-        return blockRepository.findByProviderAndDate(provider, date)
-                .stream()
-                .filter(b -> !b.isFullDay())
-                .filter(b -> b.getEmployee() == null
-                        || (employee != null && b.getEmployee().getId().equals(employee.getId())))
-                .toList();
-    }
-
     public Appointment getById(Long id) {
         return appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -383,16 +374,6 @@ public class AppointmentService {
         return AppointmentDTO.from(appointmentRepository.save(a));
     }
 
-    private boolean overlapsEmployeeBreak(EmployeeAvailabilityConfig empConfig, LocalTime startTime, int durationMinutes) {
-        if (!Boolean.TRUE.equals(empConfig.getHasBreak())
-                || empConfig.getBreakStartTime() == null
-                || empConfig.getBreakEndTime() == null) {
-            return false;
-        }
-        LocalTime endTime = startTime.plusMinutes(durationMinutes);
-        return startTime.isBefore(empConfig.getBreakEndTime()) && endTime.isAfter(empConfig.getBreakStartTime());
-    }
-
     private Employee autoAssignEmployee(User provider, CatalogService service, LocalDate date, LocalTime startTime,
             LocalTime endTime) {
         int dayOfWeek = date.getDayOfWeek().getValue();
@@ -439,7 +420,7 @@ public class AppointmentService {
             if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime()))
                 continue;
 
-            boolean blockedByRange = findApplicablePartialBlocks(provider, date, candidate).stream()
+            boolean blockedByRange = Block.applicablePartial(blockRepository.findByProviderAndDate(provider, date), candidate).stream()
                     .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(startTime));
             if (blockedByRange)
                 continue;
@@ -504,7 +485,7 @@ public class AppointmentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot is outside the employee availability.");
         }
 
-        if (overlapsEmployeeBreak(config, startTime, durationMinutes)) {
+        if (config.overlapsBreak(startTime, durationMinutes)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot overlaps the employee's lunch break.");
         }
     }

@@ -66,15 +66,6 @@ public class SlotAvailabilityService {
         this.currentUserResolver = currentUserResolver;
     }
 
-    public List<Block> findApplicablePartialBlocks(User provider, LocalDate date, Employee employee) {
-        return blockRepository.findByProviderAndDate(provider, date)
-                .stream()
-                .filter(b -> !b.isFullDay())
-                .filter(b -> b.getEmployee() == null
-                        || (employee != null && b.getEmployee().getId().equals(employee.getId())))
-                .toList();
-    }
-
     public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date, Long employeeId) {
         return getAvailableSlotsForProvider(provider, catalogServiceId, date, employeeId, null);
     }
@@ -175,7 +166,7 @@ public class SlotAvailabilityService {
                     .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
                     .toList();
 
-            List<Block> blockedRanges = findApplicablePartialBlocks(provider, date, employee);
+            List<Block> blockedRanges = Block.applicablePartial(blockRepository.findByProviderAndDate(provider, date), employee);
             List<SlotHold> employeeHolds = slotHoldService.filterHoldsByEmployee(activeHolds, employeeId);
 
             return filterPastSlots(slots.stream().filter(slot -> {
@@ -276,7 +267,7 @@ public class SlotAvailabilityService {
                         return false;
                     if (slotStart < toMinutes(empConfig.getStartTime()) || slotEnd > toMinutes(empConfig.getEndTime()))
                         return false;
-                    if (overlapsEmployeeBreak(empConfig, LocalTime.parse(slot), duration))
+                    if (empConfig.overlapsBreak(LocalTime.parse(slot), duration))
                         return false;
                     boolean clashesAppt = allExisting.stream()
                             .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(candidate.getId()))
@@ -331,17 +322,8 @@ public class SlotAvailabilityService {
 
     private List<String> filterEmployeeBreak(List<String> slots, EmployeeAvailabilityConfig empConfig, int durationMinutes) {
         return slots.stream()
-                .filter(slot -> !overlapsEmployeeBreak(empConfig, LocalTime.parse(slot), durationMinutes))
+                .filter(slot -> !empConfig.overlapsBreak(LocalTime.parse(slot), durationMinutes))
                 .toList();
     }
 
-    public boolean overlapsEmployeeBreak(EmployeeAvailabilityConfig empConfig, LocalTime startTime, int durationMinutes) {
-        if (!Boolean.TRUE.equals(empConfig.getHasBreak())
-                || empConfig.getBreakStartTime() == null
-                || empConfig.getBreakEndTime() == null) {
-            return false;
-        }
-        LocalTime endTime = startTime.plusMinutes(durationMinutes);
-        return startTime.isBefore(empConfig.getBreakEndTime()) && endTime.isAfter(empConfig.getBreakStartTime());
-    }
 }
