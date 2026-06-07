@@ -5,7 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.Clien
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
