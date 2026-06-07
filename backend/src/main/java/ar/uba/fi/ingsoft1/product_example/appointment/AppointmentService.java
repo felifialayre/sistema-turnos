@@ -1,10 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockTimeRangeCreateDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRange;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -51,8 +48,7 @@ import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
-    private final BlockedDayRepository blockedDayRepository;
-    private final BlockedTimeRangeRepository blockedTimeRangeRepository;
+    private final BlockRepository blockRepository;
     private final CatalogServiceRepository catalogServiceRepository;
     private final ScheduleConfigRepository scheduleConfigRepository;
     private final UserRepository userRepository;
@@ -74,8 +70,7 @@ public class AppointmentService {
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
-            BlockedDayRepository blockedDayRepository,
-            BlockedTimeRangeRepository blockedTimeRangeRepository,
+            BlockRepository blockRepository,
             CatalogServiceRepository catalogServiceRepository,
             ScheduleConfigRepository scheduleConfigRepository,
             UserRepository userRepository,
@@ -90,8 +85,7 @@ public class AppointmentService {
             @Lazy SlotHoldService slotHoldService,
             CurrentUserResolver currentUserResolver) {
         this.appointmentRepository = appointmentRepository;
-        this.blockedDayRepository = blockedDayRepository;
-        this.blockedTimeRangeRepository = blockedTimeRangeRepository;
+        this.blockRepository = blockRepository;
         this.catalogServiceRepository = catalogServiceRepository;
         this.scheduleConfigRepository = scheduleConfigRepository;
         this.userRepository = userRepository;
@@ -210,9 +204,9 @@ public class AppointmentService {
             }
         }
 
-        boolean dayBlocked = blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, dto.date())
+        boolean dayBlocked = blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, dto.date())
                 || (employee != null
-                        && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), employee));
+                        && blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, dto.date(), employee));
         if (dayBlocked) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "This day is blocked and cannot receive new appointments.");
@@ -220,7 +214,7 @@ public class AppointmentService {
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
 
-        boolean overlapsBlockedRange = findApplicableTimeRanges(provider, dto.date(), employee).stream()
+        boolean overlapsBlockedRange = findApplicablePartialBlocks(provider, dto.date(), employee).stream()
                 .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(dto.startTime()));
         if (overlapsBlockedRange) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -311,87 +305,10 @@ public class AppointmentService {
     }
 
 
-    @Transactional
-    public BlockedTimeRangeDTO createBlockedTimeRange(BlockTimeRangeCreateDTO dto) {
-        User provider = currentUserResolver.get();
-
-        if (!dto.endTime().isAfter(dto.startTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time.");
-        }
-
-        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
-        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
-        if (dto.date().isBefore(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block past dates.");
-        }
-        if (dto.date().isEqual(today) && !dto.startTime().isAfter(ZonedDateTime.now(zone).toLocalTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block a past time range.");
-        }
-
-        Employee targetEmployee = null;
-        if (dto.employeeId() != null) {
-            targetEmployee = employeeRepository.findById(dto.employeeId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
-            if (!targetEmployee.getUser().getId().equals(provider.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
-            }
-        }
-
-        boolean dayBlockGlobal = blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, dto.date());
-        boolean dayBlockEmployee = targetEmployee != null
-                && blockedDayRepository.existsByProviderAndDateAndEmployee(provider, dto.date(), targetEmployee);
-        if (dayBlockGlobal || dayBlockEmployee) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ya existe un bloqueo de día completo para este destinatario. Quitalo antes de agregar un rango.");
-        }
-
-        final Employee scope = targetEmployee;
-        boolean overlapsExisting = blockedTimeRangeRepository.findByProviderAndDate(provider, dto.date()).stream()
-                .filter(b -> {
-                    if (scope == null)
-                        return b.getEmployee() == null;
-                    return b.getEmployee() != null && b.getEmployee().getId().equals(scope.getId());
-                })
-                .anyMatch(b -> b.getStartTime().isBefore(dto.endTime()) && b.getEndTime().isAfter(dto.startTime()));
-        if (overlapsExisting) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ya existe un bloqueo que se solapa con este horario para el mismo destinatario.");
-        }
-
-        BlockedTimeRange saved = blockedTimeRangeRepository.save(
-                new BlockedTimeRange(provider, targetEmployee, dto.date(), dto.startTime(), dto.endTime(),
-                        dto.reason()));
-        return BlockedTimeRangeDTO.from(saved);
-    }
-
-    @Transactional
-    public void deleteBlockedTimeRange(Long id) {
-        User provider = currentUserResolver.get();
-        BlockedTimeRange range = blockedTimeRangeRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Blocked time range not found."));
-        if (!range.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "You can only delete your own blocked time ranges.");
-        }
-        blockedTimeRangeRepository.delete(range);
-    }
-
-    public List<BlockedTimeRangeDTO> getBlockedTimeRangesInRange(LocalDate from, LocalDate to, Long employeeId) {
-        User provider = currentUserResolver.get();
-        return blockedTimeRangeRepository.findByProviderAndDateBetween(provider, from, to)
+    private List<Block> findApplicablePartialBlocks(User provider, LocalDate date, Employee employee) {
+        return blockRepository.findByProviderAndDate(provider, date)
                 .stream()
-                .filter(b -> {
-                    if (employeeId == null)
-                        return true;
-                    return b.getEmployee() == null || b.getEmployee().getId().equals(employeeId);
-                })
-                .map(BlockedTimeRangeDTO::from)
-                .toList();
-    }
-
-    private List<BlockedTimeRange> findApplicableTimeRanges(User provider, LocalDate date, Employee employee) {
-        return blockedTimeRangeRepository.findByProviderAndDate(provider, date)
-                .stream()
+                .filter(b -> !b.isFullDay())
                 .filter(b -> b.getEmployee() == null
                         || (employee != null && b.getEmployee().getId().equals(employee.getId())))
                 .toList();
@@ -483,8 +400,8 @@ public class AppointmentService {
             if (empConfig == null)
                 return List.of();
 
-            if (blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)
-                    || blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, employee)) {
+            if (blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)
+                    || blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, employee)) {
                 return List.of();
             }
 
@@ -505,7 +422,7 @@ public class AppointmentService {
                     .filter(a -> a.getEmployee() != null && a.getEmployee().getId().equals(employeeId))
                     .toList();
 
-            List<BlockedTimeRange> blockedRanges = findApplicableTimeRanges(provider, date, employee);
+            List<Block> blockedRanges = findApplicablePartialBlocks(provider, date, employee);
             List<SlotHold> employeeHolds = slotHoldService.filterHoldsByEmployee(activeHolds, employeeId);
 
             return filterPastSlots(slots.stream().filter(slot -> {
@@ -529,23 +446,25 @@ public class AppointmentService {
             }).toList(), date);
 
         } else {
-            if (blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, date)) {
+            if (blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)) {
                 return List.of();
             }
 
             List<Employee> activeEmployees = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true);
             List<Employee> candidates = activeEmployees.stream()
                     .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
-                    .filter(e -> !blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, e))
+                    .filter(e -> !blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, e))
                     .toList();
 
-            List<BlockedTimeRange> allRanges = blockedTimeRangeRepository.findByProviderAndDate(provider, date);
+            List<Block> allRanges = blockRepository.findByProviderAndDate(provider, date).stream()
+                    .filter(b -> !b.isFullDay())
+                    .toList();
 
             if (candidates.isEmpty()) {
                 if (!activeEmployees.isEmpty())
                     return List.of();
 
-                List<BlockedTimeRange> globalRanges = allRanges.stream()
+                List<Block> globalRanges = allRanges.stream()
                         .filter(b -> b.getEmployee() == null)
                         .toList();
                 List<SlotHold> globalHolds = slotHoldService.filterHoldsByEmployee(activeHolds, null);
@@ -750,7 +669,7 @@ public class AppointmentService {
         List<Employee> candidates = employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)
                 .stream()
                 .filter(e -> e.getAssignedServices().stream().anyMatch(s -> s.getId().equals(service.getId())))
-                .filter(e -> !blockedDayRepository.existsByProviderAndDateAndEmployee(provider, date, e))
+                .filter(e -> !blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, e))
                 .sorted(Comparator
                         .comparingLong((Employee e) ->
                                 allThatWeek.stream()
@@ -781,7 +700,7 @@ public class AppointmentService {
             if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime()))
                 continue;
 
-            boolean blockedByRange = findApplicableTimeRanges(provider, date, candidate).stream()
+            boolean blockedByRange = findApplicablePartialBlocks(provider, date, candidate).stream()
                     .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(startTime));
             if (blockedByRange)
                 continue;

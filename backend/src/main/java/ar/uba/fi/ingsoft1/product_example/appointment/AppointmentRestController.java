@@ -1,11 +1,9 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockDayDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockDayPreviewDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockDayResultDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayDetailDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.day.BlockedDayService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockTimeRangeCreateDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.timerange.BlockedTimeRangeDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
 import java.time.LocalDate;
@@ -38,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 class AppointmentRestController {
 
     private final AppointmentService appointmentService;
-    private final BlockedDayService blockedDayService;
+    private final BlockingService blockingService;
 
     @PostMapping(produces = "application/json")
     @Operation(summary = "Create a manual appointment for a walk-in client")
@@ -61,21 +59,36 @@ class AppointmentRestController {
         return ResponseEntity.ok(appointmentService.getAppointmentsByRange(from, to));
     }
 
-    @GetMapping("/blocked-days")
-    @Operation(summary = "Get blocked days within a date range")
-    ResponseEntity<List<String>> getBlockedDays(
+    @GetMapping("/blocks")
+    @Operation(summary = "List blocks (full-day and time ranges) within a date range")
+    ResponseEntity<List<BlockDTO>> getBlocks(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long employeeId) {
-        return ResponseEntity.ok(blockedDayService.getBlockedDaysInRange(from, to, employeeId));
+        return ResponseEntity.ok(blockingService.getBlocksInRange(from, to, employeeId));
     }
 
-    @GetMapping("/blocked-days/details")
-    @Operation(summary = "Get blocked days with employee detail within a date range")
-    ResponseEntity<List<BlockedDayDetailDTO>> getBlockedDayDetails(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(blockedDayService.getBlockedDayDetailsInRange(from, to));
+    @GetMapping("/blocks/preview")
+    @Operation(summary = "Preview the impact of blocking a day before confirming")
+    ResponseEntity<BlockPreviewDTO> previewBlock(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long employeeId) {
+        return ResponseEntity.ok(blockingService.previewBlock(date, employeeId));
+    }
+
+    @PostMapping("/blocks")
+    @Operation(summary = "Create a block (full-day when no time range is sent, optionally cancelling appointments)")
+    ResponseEntity<BlockResultDTO> createBlock(
+            @Valid @RequestBody BlockCreateDTO dto,
+            @RequestParam(defaultValue = "false") boolean cancelExisting) {
+        return ResponseEntity.ok(blockingService.createBlock(dto, cancelExisting));
+    }
+
+    @DeleteMapping("/blocks/{id}")
+    @Operation(summary = "Delete a block by id")
+    ResponseEntity<Void> deleteBlock(@PathVariable Long id) {
+        blockingService.deleteBlock(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/available-slots")
@@ -95,52 +108,6 @@ class AppointmentRestController {
         
         boolean notified = appointmentService.cancelAppointment(id, notifyClient);
         return ResponseEntity.ok(java.util.Map.of("notified", notified));
-    }
-
-    @GetMapping("/block-day/preview")
-    public ResponseEntity<BlockDayPreviewDTO> previewBlockDay(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Long employeeId) {
-        return ResponseEntity.ok(blockedDayService.previewBlockDay(date, employeeId));
-    }
-
-    @PostMapping("/block-day")
-    @Operation(summary = "Block a day and optionally cancel existing appointments")
-    ResponseEntity<BlockDayResultDTO> blockDay(
-            @Valid @RequestBody BlockDayDTO dto,
-            @RequestParam(defaultValue = "false") boolean cancelExisting) {
-        return ResponseEntity.ok(blockedDayService.blockDay(dto, cancelExisting));
-    }
-
-    @DeleteMapping("/block-day")
-    @Operation(summary = "Unblock a previously blocked day")
-    ResponseEntity<Void> unblockDay(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Long employeeId) {
-        blockedDayService.unblockDay(date, employeeId);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/block-time-range")
-    @Operation(summary = "Block a time range within a day")
-    ResponseEntity<BlockedTimeRangeDTO> blockTimeRange(@Valid @RequestBody BlockTimeRangeCreateDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createBlockedTimeRange(dto));
-    }
-
-    @DeleteMapping("/block-time-range/{id}")
-    @Operation(summary = "Delete a previously blocked time range")
-    ResponseEntity<Void> deleteTimeRange(@PathVariable Long id) {
-        appointmentService.deleteBlockedTimeRange(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/block-time-range")
-    @Operation(summary = "List blocked time ranges within a date range")
-    ResponseEntity<List<BlockedTimeRangeDTO>> getBlockedTimeRanges(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) Long employeeId) {
-        return ResponseEntity.ok(appointmentService.getBlockedTimeRangesInRange(from, to, employeeId));
     }
 
     @PatchMapping("/{id}/payment")
