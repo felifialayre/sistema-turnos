@@ -1,8 +1,8 @@
 package ar.uba.fi.ingsoft1.product_example.public_booking;
 
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

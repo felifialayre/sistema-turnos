@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.notification.entity;
 
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;

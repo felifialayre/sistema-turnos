@@ -12,7 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 

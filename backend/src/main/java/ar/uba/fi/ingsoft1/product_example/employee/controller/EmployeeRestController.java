@@ -5,7 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.service.*;
 import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

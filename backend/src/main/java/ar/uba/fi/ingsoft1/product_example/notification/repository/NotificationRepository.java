@@ -1,7 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.notification.repository;
 
 import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
