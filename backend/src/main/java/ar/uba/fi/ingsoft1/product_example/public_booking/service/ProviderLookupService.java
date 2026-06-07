@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.public_booking;
+package ar.uba.fi.ingsoft1.product_example.public_booking.service;
 
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
@@ -10,11 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
-class ProviderLookupService {
+public class ProviderLookupService {
 
     private final UserRepository userRepository;
 
-    User findBySlug(String slug) {
+    public User findBySlug(String slug) {
         return userRepository.findBySlug(UserRole.ADMIN, slug).stream()
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
