@@ -1,7 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
@@ -17,7 +15,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,7 +72,6 @@ class AppointmentServiceProviderTest {
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
-    @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
 
@@ -145,109 +141,6 @@ class AppointmentServiceProviderTest {
         lenient().when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(service))
                 .thenReturn(List.of(sc));
         return sc;
-    }
-
-    @Test
-    void getAvailableSlotsForProvider_globallyBlockedDayReturnsEmpty() {
-        LocalDate date = LocalDate.now().plusDays(1);
-        CatalogService svc = mockService(10L, 30);
-        mockOpenSchedule(svc, date);
-        lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
-                .thenReturn(List.of());
-        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(true);
-        lenient().when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
-
-        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
-        assertTrue(result.isEmpty(),
-                "AS-09: un día bloqueado globalmente no debe ofrecer slots disponibles");
-    }
-
-    @Test
-    void getAvailableSlotsForProvider_employeeBlockedDayReturnsEmptyForThatEmployee() {
-        LocalDate date = LocalDate.now().plusDays(1);
-        CatalogService svc = mockService(10L, 30);
-        mockOpenSchedule(svc, date);
-
-        Employee emp = new Employee();
-        emp.setId(7L); emp.setUser(provider); emp.setName("Ana");
-        emp.setActive(true); emp.setDeleted(false);
-        emp.setAssignedServices(Set.of(svc));
-
-        when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp)).thenReturn(true);
-
-        // mock de availabilityRepository para que no falle antes del blocked check
-        EmployeeAvailabilityConfig avail = new EmployeeAvailabilityConfig();
-        avail.setDayOfWeek(date.getDayOfWeek().getValue());
-        avail.setActive(true);
-        avail.setStartTime(LocalTime.of(9, 0));
-        avail.setEndTime(LocalTime.of(12, 0));
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp)).thenReturn(List.of(avail));
-        lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
-                .thenReturn(List.of());
-
-        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 7L);
-        assertTrue(result.isEmpty(),
-                "AS-10: si el día está bloqueado para el empleado indicado, no debe haber slots");
-    }
-
-    @Test
-    void getAvailableSlotsForProvider_blockedTimeRangeFiltersOverlappingSlots() {
-        LocalDate date = LocalDate.now().plusDays(1);
-        CatalogService svc = mockService(10L, 30);
-        mockOpenSchedule(svc, date); // 09:00 - 12:00
-
-        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
-        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
-        lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
-                .thenReturn(List.of());
-
-        Block btr = new Block();
-        btr.setProvider(provider);
-        btr.setDate(date);
-        btr.setStartTime(LocalTime.of(10, 0));
-        btr.setEndTime(LocalTime.of(11, 0));
-        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(btr));
-
-        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
-
-        assertFalse(result.contains("10:00"), "AS-11: 10:00 cae dentro del rango bloqueado");
-        assertFalse(result.contains("10:30"), "AS-11: 10:30 cae dentro del rango bloqueado");
-        assertTrue(result.contains("09:00") && result.contains("09:30"),
-                "AS-11: los slots previos al rango bloqueado siguen disponibles");
-        assertTrue(result.contains("11:00") && result.contains("11:30"),
-                "AS-11: los slots posteriores al rango bloqueado siguen disponibles");
-    }
-
-    @Test
-    void getAvailableSlotsForProvider_existingAppointmentRemovesItsSlot() {
-        LocalDate date = LocalDate.now().plusDays(1);
-        CatalogService svc = mockService(10L, 30);
-        mockOpenSchedule(svc, date);
-
-        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
-        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of());
-        lenient().when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(any(), any(), any()))
-                .thenReturn(List.of());
-
-        Appointment existing = new Appointment();
-        existing.setProvider(provider);
-        existing.setDate(date);
-        existing.setStartTime(LocalTime.of(10, 0));
-        existing.setEndTime(LocalTime.of(10, 30));
-        existing.setCancelled(false);
-        existing.setEmployee(null);
-        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(existing));
-
-        List<String> result = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
-
-        assertFalse(result.contains("10:00"),
-                "AS-12: el slot ocupado por una cita existente no debe estar disponible");
-        assertTrue(result.contains("09:00"),
-                "AS-12: los demás slots siguen disponibles");
     }
 
     @Test

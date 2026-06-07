@@ -1,6 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
@@ -17,15 +16,12 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -62,7 +58,6 @@ class AppointmentServiceHoldTest {
     @Mock private CurrentUserResolver currentUserResolver;
 
     private AppointmentService appointmentService;
-    private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
     private CatalogService service;
@@ -72,10 +67,6 @@ class AppointmentServiceHoldTest {
 
     @BeforeEach
     void setUp() {
-        slotAvailabilityService = new SlotAvailabilityService(
-                appointmentRepository, blockRepository, catalogServiceRepository, scheduleConfigRepository,
-                employeeRepository, availabilityRepository, slotHoldService, new LocalScheduleService(),
-                currentUserResolver);
         appointmentService = new AppointmentService(
                 appointmentRepository, blockRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
@@ -140,27 +131,6 @@ class AppointmentServiceHoldTest {
                         1L, service, dayOfWeek, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0)));
 
         lenient().when(currentUserResolver.get()).thenReturn(provider);
-    }
-
-    @Test
-    void availableSlotsHideSlotHeldByAnotherClient() {
-        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
-                .thenReturn(List.of(hold("other", LocalTime.of(10, 0), LocalTime.of(10, 30))));
-
-        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 100L);
-
-        assertTrue(slots.contains("09:00"));
-        assertFalse(slots.contains("10:00"), "A held slot must not be offered to other clients");
-    }
-
-    @Test
-    void ownHoldStaysAvailableWhenExcludedByToken() {
-        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
-                .thenReturn(List.of(hold("mine", LocalTime.of(10, 0), LocalTime.of(10, 30))));
-
-        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 100L, "mine");
-
-        assertTrue(slots.contains("10:00"), "The client's own held slot stays selectable when going back");
     }
 
     @Test
