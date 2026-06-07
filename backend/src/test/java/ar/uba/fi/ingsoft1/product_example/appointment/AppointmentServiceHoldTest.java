@@ -77,7 +77,7 @@ class AppointmentServiceHoldTest {
                 new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService,
                 currentUserResolver);
 
-        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
+        // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
             User p = inv.getArgument(0);
             LocalDate d = inv.getArgument(1);

@@ -98,7 +98,7 @@ class AppointmentServiceProviderTest {
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
         lenient().when(currentUserResolver.get()).thenReturn(provider);
 
-        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
+        // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
             User pArg = inv.getArgument(0);
             LocalDate dateArg = inv.getArgument(1);
