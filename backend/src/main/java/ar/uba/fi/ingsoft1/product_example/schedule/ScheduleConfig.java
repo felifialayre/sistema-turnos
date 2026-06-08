@@ -14,7 +14,7 @@ import java.time.LocalTime;
 @AllArgsConstructor
 public class ScheduleConfig {
     @Id
-    @GeneratedValue
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
