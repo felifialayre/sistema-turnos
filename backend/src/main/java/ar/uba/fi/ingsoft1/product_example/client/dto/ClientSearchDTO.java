@@ -1,8 +1,8 @@
-package ar.uba.fi.ingsoft1.product_example.client;
+package ar.uba.fi.ingsoft1.product_example.client.dto;
 
 import java.util.Optional;
 
-record ClientSearchDTO(
+public record ClientSearchDTO(
         int page,
         int size,
         Optional<String> sort
