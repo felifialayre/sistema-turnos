@@ -297,6 +297,65 @@ class BlockingServiceTest {
         verify(blockRepository, never()).delete(any());
     }
 
+    @Test
+    void createFullDayBlockForEmployee_cancelsOnlyThatEmployeeAndDedupsRedundantBlock() {
+        Employee emp = employee(7L);
+        Employee other = employee(8L);
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
+
+        Appointment forEmp = appointment("Ana", LocalTime.of(10, 0), false);
+        forEmp.setEmployee(emp);
+        Appointment forOther = appointment("Bob", LocalTime.of(11, 0), false);
+        forOther.setEmployee(other);
+        when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(forEmp, forOther));
+
+        // Bloqueo redundante del mismo destinatario: debe borrarse antes de crear el nuevo.
+        Block redundant = new Block(provider, emp, futureDate, null, null, "viejo");
+        when(blockRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(redundant));
+
+        BlockResultDTO result = blockingService.createBlock(
+                new BlockCreateDTO(futureDate, null, null, "baja", 7L), true);
+
+        assertEquals(1, result.cancelled()); // sólo el turno de Ana (emp 7), no el de Bob
+        verify(appointmentRepository, times(1)).save(any());
+        verify(blockRepository).deleteAll(any());
+        verify(blockRepository).save(any(Block.class));
+    }
+
+    @Test
+    void createBlock_employeeNotFound_throws404() {
+        when(employeeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, 99L), false));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void createBlock_employeeOfAnotherProvider_throws403() {
+        User other = new User();
+        other.setId(2L);
+        Employee emp = new Employee();
+        emp.setId(7L);
+        emp.setUser(other);
+        when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, 7L), false));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    void createTimeRangeBlock_missingTimes_throws400() {
+        // startTime null pero endTime no => no es día completo => entra al rango y reclama ambos tiempos.
+        BlockCreateDTO dto = new BlockCreateDTO(futureDate, null, LocalTime.of(14, 0), "x", null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> blockingService.createBlock(dto, false));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("required"));
+    }
+
     private Appointment appointment(String clientName, LocalTime start, boolean cancelled) {
         Appointment a = new Appointment();
         a.setClientName(clientName);
