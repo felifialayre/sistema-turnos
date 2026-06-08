@@ -56,7 +56,7 @@ public class ClientQueryServiceTest {
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
 
-        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(mockProvider);
+        lenient().when(currentUserResolver.get()).thenReturn(mockProvider);
     }
 
     private Appointment appointment(String name, String lastName, String email, String phone,
@@ -244,7 +244,7 @@ public class ClientQueryServiceTest {
 
     @Test
     void userNotFoundInRepositoryReturns401() {
-        when(currentUserResolver.getCurrentUser()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        when(currentUserResolver.get()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> clientQueryService.getClients(new ClientSearchDTO(0, 1000, Optional.empty())));

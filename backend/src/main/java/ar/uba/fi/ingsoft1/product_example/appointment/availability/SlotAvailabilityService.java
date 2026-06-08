@@ -83,7 +83,7 @@ public class SlotAvailabilityService {
     }
 
     public List<String> getAvailableSlots(Long catalogServiceId, LocalDate date, Long employeeId) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));

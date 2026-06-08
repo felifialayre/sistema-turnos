@@ -67,7 +67,7 @@ class BlockingServiceTest {
         provider.setId(1L);
         provider.setUsername("prestador@test.com");
 
-        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
 
         futureDate = ZonedDateTime.now(ZONE).toLocalDate().plusDays(5);
     }

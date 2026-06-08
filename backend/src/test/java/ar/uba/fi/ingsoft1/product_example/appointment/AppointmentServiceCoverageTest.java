@@ -95,7 +95,7 @@ public class AppointmentServiceCoverageTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
-        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
 
         mockService = new CatalogService("Corte", 30, BigDecimal.valueOf(1000), provider);
         mockService.setId(10L);

@@ -80,7 +80,7 @@ class SlotAvailabilityServiceTest {
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
               + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
 
-        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
 
         // El mock de SlotHoldService usa la lógica real sobre el repositorio, para conservar la semántica de holds.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
