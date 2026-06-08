@@ -411,4 +411,212 @@ class SlotAvailabilityServiceTest {
 
         assertTrue(slots.contains("10:00"), "The client's own held slot stays selectable when going back");
     }
+
+    // ---------------------------------------------------------------------
+    // Rama de autoasignación (sin empleado puntual, varios candidatos):
+    // era el bloque grande de getAvailableSlotsInternal sin cobertura.
+    // ---------------------------------------------------------------------
+
+    private Employee buildCandidate(long id, CatalogService svc) {
+        Employee e = new Employee();
+        e.setId(id);
+        e.setUser(provider);
+        e.setName("Emp" + id);
+        e.setActive(true);
+        e.setDeleted(false);
+        e.setAssignedServices(new HashSet<>(List.of(svc)));
+        return e;
+    }
+
+    private EmployeeAvailabilityConfig availFor(Employee e, int dow, LocalTime start, LocalTime end) {
+        return new EmployeeAvailabilityConfig(null, e, dow, true, start, end, false, null, null);
+    }
+
+    @Test
+    void autoAssign_returnsSlotsWhenACandidateIsFree() {
+        LocalDate date = LocalDate.now().plusDays(3);
+        int dow = date.getDayOfWeek().getValue();
+        CatalogService svc = buildService(10L, 30);
+        mockOpenSchedule(svc, date); // 09:00 - 12:00
+
+        Employee emp1 = buildCandidate(101L, svc);
+        Employee emp2 = buildCandidate(102L, svc);
+
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp1, emp2));
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp2)).thenReturn(false);
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1))
+                .thenReturn(List.of(availFor(emp1, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
+        // emp2 sólo se consulta si emp1 no estuviera libre (cortocircuito del anyMatch).
+        lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp2))
+                .thenReturn(List.of(availFor(emp2, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
+
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
+
+        assertEquals(List.of("09:00", "09:30", "10:00", "10:30", "11:00", "11:30"), slots);
+    }
+
+    @Test
+    void autoAssign_skipsSlotsOutsideCandidateWindowAndOnBreak() {
+        LocalDate date = LocalDate.now().plusDays(3);
+        int dow = date.getDayOfWeek().getValue();
+        CatalogService svc = buildService(10L, 30);
+        mockOpenSchedule(svc, date); // 09:00 - 12:00
+
+        Employee emp1 = buildCandidate(101L, svc);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp1));
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        // Disponible 10:00-12:00 con descanso 11:00-11:30.
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1)).thenReturn(List.of(
+                new EmployeeAvailabilityConfig(null, emp1, dow, true, LocalTime.of(10, 0), LocalTime.of(12, 0),
+                        true, LocalTime.of(11, 0), LocalTime.of(11, 30))));
+
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
+
+        assertFalse(slots.contains("09:00"), "antes de la ventana del empleado");
+        assertFalse(slots.contains("09:30"), "antes de la ventana del empleado");
+        assertTrue(slots.contains("10:00"));
+        assertTrue(slots.contains("10:30"));
+        assertFalse(slots.contains("11:00"), "cae dentro del descanso del empleado");
+        assertTrue(slots.contains("11:30"));
+    }
+
+    @Test
+    void autoAssign_skipsSlotsWithCandidateAppointmentOrEmployeeBlock() {
+        LocalDate date = LocalDate.now().plusDays(3);
+        int dow = date.getDayOfWeek().getValue();
+        CatalogService svc = buildService(10L, 30);
+        mockOpenSchedule(svc, date); // 09:00 - 12:00
+
+        Employee emp1 = buildCandidate(101L, svc);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp1));
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
+
+        Appointment appt = new Appointment();
+        appt.setProvider(provider);
+        appt.setDate(date);
+        appt.setStartTime(LocalTime.of(10, 0));
+        appt.setEndTime(LocalTime.of(10, 30));
+        appt.setEmployee(emp1);
+        appt.setCancelled(false);
+        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(appt));
+
+        Block empBlock = new Block(provider, emp1, date, LocalTime.of(11, 0), LocalTime.of(11, 30), "capacitacion");
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(empBlock));
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1))
+                .thenReturn(List.of(availFor(emp1, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
+
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
+
+        assertFalse(slots.contains("10:00"), "turno existente del candidato");
+        assertFalse(slots.contains("11:00"), "bloqueo puntual del candidato");
+        assertTrue(slots.contains("09:00"));
+        assertTrue(slots.contains("11:30"));
+    }
+
+    @Test
+    void autoAssign_activeEmployeesButNoneAssignedReturnsEmpty() {
+        LocalDate date = LocalDate.now().plusDays(3);
+        CatalogService svc = buildService(10L, 30);
+        mockOpenSchedule(svc, date);
+
+        Employee other = new Employee();
+        other.setId(101L);
+        other.setUser(provider);
+        other.setName("Otro");
+        other.setActive(true);
+        other.setDeleted(false);
+        other.setAssignedServices(new HashSet<>()); // no asignado al servicio
+
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(other));
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
+
+        assertTrue(slots.isEmpty(),
+                "hay empleados activos pero ninguno asignado al servicio: no se ofrecen slots globales");
+    }
+
+    @Test
+    void autoAssign_globalBlockedRangeFiltersSlotsForAllCandidates() {
+        LocalDate date = LocalDate.now().plusDays(3);
+        int dow = date.getDayOfWeek().getValue();
+        CatalogService svc = buildService(10L, 30);
+        mockOpenSchedule(svc, date); // 09:00 - 12:00
+
+        Employee emp1 = buildCandidate(101L, svc);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp1));
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
+        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+
+        Block global = new Block(provider, null, date, LocalTime.of(10, 0), LocalTime.of(11, 0), "evento");
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(global));
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1))
+                .thenReturn(List.of(availFor(emp1, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
+
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
+
+        assertFalse(slots.contains("10:00"), "rango global bloqueado");
+        assertFalse(slots.contains("10:30"), "rango global bloqueado");
+        assertTrue(slots.contains("09:00"));
+        assertTrue(slots.contains("11:00"));
+    }
+
+    @Test
+    void autoAssign_skipsSlotHeldForCandidate() {
+        LocalDate date = LocalDate.now().plusDays(3);
+        int dow = date.getDayOfWeek().getValue();
+        CatalogService svc = buildService(10L, 30);
+        mockOpenSchedule(svc, date); // 09:00 - 12:00
+
+        Employee emp1 = buildCandidate(101L, svc);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
+        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp1));
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
+        when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
+        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1))
+                .thenReturn(List.of(availFor(emp1, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
+
+        SlotHold hold = new SlotHold(provider, emp1, svc, date, LocalTime.of(10, 0), LocalTime.of(10, 30),
+                "tok", LocalDateTime.now().plusMinutes(10), LocalDateTime.now());
+        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
+                .thenReturn(List.of(hold));
+
+        List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null);
+
+        assertFalse(slots.contains("10:00"), "slot retenido por un hold del candidato");
+        assertTrue(slots.contains("09:00"));
+    }
+
+    @Test
+    void getAvailableSlotsForProvider_serviceNotFound_throws404() {
+        when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> slotAvailabilityService.getAvailableSlotsForProvider(provider, 99L, LocalDate.now().plusDays(1), null));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    void getAvailableSlotsForProvider_serviceOfOtherProvider_throws404() {
+        User otherProvider = new User("otro@test.com", "pass", UserRole.ADMIN);
+        otherProvider.setId(2L);
+        CatalogService otherService = new CatalogService("Otro", 30, BigDecimal.TEN, otherProvider);
+        otherService.setId(20L);
+        when(catalogServiceRepository.findById(20L)).thenReturn(Optional.of(otherService));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> slotAvailabilityService.getAvailableSlotsForProvider(provider, 20L, LocalDate.now().plusDays(1), null));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
 }
