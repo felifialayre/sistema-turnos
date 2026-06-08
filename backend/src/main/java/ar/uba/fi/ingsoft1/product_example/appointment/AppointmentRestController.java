@@ -3,6 +3,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
@@ -37,6 +38,7 @@ class AppointmentRestController {
 
     private final AppointmentService appointmentService;
     private final BlockingService blockingService;
+    private final SlotAvailabilityService slotAvailabilityService;
 
     @PostMapping(produces = "application/json")
     @Operation(summary = "Create a manual appointment for a walk-in client")
@@ -97,7 +99,7 @@ class AppointmentRestController {
             @RequestParam Long serviceId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long employeeId) {
-        return ResponseEntity.ok(appointmentService.getAvailableSlots(serviceId, date, employeeId));
+        return ResponseEntity.ok(slotAvailabilityService.getAvailableSlots(serviceId, date, employeeId));
     }
 
     @DeleteMapping("/{id}")

@@ -1,5 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.booking;
-import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -28,7 +28,8 @@ public class SlotHoldService {
     private final SlotHoldRepository slotHoldRepository;
     private final CatalogServiceRepository catalogServiceRepository;
     private final EmployeeRepository employeeRepository;
-    private final AppointmentService appointmentService;
+    private final EmployeeAssignmentService employeeAssignmentService;
+    private final SlotAvailabilityService slotAvailabilityService;
 
     @Value("${app.booking.hold-minutes:5}")
     private int holdMinutes;
@@ -38,7 +39,7 @@ public class SlotHoldService {
                 .filter(s -> s.getUser().getId().equals(provider.getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
 
-        boolean stillAvailable = appointmentService
+        boolean stillAvailable = slotAvailabilityService
                 .getAvailableSlotsForProvider(provider, dto.catalogServiceId(), dto.date(), dto.employeeId())
                 .contains(dto.startTime().toString());
         if (!stillAvailable) {
@@ -47,7 +48,7 @@ public class SlotHoldService {
 
         Employee employee = dto.employeeId() != null
                 ? ownedEmployee(provider, dto.employeeId())
-                : appointmentService.resolveEmployeeForHold(provider, service, dto.date(), dto.startTime());
+                : employeeAssignmentService.resolveEmployeeForHold(provider, service, dto.date(), dto.startTime());
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
         LocalDateTime now = LocalDateTime.now();

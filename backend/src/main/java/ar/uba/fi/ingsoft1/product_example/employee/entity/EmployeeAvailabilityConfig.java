@@ -41,4 +41,12 @@ public class EmployeeAvailabilityConfig {
 
     @Column(name = "break_end_time")
     private LocalTime breakEndTime;
+
+    public boolean overlapsBreak(LocalTime slotStart, int durationMinutes) {
+        if (!Boolean.TRUE.equals(hasBreak) || breakStartTime == null || breakEndTime == null) {
+            return false;
+        }
+        LocalTime slotEnd = slotStart.plusMinutes(durationMinutes);
+        return slotStart.isBefore(breakEndTime) && slotEnd.isAfter(breakStartTime);
+    }
 }

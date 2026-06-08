@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment.blocking;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
@@ -70,5 +71,13 @@ public class Block {
             return true;
         }
         return startTime.isBefore(slotEnd) && endTime.isAfter(slotStart);
+    }
+
+    public static List<Block> applicablePartial(List<Block> blocks, Employee employee) {
+        return blocks.stream()
+                .filter(b -> !b.isFullDay())
+                .filter(b -> b.getEmployee() == null
+                        || (employee != null && b.getEmployee().getId().equals(employee.getId())))
+                .toList();
     }
 }

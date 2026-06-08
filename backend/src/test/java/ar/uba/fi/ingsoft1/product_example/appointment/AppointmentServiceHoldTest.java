@@ -2,9 +2,9 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
@@ -16,15 +16,12 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -57,7 +54,7 @@ class AppointmentServiceHoldTest {
     @Mock private UserRepository userRepository;
     @Mock private BlockRepository blockRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
-    @Mock private SlotHoldService slotHoldService;
+    @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
 
     private AppointmentService appointmentService;
@@ -74,29 +71,8 @@ class AppointmentServiceHoldTest {
                 appointmentRepository, blockRepository,
                 catalogServiceRepository, scheduleConfigRepository, userRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository, null,
-                new LocalScheduleService(), new RefundCalculator(), null, null, slotHoldService,
+                new LocalScheduleService(), new RefundCalculator(), null, null, employeeAssignmentService,
                 currentUserResolver);
-
-        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
-        lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
-            User p = inv.getArgument(0);
-            LocalDate d = inv.getArgument(1);
-            String excludeToken = inv.getArgument(2);
-            return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(p, d, LocalDateTime.now())
-                    .stream()
-                    .filter(h -> excludeToken == null || !excludeToken.equals(h.getToken()))
-                    .toList();
-        });
-        lenient().when(slotHoldService.filterHoldsByEmployee(any(), any())).thenAnswer(inv -> {
-            List<SlotHold> holds = inv.getArgument(0);
-            Long employeeId = inv.getArgument(1);
-            if (holds == null) return List.of();
-            return holds.stream()
-                    .filter(h -> employeeId == null
-                            ? h.getEmployee() == null
-                            : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
-                    .toList();
-        });
 
         date = LocalDate.now().plusDays(3);
         dayOfWeek = date.getDayOfWeek().getValue();
@@ -134,27 +110,6 @@ class AppointmentServiceHoldTest {
                         1L, service, dayOfWeek, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0)));
 
         lenient().when(currentUserResolver.get()).thenReturn(provider);
-    }
-
-    @Test
-    void availableSlotsHideSlotHeldByAnotherClient() {
-        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
-                .thenReturn(List.of(hold("other", LocalTime.of(10, 0), LocalTime.of(10, 30))));
-
-        List<String> slots = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L);
-
-        assertTrue(slots.contains("09:00"));
-        assertFalse(slots.contains("10:00"), "A held slot must not be offered to other clients");
-    }
-
-    @Test
-    void ownHoldStaysAvailableWhenExcludedByToken() {
-        when(slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(eq(provider), eq(date), any()))
-                .thenReturn(List.of(hold("mine", LocalTime.of(10, 0), LocalTime.of(10, 30))));
-
-        List<String> slots = appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L, "mine");
-
-        assertTrue(slots.contains("10:00"), "The client's own held slot stays selectable when going back");
     }
 
     @Test

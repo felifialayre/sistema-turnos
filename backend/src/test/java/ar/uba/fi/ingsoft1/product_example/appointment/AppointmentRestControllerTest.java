@@ -37,6 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
@@ -51,6 +52,8 @@ class AppointmentRestControllerTest {
     private AppointmentService appointmentService;
     @MockitoBean
     private BlockingService blockingService;
+    @MockitoBean
+    private SlotAvailabilityService slotAvailabilityService;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test
@@ -143,7 +146,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void getAvailableSlotsReturns200() throws Exception {
-        when(appointmentService.getAvailableSlots(eq(10L), eq(LocalDate.of(2025, 10, 10)), any()))
+        when(slotAvailabilityService.getAvailableSlots(eq(10L), eq(LocalDate.of(2025, 10, 10)), any()))
                 .thenReturn(List.of("10:00", "10:30"));
 
         mockMvc.perform(get("/appointments/available-slots")

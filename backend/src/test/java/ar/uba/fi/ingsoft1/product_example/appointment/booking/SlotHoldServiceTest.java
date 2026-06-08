@@ -1,5 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.booking;
-import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,7 +39,8 @@ class SlotHoldServiceTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private CatalogServiceRepository catalogServiceRepository;
     @Mock private EmployeeRepository employeeRepository;
-    @Mock private AppointmentService appointmentService;
+    @Mock private EmployeeAssignmentService employeeAssignmentService;
+    @Mock private SlotAvailabilityService slotAvailabilityService;
 
     private SlotHoldService slotHoldService;
 
@@ -52,7 +53,7 @@ class SlotHoldServiceTest {
     @BeforeEach
     void setUp() {
         slotHoldService = new SlotHoldService(
-                slotHoldRepository, catalogServiceRepository, employeeRepository, appointmentService);
+                slotHoldRepository, catalogServiceRepository, employeeRepository, employeeAssignmentService, slotAvailabilityService);
         ReflectionTestUtils.setField(slotHoldService, "holdMinutes", 10);
 
         provider = new User();
@@ -76,9 +77,9 @@ class SlotHoldServiceTest {
     void createHold_reservesAvailableSlotForTenMinutes() {
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
-        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null))
+        when(slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null))
                 .thenReturn(List.of("10:00", "10:30"));
-        when(appointmentService.resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0)))
+        when(employeeAssignmentService.resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0)))
                 .thenReturn(employee);
         when(slotHoldRepository.save(any(SlotHold.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -101,7 +102,7 @@ class SlotHoldServiceTest {
     void createHold_pinsExplicitlyChosenEmployee() {
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, 100L, date, LocalTime.of(9, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
-        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L))
+        when(slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 100L))
                 .thenReturn(List.of("09:00"));
         when(employeeRepository.findById(100L)).thenReturn(Optional.of(employee));
         when(slotHoldRepository.save(any(SlotHold.class))).thenAnswer(i -> i.getArgument(0));
@@ -109,14 +110,14 @@ class SlotHoldServiceTest {
         SlotHoldDTO result = slotHoldService.createHold(provider, dto);
 
         assertEquals(100L, result.employeeId());
-        verify(appointmentService, never()).resolveEmployeeForHold(any(), any(), any(), any());
+        verify(employeeAssignmentService, never()).resolveEmployeeForHold(any(), any(), any(), any());
     }
 
     @Test
     void createHold_rejectsSlotThatIsNoLongerAvailable() {
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
-        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null))
+        when(slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null))
                 .thenReturn(List.of("11:00"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -185,7 +186,7 @@ class SlotHoldServiceTest {
 
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, 100L, date, LocalTime.of(9, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
-        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, 100L))
+        when(slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, 100L))
                 .thenReturn(List.of("09:00"));
         when(employeeRepository.findById(100L)).thenReturn(Optional.of(foreignEmployee));
 
@@ -219,15 +220,15 @@ class SlotHoldServiceTest {
 
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
-        when(appointmentService.getAvailableSlotsForProvider(provider, 10L, date, null))
+        when(slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null))
                 .thenReturn(List.of("10:00"));
-        when(appointmentService.resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0)))
+        when(employeeAssignmentService.resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0)))
                 .thenReturn(assigned);
         when(slotHoldRepository.save(any(SlotHold.class))).thenAnswer(i -> i.getArgument(0));
 
         SlotHoldDTO result = slotHoldService.createHold(provider, dto);
         assertEquals(55L, result.employeeId());
-        verify(appointmentService).resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0));
+        verify(employeeAssignmentService).resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0));
     }
 
 

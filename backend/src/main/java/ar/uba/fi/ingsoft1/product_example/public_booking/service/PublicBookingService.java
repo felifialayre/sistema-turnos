@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.public_booking.service;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -21,13 +22,14 @@ public class PublicBookingService {
 
     private final ProviderLookupService providerLookupService;
     private final AppointmentService appointmentService;
+    private final SlotAvailabilityService slotAvailabilityService;
     private final SlotHoldService slotHoldService;
     private final PublicBookingSecurityHelper securityUtil;
 
     @Transactional(readOnly = true)
     public List<String> getAvailableSlots(String slug, Long serviceId, LocalDate date, Long employeeId, String holdToken) {
         User provider = providerLookupService.findBySlug(slug);
-        return appointmentService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId, holdToken);
+        return slotAvailabilityService.getAvailableSlotsForProvider(provider, serviceId, date, employeeId, holdToken);
     }
 
     @Transactional

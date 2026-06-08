@@ -54,7 +54,7 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
  * Los tests unitarios del helper en sí viven en {@link LocalScheduleServiceTest}.
  */
 @ExtendWith(MockitoExtension.class)
-class LocalHoursGateTest {
+class LocalHoursFilterTest {
 
     @Mock private AppointmentRepository appointmentRepository;
     @Mock private BlockRepository blockRepository;
@@ -75,6 +75,7 @@ class LocalHoursGateTest {
     @Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
     // Apuntamos siempre al próximo LUNES/SÁBADO en el futuro: con fechas hardcoded los tests
@@ -100,7 +101,7 @@ class LocalHoursGateTest {
                 .thenReturn(Optional.of(provider));
         lenient().when(currentUserResolver.get()).thenReturn(provider);
 
-        // Delego en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
+        // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
             User pArg = inv.getArgument(0);
             LocalDate dateArg = inv.getArgument(1);
@@ -215,7 +216,7 @@ class LocalHoursGateTest {
                 .thenReturn(java.util.List.of(buildSchedule(svc, 6, LocalTime.of(9, 0), LocalTime.of(18, 0))));
         stubEmptyEnvironment(svc, SABADO);
 
-        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+        java.util.List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(
                 provider, 10L, SABADO, null, null);
         assertTrue(slots.isEmpty(), "esperaba lista vacía, fue: " + slots);
     }
@@ -230,7 +231,7 @@ class LocalHoursGateTest {
                 .thenReturn(java.util.List.of(buildSchedule(svc, 1, LocalTime.of(9, 0), LocalTime.of(22, 0))));
         stubEmptyEnvironment(svc, LUNES);
 
-        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+        java.util.List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(
                 provider, 10L, LUNES, null, null);
 
         assertTrue(slots.contains("17:00"), "esperaba 17:00 incluido, fue: " + slots);
@@ -245,7 +246,7 @@ class LocalHoursGateTest {
                 .thenReturn(java.util.List.of(buildSchedule(svc, 1, LocalTime.of(9, 0), LocalTime.of(18, 0))));
         stubEmptyEnvironment(svc, LUNES);
 
-        java.util.List<String> slots = appointmentService.getAvailableSlotsForProvider(
+        java.util.List<String> slots = slotAvailabilityService.getAvailableSlotsForProvider(
                 provider, 10L, LUNES, null, null);
         assertTrue(slots.isEmpty(), "esperaba [], fue: " + slots);
     }
