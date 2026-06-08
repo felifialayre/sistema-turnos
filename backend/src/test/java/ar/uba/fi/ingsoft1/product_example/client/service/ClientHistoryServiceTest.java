@@ -52,7 +52,7 @@ public class ClientHistoryServiceTest {
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
 
-        lenient().when(currentUserResolver.get()).thenReturn(mockProvider);
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(mockProvider);
     }
 
     private Appointment appointment(String name, String lastName, String email, String phone,

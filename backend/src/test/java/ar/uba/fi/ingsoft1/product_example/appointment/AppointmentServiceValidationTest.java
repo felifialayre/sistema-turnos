@@ -83,7 +83,7 @@ class AppointmentServiceValidationTest {
         provider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
               + "\"4\":\"00:00-23:59\",\"5\":\"00:00-23:59\",\"6\":\"00:00-23:59\",\"7\":\"00:00-23:59\"}");
-        lenient().when(currentUserResolver.get()).thenReturn(provider);
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
 
         date = LocalDate.now().plusDays(1);
     }

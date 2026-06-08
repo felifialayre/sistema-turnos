@@ -111,7 +111,7 @@ public class AppointmentManualCreationTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
-        lenient().when(currentUserResolver.get()).thenReturn(mockProvider);
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(mockProvider);
 
         mockService = new CatalogService();
         mockService.setId(10L);

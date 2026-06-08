@@ -26,7 +26,7 @@ public class ClientHistoryService {
 
     @Transactional(readOnly = true)
     public ClientCancellationHistoryDTO getCancellationHistory(String clientId) {
-        User provider = currentUserResolver.get();
+        User provider = currentUserResolver.getCurrentUser();
 
         String email = clientId != null && clientId.startsWith("email:")
                 ? clientId.substring("email:".length()).trim().toLowerCase()
