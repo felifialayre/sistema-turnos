@@ -2,15 +2,12 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
@@ -67,7 +64,6 @@ public class AppointmentServiceCoverageTest {
     @Mock
     private SlotHoldRepository slotHoldRepository;
 
-    @Mock private SlotHoldService slotHoldService;
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
 
@@ -100,27 +96,6 @@ public class AppointmentServiceCoverageTest {
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
         lenient().when(currentUserResolver.get()).thenReturn(provider);
-
-        // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
-        lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
-            User p = inv.getArgument(0);
-            LocalDate d = inv.getArgument(1);
-            String excludeToken = inv.getArgument(2);
-            return slotHoldRepository.findByProviderAndDateAndExpiresAtAfter(p, d, LocalDateTime.now())
-                    .stream()
-                    .filter(h -> excludeToken == null || !excludeToken.equals(h.getToken()))
-                    .toList();
-        });
-        lenient().when(slotHoldService.filterHoldsByEmployee(any(), any())).thenAnswer(inv -> {
-            List<SlotHold> holds = inv.getArgument(0);
-            Long employeeId = inv.getArgument(1);
-            if (holds == null) return List.of();
-            return holds.stream()
-                    .filter(h -> employeeId == null
-                            ? h.getEmployee() == null
-                            : h.getEmployee() != null && h.getEmployee().getId().equals(employeeId))
-                    .toList();
-        });
 
         mockService = new CatalogService("Corte", 30, BigDecimal.valueOf(1000), provider);
         mockService.setId(10L);
