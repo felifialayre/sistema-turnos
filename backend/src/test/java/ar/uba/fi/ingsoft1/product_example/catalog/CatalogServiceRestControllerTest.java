@@ -6,7 +6,7 @@ import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogCommandService;
 import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogQueryService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
-import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
@@ -39,7 +39,7 @@ class CatalogServiceRestControllerTest {
 
     @MockitoBean private CatalogQueryService queryService;
     @MockitoBean private CatalogCommandService commandService;
-    @MockitoBean private SecurityContextHelper securityContextHelper;
+    @MockitoBean private CurrentUserResolver currentUserResolver;
 
     private User mockUser;
 
@@ -48,7 +48,7 @@ class CatalogServiceRestControllerTest {
         mockUser = new User();
         mockUser.setId(1L);
         mockUser.setRole(UserRole.ADMIN);
-        when(securityContextHelper.getCurrentUser()).thenReturn(mockUser);
+        when(currentUserResolver.getCurrentUser()).thenReturn(mockUser);
     }
 
     @Test
