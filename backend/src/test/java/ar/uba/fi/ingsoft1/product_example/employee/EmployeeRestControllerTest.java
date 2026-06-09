@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.employee.dto;
 
 import ar.uba.fi.ingsoft1.product_example.employee.controller.EmployeeRestController;
 import ar.uba.fi.ingsoft1.product_example.employee.service.*;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
@@ -45,7 +45,7 @@ class EmployeeRestControllerTest {
     @MockitoBean private EmployeeManagementService managementService;
     @MockitoBean private EmployeeAvailabilityService availabilityService;
     @MockitoBean private EmployeeImpactService impactService;
-    @MockitoBean private CurrentUserResolver currentUserResolver;
+    @MockitoBean private SecurityContextHelper securityHelper;
 
     private User mockUser;
 
@@ -54,7 +54,7 @@ class EmployeeRestControllerTest {
         mockUser = new User();
         mockUser.setId(1L);
         mockUser.setUsername("test@mail.com");
-        org.mockito.Mockito.lenient().when(currentUserResolver.getCurrentUser()).thenReturn(mockUser);
+        org.mockito.Mockito.lenient().when(securityHelper.getCurrentUser()).thenReturn(mockUser);
     }
 
     @Test

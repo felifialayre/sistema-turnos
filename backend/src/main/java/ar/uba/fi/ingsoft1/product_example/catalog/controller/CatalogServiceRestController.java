@@ -3,7 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.catalog.controller;
 import ar.uba.fi.ingsoft1.product_example.catalog.dto.*;
 import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogCommandService;
 import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogQueryService;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+import ar.uba.fi.ingsoft1.product_example.employee.util.SecurityContextHelper;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,7 +25,7 @@ public class CatalogServiceRestController {
 
     private final CatalogQueryService queryService;
     private final CatalogCommandService commandService;
-    private final CurrentUserResolver currentUserResolver;
+    private final SecurityContextHelper securityContextHelper;
 
     @GetMapping
     public PageResponse<CatalogServiceDTO> getServices(
@@ -33,13 +33,13 @@ public class CatalogServiceRestController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String sort) {
-        User currentUser = currentUserResolver.getCurrentUser();
+        User currentUser = securityContextHelper.getCurrentUser();
         return queryService.getServices(currentUser, new CatalogServiceSearchDTO(Optional.ofNullable(active), page, size, Optional.ofNullable(sort)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<CatalogServiceDTO> getServiceById(@PathVariable long id) {
-        return queryService.getServiceById(currentUserResolver.getCurrentUser(), id)
+        return queryService.getServiceById(securityContextHelper.getCurrentUser(), id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
@@ -47,13 +47,13 @@ public class CatalogServiceRestController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CatalogServiceDTO createService(@Valid @RequestBody CatalogServiceCreateDTO data) {
-        return commandService.createService(currentUserResolver.getCurrentUser(), data);
+        return commandService.createService(securityContextHelper.getCurrentUser(), data);
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<CatalogServiceDTO> updateService(
             @PathVariable Long id, @Valid @RequestBody CatalogServiceUpdateDTO data) {
-        return commandService.updateService(currentUserResolver.getCurrentUser(), id, data)
+        return commandService.updateService(securityContextHelper.getCurrentUser(), id, data)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
@@ -61,6 +61,6 @@ public class CatalogServiceRestController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteService(@PathVariable Long id) {
-        commandService.deleteService(currentUserResolver.getCurrentUser(), id);
+        commandService.deleteService(securityContextHelper.getCurrentUser(), id);
     }
 }

@@ -26,7 +26,7 @@ public class ClientQueryService {
 
     @Transactional(readOnly = true)
     public PageResponse<ClientSummaryDTO> getClients(ClientSearchDTO filter) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
         LocalDate today = LocalDate.now();
 
         List<ClientSummaryDTO> allItems = appointmentRepository.findByProvider(provider).stream()

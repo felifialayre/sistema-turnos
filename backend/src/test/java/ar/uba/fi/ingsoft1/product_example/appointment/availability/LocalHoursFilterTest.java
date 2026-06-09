@@ -99,7 +99,7 @@ class LocalHoursFilterTest {
         SecurityContextHolder.setContext(ctx);
         lenient().when(userRepository.findByUsername("prestador@test.com"))
                 .thenReturn(Optional.of(provider));
-        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
 
         // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {

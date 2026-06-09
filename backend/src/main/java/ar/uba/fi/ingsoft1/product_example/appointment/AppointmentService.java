@@ -96,7 +96,7 @@ public class AppointmentService {
     }
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
         return createAppointmentForProvider(provider, dto, true);
     }
 
@@ -275,13 +275,13 @@ public class AppointmentService {
 
 
     public List<AppointmentDTO> getAppointmentsByDate(LocalDate date) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
         return appointmentRepository.findByProviderAndDate(provider, date)
                 .stream().map(AppointmentDTO::from).toList();
     }
 
     public List<AppointmentDTO> getAppointmentsByRange(LocalDate from, LocalDate to) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
         return appointmentRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream().map(AppointmentDTO::from).toList();
     }
@@ -296,7 +296,7 @@ public class AppointmentService {
     }
 
     public boolean cancelAppointment(Long appointmentId, boolean notifyClient) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found."));
@@ -406,7 +406,7 @@ public class AppointmentService {
     }
 
         public AppointmentDTO confirmTransfer(Long id) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!a.getProvider().getId().equals(provider.getId())) {
@@ -437,7 +437,7 @@ public class AppointmentService {
     }
 
     public AppointmentDTO rejectTransfer(Long id, String reason) {
-        User provider = currentUserResolver.getCurrentUser();
+        User provider = currentUserResolver.get();
         Appointment a = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!a.getProvider().getId().equals(provider.getId())) {

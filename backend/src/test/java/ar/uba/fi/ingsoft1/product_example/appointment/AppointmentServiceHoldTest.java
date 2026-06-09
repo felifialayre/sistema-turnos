@@ -109,7 +109,7 @@ class AppointmentServiceHoldTest {
                 .thenReturn(List.of(new ScheduleConfig(
                         1L, service, dayOfWeek, true, LocalTime.of(9, 0), LocalTime.of(18, 0), 30, 0)));
 
-        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
+        lenient().when(currentUserResolver.get()).thenReturn(provider);
     }
 
     @Test
