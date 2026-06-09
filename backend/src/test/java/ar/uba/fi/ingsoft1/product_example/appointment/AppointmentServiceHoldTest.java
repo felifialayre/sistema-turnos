@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
@@ -57,7 +58,7 @@ class AppointmentServiceHoldTest {
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
 
-    private AppointmentService appointmentService;
+    private AppointmentBookingService appointmentService;
 
     private User provider;
     private CatalogService service;
@@ -67,11 +68,11 @@ class AppointmentServiceHoldTest {
 
     @BeforeEach
     void setUp() {
-        appointmentService = new AppointmentService(
+        appointmentService = new AppointmentBookingService(
                 appointmentRepository, blockRepository,
-                catalogServiceRepository, scheduleConfigRepository, userRepository,
-                employeeRepository, availabilityRepository, slotHoldRepository, null,
-                new LocalScheduleService(), new RefundCalculator(), null, null, employeeAssignmentService,
+                catalogServiceRepository, scheduleConfigRepository,
+                employeeRepository, availabilityRepository, slotHoldRepository,
+                new LocalScheduleService(), null, null, employeeAssignmentService,
                 currentUserResolver);
 
         date = LocalDate.now().plusDays(3);

@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
@@ -72,6 +73,8 @@ public class AppointmentServiceCoverageTest {
 
     @InjectMocks
     private AppointmentService appointmentService;
+    @InjectMocks
+    private AppointmentBookingService bookingService;
 
     private User provider;
     private CatalogService mockService;
@@ -146,7 +149,7 @@ public class AppointmentServiceCoverageTest {
         when(employeeAssignmentService.hasActiveEmployees(provider)).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> appointmentService.createAppointment(dto));
+            () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         assertTrue(ex.getReason().contains("No employee is available"));
     }
@@ -163,7 +166,7 @@ public class AppointmentServiceCoverageTest {
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.createAppointment(dto));
+            () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         assertTrue(ex.getReason().contains("outside the working hours"));
     }
@@ -189,7 +192,7 @@ public class AppointmentServiceCoverageTest {
         saved.setId(999L);
         when(appointmentRepository.save(any())).thenReturn(saved);
 
-        AppointmentDTO result = appointmentService.createAppointment(dto);
+        AppointmentDTO result = bookingService.createAppointment(dto);
         assertNotNull(result);
         assertEquals(mockEmployee.getId(), result.employeeId());
     }

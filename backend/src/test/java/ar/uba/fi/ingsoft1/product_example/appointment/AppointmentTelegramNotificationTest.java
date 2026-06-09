@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
@@ -80,6 +81,8 @@ class AppointmentTelegramNotificationTest {
 
     @InjectMocks
     private AppointmentService appointmentService;
+    @InjectMocks
+    private AppointmentBookingService bookingService;
 
     private User mockProvider;
     private CatalogService mockService;
@@ -117,7 +120,7 @@ class AppointmentTelegramNotificationTest {
 
         futureDate = LocalDate.now().plusDays(5);
 
-        ReflectionTestUtils.setField(appointmentService, "frontendUrl", "http://localhost:5173");
+        ReflectionTestUtils.setField(bookingService, "frontendUrl", "http://localhost:5173");
 
         JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluqueria", "Prestador");
         Authentication authentication = mock(Authentication.class);
@@ -153,7 +156,7 @@ class AppointmentTelegramNotificationTest {
             return saved;
         });
 
-        appointmentService.createAppointment(dto);
+        bookingService.createAppointment(dto);
 
         verify(telegramNotificationService).sendAppointmentConfirmation(
                 eq(123456789L),
@@ -185,7 +188,7 @@ class AppointmentTelegramNotificationTest {
             return saved;
         });
 
-        appointmentService.createAppointment(dto);
+        bookingService.createAppointment(dto);
 
         verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
     }
@@ -214,7 +217,7 @@ class AppointmentTelegramNotificationTest {
             return saved;
         });
 
-        appointmentService.createAppointment(dto);
+        bookingService.createAppointment(dto);
 
         Appointment savedAppointment = appointmentCaptor.getValue();
         assertThat(savedAppointment.getClientTelegramChatId()).isEqualTo(999888777L);
@@ -246,7 +249,7 @@ class AppointmentTelegramNotificationTest {
             return saved;
         });
 
-        assertDoesNotThrow(() -> appointmentService.createAppointment(dto));
+        assertDoesNotThrow(() -> bookingService.createAppointment(dto));
         verify(appointmentRepository).save(any(Appointment.class));
     }
 
@@ -273,7 +276,7 @@ class AppointmentTelegramNotificationTest {
             return saved;
         });
 
-        appointmentService.createAppointmentForProvider(mockProvider, dto);
+        bookingService.createAppointmentForProvider(mockProvider, dto);
 
         verify(telegramNotificationService).sendAppointmentConfirmation(
                 eq(555666777L),

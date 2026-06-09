@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
@@ -69,6 +70,7 @@ class AppointmentServiceValidationTest {
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private AppointmentBookingService bookingService;
 
     private User provider;
     private LocalDate date;
@@ -140,7 +142,7 @@ class AppointmentServiceValidationTest {
 
     private ResponseStatusException createExpectingError(AppointmentCreateDTO dto) {
         return assertThrows(ResponseStatusException.class,
-                () -> appointmentService.createAppointmentForProvider(provider, dto, false));
+                () -> bookingService.createAppointmentForProvider(provider, dto, false));
     }
 
     // --- validaciones de createAppointmentForProvider ----------------------
@@ -352,7 +354,7 @@ class AppointmentServiceValidationTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
                 "cli@test.com", null, null, 999L, null, BigDecimal.valueOf(500), "TRANSFER", null);
 
-        appointmentService.createAppointmentForProvider(provider, dto, false);
+        bookingService.createAppointmentForProvider(provider, dto, false);
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(captor.capture());
@@ -379,7 +381,7 @@ class AppointmentServiceValidationTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
                 "cli@test.com", null, null, null, "FULL_PAID", BigDecimal.valueOf(1000), "CASH", null);
 
-        appointmentService.createAppointmentForProvider(provider, dto, false);
+        bookingService.createAppointmentForProvider(provider, dto, false);
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(captor.capture());
