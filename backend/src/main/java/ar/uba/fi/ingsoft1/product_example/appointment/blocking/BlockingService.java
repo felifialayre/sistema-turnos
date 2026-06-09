@@ -37,7 +37,7 @@ public class BlockingService {
     private final CurrentUserResolver currentUserResolver;
 
     public List<BlockDTO> getBlocksInRange(LocalDate from, LocalDate to, Long employeeId) {
-        User provider = currentUserResolver.get();
+        User provider = currentUserResolver.getCurrentUser();
         return blockRepository.findByProviderAndDateBetween(provider, from, to)
                 .stream()
                 .filter(b -> matchesScope(b, employeeId))
@@ -46,7 +46,7 @@ public class BlockingService {
     }
 
     public BlockPreviewDTO previewBlock(LocalDate date, Long employeeId) {
-        User provider = currentUserResolver.get();
+        User provider = currentUserResolver.getCurrentUser();
         Employee employee = resolveEmployee(provider, employeeId);
 
         List<Appointment> appointments = appointmentRepository
@@ -67,7 +67,7 @@ public class BlockingService {
     }
 
     public BlockResultDTO createBlock(BlockCreateDTO dto, boolean cancelExisting) {
-        User provider = currentUserResolver.get();
+        User provider = currentUserResolver.getCurrentUser();
         Employee targetEmployee = resolveEmployee(provider, dto.employeeId());
 
         return dto.isFullDay()
@@ -76,7 +76,7 @@ public class BlockingService {
     }
 
     public void deleteBlock(Long id) {
-        User provider = currentUserResolver.get();
+        User provider = currentUserResolver.getCurrentUser();
         Block block = blockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Block not found."));
         if (!block.getProvider().getId().equals(provider.getId())) {

@@ -91,7 +91,7 @@ class AppointmentServiceTransferTest {
         lenient().when(ctx.getAuthentication()).thenReturn(auth);
         SecurityContextHolder.setContext(ctx);
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
-        lenient().when(currentUserResolver.get()).thenReturn(provider);
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
     }
 
     private Appointment pendingTransferAppointment(User owner, BigDecimal catalogPrice) {
