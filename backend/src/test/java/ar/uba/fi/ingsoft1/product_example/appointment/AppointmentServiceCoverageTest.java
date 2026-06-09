@@ -3,6 +3,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalSchedule
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;

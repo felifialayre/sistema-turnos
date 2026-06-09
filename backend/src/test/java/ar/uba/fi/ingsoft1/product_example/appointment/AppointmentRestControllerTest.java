@@ -8,6 +8,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBooking
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
