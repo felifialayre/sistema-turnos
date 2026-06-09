@@ -23,7 +23,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -31,13 +30,10 @@ import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationFactory;
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
@@ -48,6 +44,7 @@ class NotificationServiceTest {
 
     @Mock private NotificationRepository notificationRepository;
     @Mock private UserRepository userRepository;
+    @Mock private CurrentUserResolver currentUserResolver;
     @Spy private NotificationFactory notificationFactory;
 
     @InjectMocks private NotificationService notificationService;
@@ -217,13 +214,7 @@ class NotificationServiceTest {
 
     @Test
     void listForCurrentUserThrowsUnauthorizedWhenUserNotFound() {
-        JwtUserDetails details = new JwtUserDetails("unknown@test.com", UserRole.ADMIN, "x", "Unknown");
-        Authentication auth = mock(Authentication.class);
-        lenient().when(auth.getPrincipal()).thenReturn(details);
-        SecurityContext ctx = mock(SecurityContext.class);
-        lenient().when(ctx.getAuthentication()).thenReturn(auth);
-        SecurityContextHolder.setContext(ctx);
-        when(userRepository.findByUsername("unknown@test.com")).thenReturn(Optional.empty());
+        when(currentUserResolver.getCurrentUser()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         assertThatThrownBy(() -> notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty())))
                 .isInstanceOf(ResponseStatusException.class)
@@ -282,13 +273,7 @@ class NotificationServiceTest {
 
     @Test
     void markAllReadThrowsUnauthorizedWhenUserNotFound() {
-        JwtUserDetails details = new JwtUserDetails("unknown@test.com", UserRole.ADMIN, "x", "Unknown");
-        Authentication auth = mock(Authentication.class);
-        lenient().when(auth.getPrincipal()).thenReturn(details);
-        SecurityContext ctx = mock(SecurityContext.class);
-        lenient().when(ctx.getAuthentication()).thenReturn(auth);
-        SecurityContextHolder.setContext(ctx);
-        when(userRepository.findByUsername("unknown@test.com")).thenReturn(Optional.empty());
+        when(currentUserResolver.getCurrentUser()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         assertThatThrownBy(() -> notificationService.markAllRead())
                 .isInstanceOf(ResponseStatusException.class)
@@ -517,13 +502,7 @@ class NotificationServiceTest {
     }
 
     private void mockCurrentUser() {
-        JwtUserDetails details = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "x", "Pedro");
-        Authentication auth = mock(Authentication.class);
-        lenient().when(auth.getPrincipal()).thenReturn(details);
-        SecurityContext ctx = mock(SecurityContext.class);
-        lenient().when(ctx.getAuthentication()).thenReturn(auth);
-        SecurityContextHolder.setContext(ctx);
-        lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
     }
 
     private Notification createNotification(Long id, String title, String body, boolean read) {

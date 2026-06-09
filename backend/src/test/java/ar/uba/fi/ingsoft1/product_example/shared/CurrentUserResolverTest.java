@@ -57,7 +57,7 @@ class CurrentUserResolverTest {
         setPrincipal(new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluquería", "Pedro"));
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(stored));
 
-        User result = resolver.get();
+        User result = resolver.getCurrentUser();
 
         assertSame(stored, result);
     }
@@ -67,7 +67,7 @@ class CurrentUserResolverTest {
         setPrincipal(new JwtUserDetails("desconocido@test.com", UserRole.ADMIN, "X", "X"));
         lenient().when(userRepository.findByUsername("desconocido@test.com")).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> resolver.get());
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> resolver.getCurrentUser());
 
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
@@ -76,6 +76,8 @@ class CurrentUserResolverTest {
     void getThrowsWhenNoAuthenticationInContext() {
         SecurityContextHolder.clearContext();
 
-        assertThrows(NullPointerException.class, () -> resolver.get());
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> resolver.getCurrentUser());
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 }

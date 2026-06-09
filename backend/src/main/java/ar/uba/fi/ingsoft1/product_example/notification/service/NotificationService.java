@@ -1,21 +1,18 @@
 package ar.uba.fi.ingsoft1.product_example.notification.service;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
 import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
 import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationSearchDTO;
 import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 import ar.uba.fi.ingsoft1.product_example.notification.repository.NotificationRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -33,10 +30,11 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository         userRepository;
     private final NotificationFactory    notificationFactory;
+    private final CurrentUserResolver    currentUserResolver;
 
     @Transactional(readOnly = true)
     public PageResponse<NotificationDTO> listForCurrentUser(NotificationSearchDTO filter) {
-        User user = getCurrentUser();
+        User user = currentUserResolver.getCurrentUser();
         List<NotificationDTO> allItems = notificationRepository
                 .findByProviderOrderByCreatedAtDesc(user)
                 .stream()
@@ -50,7 +48,7 @@ public class NotificationService {
 
     @Transactional
     public void markAllRead() {
-        User user = getCurrentUser();
+        User user = currentUserResolver.getCurrentUser();
         List<Notification> unread = notificationRepository.findByProviderAndReadFalse(user);
         unread.forEach(n -> n.setRead(true));
         notificationRepository.saveAll(unread);
@@ -135,13 +133,6 @@ public class NotificationService {
                         providerId, appointmentId, clientName, clientLastName,
                         serviceName, date, startTime, amount));
         }
-
-    private User getCurrentUser() {
-        JwtUserDetails details = (JwtUserDetails) SecurityContextHolder.getContext()
-                .getAuthentication().getPrincipal();
-        return userRepository.findByUsername(details.username())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-    }
 
     private static String buildFullName(String firstName, String lastName) {
         return (lastName != null && !lastName.isBlank())
