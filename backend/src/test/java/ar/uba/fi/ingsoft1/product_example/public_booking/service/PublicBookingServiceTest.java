@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.public_booking.service;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
 import ar.uba.fi.ingsoft1.product_example.public_booking.util.PublicBookingSecurityHelper;
@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
 class PublicBookingServiceTest {
 
     @Mock private ProviderLookupService providerLookupService;
-    @Mock private AppointmentService appointmentService;
+    @Mock private AppointmentBookingService appointmentBookingService;
     @Mock private SlotAvailabilityService slotAvailabilityService;
     @Mock private SlotHoldService slotHoldService;
     @Mock private PublicBookingSecurityHelper securityUtil;
@@ -60,14 +60,14 @@ class PublicBookingServiceTest {
                 "Cliente", "Test", "logged@test.com", "111", null, false, false, null, null, false, null, false,
                 null, null, null, null, null, null, null);
                 
-        when(appointmentService.createPublicAppointment(eq(provider), any(AppointmentCreateDTO.class), eq("TOKEN")))
+        when(appointmentBookingService.createPublicAppointment(eq(provider), any(AppointmentCreateDTO.class), eq("TOKEN")))
                 .thenReturn(expectedResponse);
 
         AppointmentDTO result = publicBookingService.createAppointment("juan", inputDto, "TOKEN");
 
         assertEquals("logged@test.com", result.clientEmail());
         
-        verify(appointmentService).createPublicAppointment(
+        verify(appointmentBookingService).createPublicAppointment(
                 eq(provider),
                 org.mockito.ArgumentMatchers.argThat(dto -> dto.clientEmail().equals("logged@test.com")),
                 eq("TOKEN")
@@ -82,7 +82,7 @@ class PublicBookingServiceTest {
         // holdToken nulo en el parámetro => debe usar el del DTO ("TOKEN"), y el DTO no se modifica.
         publicBookingService.createAppointment("juan", inputDto, null);
 
-        verify(appointmentService).createPublicAppointment(eq(provider), eq(inputDto), eq("TOKEN"));
+        verify(appointmentBookingService).createPublicAppointment(eq(provider), eq(inputDto), eq("TOKEN"));
     }
 
     @Test

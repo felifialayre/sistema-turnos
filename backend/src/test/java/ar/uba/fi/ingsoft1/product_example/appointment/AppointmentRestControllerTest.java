@@ -4,6 +4,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
@@ -52,6 +53,8 @@ class AppointmentRestControllerTest {
     @MockitoBean
     private AppointmentService appointmentService;
     @MockitoBean
+    private AppointmentBookingService appointmentBookingService;
+    @MockitoBean
     private AppointmentPaymentService appointmentPaymentService;
     @MockitoBean
     private BlockingService blockingService;
@@ -69,7 +72,7 @@ class AppointmentRestControllerTest {
                 null, null, null, null, null, null, null
         );
 
-        when(appointmentService.createAppointment(any(AppointmentCreateDTO.class))).thenReturn(resultDto);
+        when(appointmentBookingService.createAppointment(any(AppointmentCreateDTO.class))).thenReturn(resultDto);
 
         mockMvc.perform(post("/appointments")
                         .content("""

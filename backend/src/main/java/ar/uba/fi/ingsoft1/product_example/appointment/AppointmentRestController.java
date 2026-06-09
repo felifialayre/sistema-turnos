@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
@@ -38,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 class AppointmentRestController {
 
     private final AppointmentService appointmentService;
+    private final AppointmentBookingService appointmentBookingService;
     private final AppointmentPaymentService appointmentPaymentService;
     private final BlockingService blockingService;
     private final SlotAvailabilityService slotAvailabilityService;
@@ -45,7 +47,7 @@ class AppointmentRestController {
     @PostMapping(produces = "application/json")
     @Operation(summary = "Create a manual appointment for a walk-in client")
     ResponseEntity<AppointmentDTO> create(@Valid @NonNull @RequestBody AppointmentCreateDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createAppointment(dto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentBookingService.createAppointment(dto));
     }
 
     @GetMapping(produces = "application/json")

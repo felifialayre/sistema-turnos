@@ -2,8 +2,8 @@ package ar.uba.fi.ingsoft1.product_example.public_booking.service;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldService;
@@ -21,7 +21,7 @@ import java.util.List;
 public class PublicBookingService {
 
     private final ProviderLookupService providerLookupService;
-    private final AppointmentService appointmentService;
+    private final AppointmentBookingService appointmentBookingService;
     private final SlotAvailabilityService slotAvailabilityService;
     private final SlotHoldService slotHoldService;
     private final PublicBookingSecurityHelper securityUtil;
@@ -37,7 +37,7 @@ public class PublicBookingService {
         String token = holdToken != null ? holdToken : data.holdToken();
         AppointmentCreateDTO effectiveData = overrideEmailIfClientLoggedIn(data);
         User provider = providerLookupService.findBySlug(slug);
-        return appointmentService.createPublicAppointment(provider, effectiveData, token);
+        return appointmentBookingService.createPublicAppointment(provider, effectiveData, token);
     }
 
     @Transactional
