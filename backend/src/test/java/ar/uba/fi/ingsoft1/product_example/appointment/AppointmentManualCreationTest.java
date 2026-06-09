@@ -192,7 +192,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Client must have at least an email or phone number"));
+        assertTrue(exception.getReason().contains("email o un teléfono"));
     }
 
     @Test
@@ -216,7 +216,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("already taken"));
+        assertTrue(exception.getReason().contains("ocupado"));
     }
 
     @Test
@@ -241,7 +241,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("outside the employee availability"));
+        assertTrue(exception.getReason().contains("disponibilidad del empleado"));
     }
 
     @Test
@@ -260,7 +260,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("outside the working hours"));
+        assertTrue(exception.getReason().contains("horario de atención"));
         verify(employeeRepository, never()).findById(any());
         verify(appointmentRepository, never()).save(any());
     }
@@ -279,7 +279,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Cannot create an appointment in the past"));
+        assertTrue(exception.getReason().contains("en el pasado"));
         
         verify(catalogServiceRepository, never()).findById(any());
         verify(appointmentRepository, never()).save(any());

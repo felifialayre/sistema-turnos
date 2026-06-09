@@ -126,7 +126,7 @@ class AppointmentPaymentServiceUpdatePaymentTest {
                 org.springframework.web.server.ResponseStatusException.class,
                 () -> paymentService.updatePayment(99L, dto));
         assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, ex.getStatusCode());
-        assertEquals("Appointment not found: 99", ex.getReason());
+        assertEquals("Turno no encontrado: 99", ex.getReason());
         verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 

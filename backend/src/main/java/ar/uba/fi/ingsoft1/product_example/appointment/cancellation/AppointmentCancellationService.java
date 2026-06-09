@@ -49,13 +49,13 @@ public class AppointmentCancellationService {
         User provider = currentUserResolver.getCurrentUser();
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno no encontrado."));
 
         if (!appointment.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only cancel your own appointments.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo podés cancelar tus propios turnos.");
         }
         if (Boolean.TRUE.equals(appointment.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment is already cancelled.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El turno ya está cancelado.");
         }
 
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
@@ -65,7 +65,7 @@ public class AppointmentCancellationService {
                 || (appointment.getDate().isEqual(today) && appointment.getStartTime().isBefore(now));
 
         if (isPast) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel a past appointment.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se puede cancelar un turno pasado.");
         }
 
         LocalDateTime cancelMoment = LocalDateTime.now();

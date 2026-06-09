@@ -44,7 +44,7 @@ public class AppointmentPaymentService {
     @Transactional
     public AppointmentDTO updatePayment(Long id, AppointmentPaymentUpdateDTO dto) {
         Appointment a = appointmentRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: " + id));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno no encontrado: " + id));
 
         if (dto.paymentStatus() != null)  a.setPaymentStatus(dto.paymentStatus());
         if (dto.amountPaid() != null)     a.setAmountPaid(dto.amountPaid());

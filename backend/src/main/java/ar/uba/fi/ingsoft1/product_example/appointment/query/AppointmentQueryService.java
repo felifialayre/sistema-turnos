@@ -44,7 +44,7 @@ public class AppointmentQueryService {
         return appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "Appointment not found with id: " + id
+                        "Turno no encontrado con id: " + id
                 ));
     }
 }

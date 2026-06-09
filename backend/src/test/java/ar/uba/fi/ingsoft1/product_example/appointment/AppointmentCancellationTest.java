@@ -136,7 +136,7 @@ public class AppointmentCancellationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Cannot cancel a past appointment"));
+        assertTrue(exception.getReason().contains("cancelar un turno pasado"));
         
         verify(appointmentRepository, never()).save(any());
     }
@@ -157,7 +157,7 @@ public class AppointmentCancellationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("already cancelled"));
+        assertTrue(exception.getReason().contains("ya está cancelado"));
         
         verify(appointmentRepository, never()).save(any());
     }
@@ -178,7 +178,7 @@ public class AppointmentCancellationTest {
         });
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("only cancel your own"));
+        assertTrue(exception.getReason().contains("cancelar tus propios"));
         
         verify(appointmentRepository, never()).save(any());
     }

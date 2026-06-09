@@ -73,10 +73,10 @@ public class SlotAvailabilityService {
     public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date,
             Long employeeId, String excludeHoldToken) {
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado.");
         }
 
         return getAvailableSlotsInternal(provider, service, date, employeeId, excludeHoldToken);
@@ -86,10 +86,10 @@ public class SlotAvailabilityService {
         User provider = currentUserResolver.getCurrentUser();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only query your own services.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo podés consultar tus propios servicios.");
         }
 
         return getAvailableSlotsInternal(provider, service, date, employeeId, null);
@@ -121,10 +121,10 @@ public class SlotAvailabilityService {
 
         if (employeeId != null) {
             Employee employee = employeeRepository.findById(employeeId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
 
             if (!employee.getUser().getId().equals(provider.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El empleado no pertenece a tu cuenta.");
             }
             if (!Boolean.TRUE.equals(employee.getActive()) || Boolean.TRUE.equals(employee.getDeleted())) {
                 return List.of();

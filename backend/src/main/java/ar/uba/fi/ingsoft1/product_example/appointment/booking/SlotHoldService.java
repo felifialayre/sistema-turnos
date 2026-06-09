@@ -37,7 +37,7 @@ public class SlotHoldService {
     public SlotHoldDTO createHold(User provider, SlotHoldCreateDTO dto) {
         CatalogService service = catalogServiceRepository.findById(dto.catalogServiceId())
                 .filter(s -> s.getUser().getId().equals(provider.getId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
 
         boolean stillAvailable = slotAvailabilityService
                 .getAvailableSlotsForProvider(provider, dto.catalogServiceId(), dto.date(), dto.employeeId())
@@ -82,7 +82,7 @@ public class SlotHoldService {
     private Employee ownedEmployee(User provider, Long employeeId) {
         return employeeRepository.findById(employeeId)
                 .filter(e -> e.getUser().getId().equals(provider.getId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
     }
 
     public List<SlotHold> findActiveHolds(User provider, LocalDate date, String excludeHoldToken) {

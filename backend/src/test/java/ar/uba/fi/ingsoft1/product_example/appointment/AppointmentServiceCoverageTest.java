@@ -152,7 +152,7 @@ public class AppointmentServiceCoverageTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("No employee is available"));
+        assertTrue(ex.getReason().contains("ningún empleado disponible"));
     }
 
     @Test
@@ -169,7 +169,7 @@ public class AppointmentServiceCoverageTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
             () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("outside the working hours"));
+        assertTrue(ex.getReason().contains("horario de atención"));
     }
 
     @Test

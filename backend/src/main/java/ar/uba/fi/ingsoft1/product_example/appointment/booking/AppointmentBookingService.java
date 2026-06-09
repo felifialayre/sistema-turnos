@@ -128,22 +128,22 @@ public class AppointmentBookingService {
         LocalTime now = ZonedDateTime.now(zone).toLocalTime();
 
         if (dto.date().isBefore(today) || (dto.date().isEqual(today) && dto.startTime().isBefore(now))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot create an appointment in the past.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se puede crear un turno en el pasado.");
         }
 
         CatalogService service = catalogServiceRepository.findById(dto.catalogServiceId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "You can only create appointments for your own services.");
+                    "Solo podés crear turnos para tus propios servicios.");
         }
         if (!service.getActive()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service is not available.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El servicio no está disponible.");
         }
         if (dto.clientEmail() == null && dto.clientPhone() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Client must have at least an email or phone number.");
+                    "El cliente debe tener al menos un email o un teléfono.");
         }
 
         localScheduleService.validateSlotWithinLocalHours(provider, dto.date(), dto.startTime(), service.getDurationMinutes());
@@ -152,23 +152,23 @@ public class AppointmentBookingService {
         Employee employee = null;
         if (dto.employeeId() != null) {
             employee = employeeRepository.findById(dto.employeeId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
             if (!employee.getUser().getId().equals(provider.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El empleado no pertenece a tu cuenta.");
             }
             if (!employee.getActive() || employee.getDeleted()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not available.");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El empleado no está disponible.");
             }
             if (employee.getAssignedServices().stream()
                     .noneMatch(assigned -> assigned.getId().equals(service.getId()))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not assigned to this service.");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El empleado no está asignado a este servicio.");
             }
             validateSlotWithinEmployeeAvailability(employee, dto.date(), dto.startTime(), service.getDurationMinutes());
         } else {
             LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
             employee = employeeAssignmentService.autoAssignEmployee(provider, service, dto.date(), dto.startTime(), endTime);
             if (employee == null && employeeAssignmentService.hasActiveEmployees(provider)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No employee is available for this slot.");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay ningún empleado disponible para este horario.");
             }
         }
 
@@ -177,7 +177,7 @@ public class AppointmentBookingService {
                         && blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, dto.date(), employee));
         if (dayBlocked) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "This day is blocked and cannot receive new appointments.");
+                    "Este día está bloqueado y no puede recibir nuevos turnos.");
         }
 
         LocalTime endTime = dto.startTime().plusMinutes(service.getDurationMinutes());
@@ -186,7 +186,7 @@ public class AppointmentBookingService {
                 .anyMatch(b -> b.getStartTime().isBefore(endTime) && b.getEndTime().isAfter(dto.startTime()));
         if (overlapsBlockedRange) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The selected slot falls in a blocked time range.");
+                    "El horario seleccionado cae en un rango bloqueado.");
         }
 
         boolean overlaps = employee != null
@@ -195,7 +195,7 @@ public class AppointmentBookingService {
                 : appointmentRepository.existsOverlappingProviderSlot(provider, dto.date(), dto.startTime(), endTime);
 
         if (overlaps) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The selected slot is already taken.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario seleccionado ya está ocupado.");
         }
 
         Appointment appointment = new Appointment(
@@ -267,16 +267,16 @@ public class AppointmentBookingService {
                 .filter(c -> c.getDayOfWeek().equals(dayOfWeek))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "No schedule configured for this day."));
+                        "No hay horario configurado para este día."));
 
         if (!config.getActive()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The provider does not work on this day.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El prestador no atiende este día.");
         }
 
         LocalTime endTime = startTime.plusMinutes(durationMinutes);
 
         if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot is outside the working hours.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El horario está fuera del horario de atención.");
         }
     }
 
@@ -289,20 +289,20 @@ public class AppointmentBookingService {
                 .filter(c -> c.getDayOfWeek().equals(dayOfWeek))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "No employee availability configured for this day."));
+                        "No hay disponibilidad del empleado configurada para este día."));
 
         if (!Boolean.TRUE.equals(config.getActive())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee is not available on this day.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El empleado no está disponible este día.");
         }
 
         LocalTime endTime = startTime.plusMinutes(durationMinutes);
 
         if (startTime.isBefore(config.getStartTime()) || endTime.isAfter(config.getEndTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot is outside the employee availability.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El horario está fuera de la disponibilidad del empleado.");
         }
 
         if (config.overlapsBreak(startTime, durationMinutes)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot overlaps the employee's lunch break.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El horario se superpone con el descanso del empleado.");
         }
     }
 }

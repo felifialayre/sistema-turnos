@@ -81,7 +81,7 @@ class BlockingServiceTimeRangeTest {
                 () -> blockingService.createBlock(dto, false));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("End time must be after start time"));
+        assertTrue(exception.getReason().contains("posterior a la de inicio"));
     }
 
     @Test
@@ -93,7 +93,7 @@ class BlockingServiceTimeRangeTest {
                 () -> blockingService.createBlock(dto, false));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Cannot block past dates"));
+        assertTrue(exception.getReason().contains("fechas pasadas"));
     }
 
     @Test

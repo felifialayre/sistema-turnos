@@ -125,7 +125,7 @@ class BlockingServiceTest {
         Appointment cancelled = appointmentCaptor.getValue();
 
         assertTrue(cancelled.getCancelled());
-        assertEquals("Day blocked.", cancelled.getCancellationReason());
+        assertEquals("Día bloqueado.", cancelled.getCancellationReason());
         assertNotNull(cancelled.getCancelledAt());
         verify(blockRepository).save(any(Block.class));
     }
@@ -151,7 +151,7 @@ class BlockingServiceTest {
                 () -> blockingService.createBlock(new BlockCreateDTO(pastDate, null, null, null, null), true));
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("past dates"));
+        assertTrue(exception.getReason().contains("fechas pasadas"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -353,7 +353,7 @@ class BlockingServiceTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> blockingService.createBlock(dto, false));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("required"));
+        assertTrue(ex.getReason().contains("obligatorias"));
     }
 
     private Appointment appointment(String clientName, LocalTime start, boolean cancelled) {
