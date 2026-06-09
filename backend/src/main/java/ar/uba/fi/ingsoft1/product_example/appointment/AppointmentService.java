@@ -7,7 +7,6 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
-import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
 import java.time.LocalDate;
@@ -340,23 +339,6 @@ public class AppointmentService {
         return notified;
     }
 
-    @Transactional
-    public AppointmentDTO updatePayment(Long id, AppointmentPaymentUpdateDTO dto) {
-        Appointment a = appointmentRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: " + id));
-
-        if (dto.paymentStatus() != null)  a.setPaymentStatus(dto.paymentStatus());
-        if (dto.amountPaid() != null)     a.setAmountPaid(dto.amountPaid());
-        if (dto.paymentMethod() != null)  a.setPaymentMethod(dto.paymentMethod());
-
-        if ("FULL_PAID".equals(dto.paymentStatus()) && dto.amountPaid() == null
-                && a.getCatalogService() != null && a.getCatalogService().getPrice() != null) {
-            a.setAmountPaid(a.getCatalogService().getPrice());
-        }
-
-        return AppointmentDTO.from(appointmentRepository.save(a));
-    }
-
     private void validateSlotWithinSchedule(CatalogService service, LocalDate date, LocalTime startTime,
             int durationMinutes) {
         int dayOfWeek = date.getDayOfWeek().getValue();
@@ -403,71 +385,6 @@ public class AppointmentService {
         if (config.overlapsBreak(startTime, durationMinutes)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The slot overlaps the employee's lunch break.");
         }
-    }
-
-        public AppointmentDTO confirmTransfer(Long id) {
-        User provider = currentUserResolver.getCurrentUser();
-        Appointment a = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!a.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        if (Boolean.TRUE.equals(a.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno cancelado.");
-        }
-        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
-                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
-        }
-
-        var service = a.getCatalogService();
-        java.math.BigDecimal price = service != null && service.getPrice() != null
-                ? service.getPrice() : java.math.BigDecimal.ZERO;
-        a.setAmountPaid(price);
-        a.setPaymentStatus("FULL_PAID");
-        appointmentRepository.save(a);
-
-        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
-        if (a.getClientTelegramChatId() != null) {
-            try { telegramNotificationService.sendTransferConfirmedNotice(
-                    a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos"); }
-            catch (Exception e) { System.err.println("Error TG confirm: " + e.getMessage()); }
-        }
-        return AppointmentDTO.from(a);
-    }
-
-    public AppointmentDTO rejectTransfer(Long id, String reason) {
-        User provider = currentUserResolver.getCurrentUser();
-        Appointment a = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!a.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        if (Boolean.TRUE.equals(a.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno ya cancelado.");
-        }
-        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
-                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
-        }
-        String finalReason = (reason == null || reason.isBlank())
-                ? "Transferencia no recibida" : reason;
-        a.setCancelled(true);
-        a.setCancelledAt(LocalDateTime.now());
-        a.setCancelledBy("PROVIDER");
-        a.setCancellationReason(finalReason);
-        appointmentRepository.save(a);
-
-        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
-        if (a.getClientTelegramChatId() != null) {
-            try {
-                String slug = a.getProvider().getPublicBookingUrl();
-                telegramNotificationService.sendTransferRejectedNotice(
-                        a.getClientTelegramChatId(), a, finalReason,
-                        slug != null ? slug : frontendUrl);
-            } catch (Exception e) { System.err.println("Error TG reject: " + e.getMessage()); }
-        }
-        return AppointmentDTO.from(a);
     }
 
     @EventListener

@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
 import java.time.LocalDate;
@@ -37,6 +38,7 @@ import lombok.RequiredArgsConstructor;
 class AppointmentRestController {
 
     private final AppointmentService appointmentService;
+    private final AppointmentPaymentService appointmentPaymentService;
     private final BlockingService blockingService;
     private final SlotAvailabilityService slotAvailabilityService;
 
@@ -116,7 +118,7 @@ class AppointmentRestController {
     public AppointmentDTO updatePayment(
             @PathVariable Long id,
             @RequestBody AppointmentPaymentUpdateDTO dto) {
-        return appointmentService.updatePayment(id, dto);
+        return appointmentPaymentService.updatePayment(id, dto);
     }
 
     @GetMapping("/{id}")
@@ -129,7 +131,7 @@ class AppointmentRestController {
         @PostMapping("/{id}/confirm-transfer")
     @Operation(summary = "Provider confirms a pending bank transfer")
     public AppointmentDTO confirmTransfer(@PathVariable Long id) {
-        return appointmentService.confirmTransfer(id);
+        return appointmentPaymentService.confirmTransfer(id);
     }
 
     @PostMapping("/{id}/reject-transfer")
@@ -137,7 +139,7 @@ class AppointmentRestController {
     public AppointmentDTO rejectTransfer(@PathVariable Long id,
                                          @RequestBody(required = false) java.util.Map<String, String> body) {
         String reason = body == null ? null : body.get("reason");
-        return appointmentService.rejectTransfer(id, reason);
+        return appointmentPaymentService.rejectTransfer(id, reason);
     }
 
 }

@@ -4,6 +4,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
 import java.time.LocalDate;
@@ -50,6 +51,8 @@ class AppointmentRestControllerTest {
 
     @MockitoBean
     private AppointmentService appointmentService;
+    @MockitoBean
+    private AppointmentPaymentService appointmentPaymentService;
     @MockitoBean
     private BlockingService blockingService;
     @MockitoBean
@@ -326,20 +329,20 @@ class AppointmentRestControllerTest {
                 "ana@mail.com", null, null, false, false, null, null, false, null,
                 null, null, null, null, null, null, null, null
         );
-        when(appointmentService.confirmTransfer(7L)).thenReturn(confirmed);
+        when(appointmentPaymentService.confirmTransfer(7L)).thenReturn(confirmed);
 
         mockMvc.perform(post("/appointments/7/confirm-transfer"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.clientName").value("Ana"));
-        verify(appointmentService).confirmTransfer(7L);
+        verify(appointmentPaymentService).confirmTransfer(7L);
     }
 
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void confirmTransferOnAnotherProvidersAppointmentReturns403() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
-                .when(appointmentService).confirmTransfer(7L);
+                .when(appointmentPaymentService).confirmTransfer(7L);
 
         mockMvc.perform(post("/appointments/7/confirm-transfer"))
                 .andExpect(status().isForbidden());
@@ -360,7 +363,7 @@ class AppointmentRestControllerTest {
                 "ana@mail.com", null, null, true, false, null, null, false, null,
                 null, null, null, null, null, null, null, null
         );
-        when(appointmentService.rejectTransfer(eq(7L), eq("no encontré el depósito")))
+        when(appointmentPaymentService.rejectTransfer(eq(7L), eq("no encontré el depósito")))
                 .thenReturn(rejected);
 
         mockMvc.perform(post("/appointments/7/reject-transfer")
@@ -368,7 +371,7 @@ class AppointmentRestControllerTest {
                         .content("{\"reason\": \"no encontré el depósito\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7));
-        verify(appointmentService).rejectTransfer(7L, "no encontré el depósito");
+        verify(appointmentPaymentService).rejectTransfer(7L, "no encontré el depósito");
     }
 
     @Test
@@ -380,11 +383,11 @@ class AppointmentRestControllerTest {
                 "ana@mail.com", null, null, true, false, null, null, false, null,
                 null, null, null, null, null, null, null, null
         );
-        when(appointmentService.rejectTransfer(eq(7L), isNull())).thenReturn(rejected);
+        when(appointmentPaymentService.rejectTransfer(eq(7L), isNull())).thenReturn(rejected);
 
         mockMvc.perform(post("/appointments/7/reject-transfer"))
                 .andExpect(status().isOk());
-        verify(appointmentService).rejectTransfer(7L, null);
+        verify(appointmentPaymentService).rejectTransfer(7L, null);
     }
 
     @Test
@@ -396,7 +399,7 @@ class AppointmentRestControllerTest {
                 "ana@mail.com", null, null, false, false, null, null, false, null, null,
                 "FULL_PAID", "1500", "0", "TRANSFER", null, null, null
         );
-        when(appointmentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
+        when(appointmentPaymentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
                 .thenReturn(updated);
 
         mockMvc.perform(patch("/appointments/5/payment")
@@ -425,7 +428,7 @@ class AppointmentRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updatePaymentOnNonExistentAppointmentReturns404() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: 999"))
-                .when(appointmentService).updatePayment(eq(999L), any(AppointmentPaymentUpdateDTO.class));
+                .when(appointmentPaymentService).updatePayment(eq(999L), any(AppointmentPaymentUpdateDTO.class));
 
         mockMvc.perform(patch("/appointments/999/payment")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -444,7 +447,7 @@ class AppointmentRestControllerTest {
                 "ana@mail.com", null, null, false, false, null, null, false, null, null,
                 "NONE", "0", null, null, null, null, null
         );
-        when(appointmentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
+        when(appointmentPaymentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
                 .thenReturn(unchanged);
 
         mockMvc.perform(patch("/appointments/5/payment")
@@ -457,7 +460,7 @@ class AppointmentRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void rejectTransferOnNonPendingReturns409() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia."))
-                .when(appointmentService).rejectTransfer(eq(7L), org.mockito.ArgumentMatchers.anyString());
+                .when(appointmentPaymentService).rejectTransfer(eq(7L), org.mockito.ArgumentMatchers.anyString());
 
         mockMvc.perform(post("/appointments/7/reject-transfer")
                         .contentType(MediaType.APPLICATION_JSON)

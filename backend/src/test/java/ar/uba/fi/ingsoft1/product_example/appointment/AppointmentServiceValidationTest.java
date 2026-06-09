@@ -421,25 +421,6 @@ class AppointmentServiceValidationTest {
     }
 
     @Test
-    void rejectTransfer_withTelegramClient_cancelsAndNotifies() {
-        Appointment a = new Appointment();
-        a.setId(5L);
-        a.setProvider(provider);
-        a.setPaymentMethod("TRANSFER");
-        a.setPaymentStatus("PENDING");
-        a.setCancelled(false);
-        a.setClientTelegramChatId(999L);
-        when(appointmentRepository.findById(5L)).thenReturn(Optional.of(a));
-        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
-
-        appointmentService.rejectTransfer(5L, "no llegó la plata");
-
-        assertEquals(Boolean.TRUE, a.getCancelled());
-        assertEquals("no llegó la plata", a.getCancellationReason());
-        verify(telegramNotificationService).sendTransferRejectedNotice(eq(999L), any(), eq("no llegó la plata"), any());
-    }
-
-    @Test
     void handleCatalogServiceDeleted_detachesServiceFromCancelledAppointments() {
         CatalogService svc = new CatalogService();
         svc.setId(10L);

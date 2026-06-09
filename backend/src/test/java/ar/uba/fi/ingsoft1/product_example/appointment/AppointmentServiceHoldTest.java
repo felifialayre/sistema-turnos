@@ -151,6 +151,36 @@ class AppointmentServiceHoldTest {
         verify(appointmentRepository, never()).save(any());
     }
 
+    @Test
+    void createPublicAppointmentRejectsUnknownHoldToken() {
+        when(slotHoldRepository.findByToken("missing")).thenReturn(Optional.empty());
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "missing"));
+
+        assertEquals(HttpStatus.GONE, ex.getStatusCode());
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void createPublicAppointmentRejectsHoldForDifferentSlot() {
+        SlotHold hold = hold("tok", LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(slotHoldRepository.findByToken("tok")).thenReturn(Optional.of(hold));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(slotHoldRepository, never()).delete(any());
+        verify(appointmentRepository, never()).save(any());
+    }
+
     private SlotHold hold(String token, LocalTime start, LocalTime end) {
         LocalDateTime now = LocalDateTime.now();
         return new SlotHold(provider, employee, service, date, start, end, token, now.plusMinutes(10), now);
