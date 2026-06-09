@@ -129,7 +129,7 @@ class EmployeeImpactServiceTest {
 
         EmployeeDeletePreviewDTO preview = employeeImpactService.previewDelete(currentUser, employee);
 
-        assertEquals(2, preview.turnosFuturos());
+        assertEquals(2, preview.futureAppointments());
     }
 
     @Test

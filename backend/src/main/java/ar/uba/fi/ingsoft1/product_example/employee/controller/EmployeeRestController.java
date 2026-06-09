@@ -116,8 +116,8 @@ public class EmployeeRestController {
         return impactService.getServiceRemovalImpact(currentUser, employee, serviceId);
     }
 
-    @GetMapping("/{id}/preview-eliminacion")
-    public EmployeeDeletePreviewDTO previewEliminarEmpleado(@PathVariable Long id) {
+    @GetMapping("/{id}/preview-deletion")
+    public EmployeeDeletePreviewDTO getDeletePreview(@PathVariable Long id) {
         User currentUser = currentUserResolver.getCurrentUser();
         Employee employee = managementService.getEmployeeEntity(id, currentUser);
         return impactService.previewDelete(currentUser, employee);

@@ -9,13 +9,13 @@ class EmployeeDeletePreviewDTOTest {
     @Test
     void exposesTurnosFuturos() {
         EmployeeDeletePreviewDTO dto = new EmployeeDeletePreviewDTO(5);
-        assertEquals(5, dto.turnosFuturos());
+        assertEquals(5, dto.futureAppointments());
     }
 
     @Test
     void zeroIsValid() {
         EmployeeDeletePreviewDTO dto = new EmployeeDeletePreviewDTO(0);
-        assertEquals(0, dto.turnosFuturos());
+        assertEquals(0, dto.futureAppointments());
     }
 
     @Test

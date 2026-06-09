@@ -472,8 +472,8 @@ public class AppointmentService {
 
     @EventListener
     public void handleCatalogServiceDeleted(CatalogServiceDeletedEvent event) {
-        List<Appointment> turnosCancelados = appointmentRepository.findByCatalogServiceAndCancelledTrue(event.getCatalogService());
-        turnosCancelados.forEach(turno -> turno.setCatalogService(null));
-        appointmentRepository.saveAll(turnosCancelados);
+        List<Appointment> cancelledAppointments = appointmentRepository.findByCatalogServiceAndCancelledTrue(event.getCatalogService());
+        cancelledAppointments.forEach(appointment -> appointment.setCatalogService(null));
+        appointmentRepository.saveAll(cancelledAppointments);
     }
 }
