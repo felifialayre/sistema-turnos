@@ -72,7 +72,7 @@ public class AppointmentServiceCoverageTest {
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks
-    private AppointmentService appointmentService;
+    private AppointmentQueryService queryService;
     @InjectMocks
     private AppointmentBookingService bookingService;
 
@@ -115,7 +115,7 @@ public class AppointmentServiceCoverageTest {
         Appointment appt = new Appointment(mockService, provider, null, date, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(appt));
 
-        List<AppointmentDTO> result = appointmentService.getAppointmentsByDate(date);
+        List<AppointmentDTO> result = queryService.getAppointmentsByDate(date);
 
         assertEquals(1, result.size());
         assertEquals("Cliente", result.get(0).clientName());
@@ -128,7 +128,7 @@ public class AppointmentServiceCoverageTest {
         Appointment appt = new Appointment(mockService, provider, null, from, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true);
         when(appointmentRepository.findByProviderAndDateBetween(provider, from, to)).thenReturn(List.of(appt));
 
-        List<AppointmentDTO> result = appointmentService.getAppointmentsByRange(from, to);
+        List<AppointmentDTO> result = queryService.getAppointmentsByRange(from, to);
 
         assertEquals(1, result.size());
     }

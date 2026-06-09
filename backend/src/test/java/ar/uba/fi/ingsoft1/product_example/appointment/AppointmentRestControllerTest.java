@@ -53,6 +53,8 @@ class AppointmentRestControllerTest {
     @MockitoBean
     private AppointmentService appointmentService;
     @MockitoBean
+    private AppointmentQueryService appointmentQueryService;
+    @MockitoBean
     private AppointmentBookingService appointmentBookingService;
     @MockitoBean
     private AppointmentPaymentService appointmentPaymentService;
@@ -117,7 +119,7 @@ class AppointmentRestControllerTest {
     @WithMockUser
     void getByDateReturns200WithList() throws Exception {
         AppointmentDTO resultDto = new AppointmentDTO(1L, 10L, "Corte", null, null, LocalDate.of(2025, 10, 10), LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true, false, null, null, false, null, null, null, null, null, null, null, null, null);
-        when(appointmentService.getAppointmentsByDate(LocalDate.of(2025, 10, 10))).thenReturn(List.of(resultDto));
+        when(appointmentQueryService.getAppointmentsByDate(LocalDate.of(2025, 10, 10))).thenReturn(List.of(resultDto));
 
         mockMvc.perform(get("/appointments")
                         .param("date", "2025-10-10")
@@ -138,7 +140,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void getByRangeReturns200() throws Exception {
-        when(appointmentService.getAppointmentsByRange(LocalDate.of(2025, 10, 10), LocalDate.of(2025, 10, 15)))
+        when(appointmentQueryService.getAppointmentsByRange(LocalDate.of(2025, 10, 10), LocalDate.of(2025, 10, 15)))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/appointments/range")

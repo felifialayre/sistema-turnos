@@ -39,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 class AppointmentRestController {
 
     private final AppointmentService appointmentService;
+    private final AppointmentQueryService appointmentQueryService;
     private final AppointmentBookingService appointmentBookingService;
     private final AppointmentPaymentService appointmentPaymentService;
     private final BlockingService blockingService;
@@ -54,7 +55,7 @@ class AppointmentRestController {
     @Operation(summary = "Get appointments by date")
     ResponseEntity<List<AppointmentDTO>> getByDate(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok(appointmentService.getAppointmentsByDate(date));
+        return ResponseEntity.ok(appointmentQueryService.getAppointmentsByDate(date));
     }
 
     @GetMapping("/range")
@@ -62,7 +63,7 @@ class AppointmentRestController {
     ResponseEntity<List<AppointmentDTO>> getByRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(appointmentService.getAppointmentsByRange(from, to));
+        return ResponseEntity.ok(appointmentQueryService.getAppointmentsByRange(from, to));
     }
 
     @GetMapping("/blocks")
@@ -126,7 +127,7 @@ class AppointmentRestController {
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public ResponseEntity<AppointmentDTO> getById(@PathVariable Long id) {
-        Appointment appointment = appointmentService.getById(id);
+        Appointment appointment = appointmentQueryService.getById(id);
         return ResponseEntity.ok(AppointmentDTO.from(appointment));
     }
 

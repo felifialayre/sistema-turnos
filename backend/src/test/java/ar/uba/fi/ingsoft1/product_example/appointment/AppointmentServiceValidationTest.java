@@ -71,6 +71,7 @@ class AppointmentServiceValidationTest {
 
     @InjectMocks private AppointmentService appointmentService;
     @InjectMocks private AppointmentBookingService bookingService;
+    @InjectMocks private AppointmentQueryService queryService;
 
     private User provider;
     private LocalDate date;
@@ -396,7 +397,7 @@ class AppointmentServiceValidationTest {
     @Test
     void getById_notFound_throws404() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> appointmentService.getById(99L));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> queryService.getById(99L));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
