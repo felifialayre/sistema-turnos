@@ -16,6 +16,15 @@ La aplicación está deployada y accesible en ese link. Las instrucciones de aba
 - Pago de seña con distintas estrategias (wallet / tarjeta mockeada).
 - Notificaciones por mail y Telegram.
 
+## Equipo y metodología
+
+El proyecto se desarrolló con **Scrum**, en sprints, **rotando los roles** en cada uno para que todos pasen por las distintas responsabilidades:
+
+- **2 DEV** — desarrollo de las historias.
+- **1 QA / Tester** — tests automatizados, pruebas manuales y reporte de bugs.
+- **1 SM** (Scrum Master) — facilita el proceso y destraba impedimentos.
+- **1 PO** (Product Owner) — prioriza el backlog y valida las historias.
+
 ## Tecnologías
 
 | Capa        | Stack                                                        |
@@ -143,6 +152,8 @@ Adminer es una UI web para ver y manipular la base de datos: permite ver las tab
 | Contraseña     | dev-password |
 | Base de datos  | products     |
 
+> No usar en producción
+
 ---
 
 ## 7. Definition of Done
@@ -154,13 +165,3 @@ Adminer es una UI web para ver y manipular la base de datos: permite ver las tab
 5. **El MR fue mergeado a master.** Una historia no está en DONE si el código sigue en una rama.
 6. **No rompe funcionalidad existente.** El código nuevo no rompe algo que ya andaba.
 
-## Equipo y metodología
-
-El proyecto se desarrolló con **Scrum**, en sprints, **rotando los roles** en cada uno para que todos pasen por las distintas responsabilidades:
-
-- **2 DEV** — desarrollo de las historias.
-- **1 QA / Tester** — tests automatizados, pruebas manuales y reporte de bugs.
-- **1 SM** (Scrum Master) — facilita el proceso y destraba impedimentos.
-- **1 PO** (Product Owner) — prioriza el backlog y valida las historias.
-
-> El detalle de sprints, historias, decisiones de diseño y métricas se documenta en el **informe PDF** del proyecto.
