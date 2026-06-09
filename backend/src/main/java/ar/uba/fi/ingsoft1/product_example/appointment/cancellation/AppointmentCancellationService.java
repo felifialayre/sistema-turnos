@@ -1,7 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+package ar.uba.fi.ingsoft1.product_example.appointment.cancellation;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,19 +7,24 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import org.springframework.context.event.EventListener;
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 
 @Service
 @Transactional
-public class AppointmentService {
+public class AppointmentCancellationService {
 
     private final AppointmentRepository appointmentRepository;
     private final ClientCancellationCounterService cancellationCounterService;
@@ -30,7 +32,7 @@ public class AppointmentService {
     private final TelegramNotificationService telegramNotificationService;
     private final CurrentUserResolver currentUserResolver;
 
-    public AppointmentService(
+    public AppointmentCancellationService(
             AppointmentRepository appointmentRepository,
             ClientCancellationCounterService cancellationCounterService,
             RefundCalculator refundCalculator,

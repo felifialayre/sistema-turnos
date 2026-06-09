@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
@@ -51,7 +52,7 @@ class AppointmentRestControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private AppointmentService appointmentService;
+    private AppointmentCancellationService appointmentCancellationService;
     @MockitoBean
     private AppointmentQueryService appointmentQueryService;
     @MockitoBean
@@ -169,7 +170,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser
     void cancelAppointmentReturns200AndNotifiedStatus() throws Exception {
-        when(appointmentService.cancelAppointment(1L, true)).thenReturn(true);
+        when(appointmentCancellationService.cancelAppointment(1L, true)).thenReturn(true);
 
         mockMvc.perform(delete("/appointments/1")
                         .param("notifyClient", "true")
@@ -319,7 +320,7 @@ class AppointmentRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deleteNonExistentAppointmentReturns404() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND))
-                .when(appointmentService).cancelAppointment(99L, false);
+                .when(appointmentCancellationService).cancelAppointment(99L, false);
 
         mockMvc.perform(delete("/appointments/{id}", 99L))
                 .andExpect(status().isNotFound());

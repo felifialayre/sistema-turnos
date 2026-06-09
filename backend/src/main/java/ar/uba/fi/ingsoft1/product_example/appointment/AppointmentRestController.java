@@ -6,6 +6,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
@@ -38,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class AppointmentRestController {
 
-    private final AppointmentService appointmentService;
+    private final AppointmentCancellationService appointmentCancellationService;
     private final AppointmentQueryService appointmentQueryService;
     private final AppointmentBookingService appointmentBookingService;
     private final AppointmentPaymentService appointmentPaymentService;
@@ -113,7 +114,7 @@ class AppointmentRestController {
             @PathVariable Long id, 
             @RequestParam(defaultValue = "false") boolean notifyClient) {
         
-        boolean notified = appointmentService.cancelAppointment(id, notifyClient);
+        boolean notified = appointmentCancellationService.cancelAppointment(id, notifyClient);
         return ResponseEntity.ok(java.util.Map.of("notified", notified));
     }
 
