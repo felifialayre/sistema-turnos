@@ -18,7 +18,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
@@ -58,8 +58,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/products").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.POST, "/catalog-services").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.PATCH, "/catalog-services/**").hasRole(UserRole.ADMIN.toString())
-                        .requestMatchers(HttpMethod.POST,   "/appointments/block-day").hasRole(UserRole.ADMIN.toString())
-                        .requestMatchers(HttpMethod.DELETE, "/appointments/block-time-range/**").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers(HttpMethod.POST,   "/appointments/blocks").hasRole(UserRole.ADMIN.toString())
+                        .requestMatchers(HttpMethod.DELETE, "/appointments/blocks/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.POST, "/employees").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.PATCH, "/employees/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(HttpMethod.DELETE, "/employees/**").hasRole(UserRole.ADMIN.toString())

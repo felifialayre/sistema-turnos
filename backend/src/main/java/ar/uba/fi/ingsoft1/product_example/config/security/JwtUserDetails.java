@@ -1,6 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.config.security;
 
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 public record JwtUserDetails (
         String username,

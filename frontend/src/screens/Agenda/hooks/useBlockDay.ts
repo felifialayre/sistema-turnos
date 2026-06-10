@@ -39,7 +39,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     setBlockLoading(true);
 
     try {
-      const preview = await appointmentsApi.previewBlockDay(day, getEmployeeId());
+      const preview = await appointmentsApi.previewBlock(day, getEmployeeId());
 
       setBlockPreview(preview);
     } catch {
@@ -63,7 +63,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     if (!blockingDay) return;
 
     try {
-      const preview = await appointmentsApi.previewBlockDay(blockingDay, getEmployeeId());
+      const preview = await appointmentsApi.previewBlock(blockingDay, getEmployeeId());
 
       setBlockPreview(preview);
     } catch {
@@ -83,7 +83,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     const employeeId = getEmployeeId();
     setBlockLoading(true);
     try {
-      await appointmentsApi.createBlockedTimeRange({
+      await appointmentsApi.createBlock({
         date: blockingDay,
         startTime: rangeStart,
         endTime: rangeEnd,
@@ -98,10 +98,17 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     }
   };
 
+  const findDayBlockId = (employeeId: number | null): number | null => {
+    if (!blockingDay) return null;
+    const details = blockedDetailsByDate[blockingDay] ?? [];
+    const match = details.find((d) => d.employeeId === employeeId);
+    return match ? match.id : null;
+  };
+
   const deleteBlockedTimeRange = async (id: number) => {
     setBlockError(null);
     try {
-      await appointmentsApi.deleteBlockedTimeRange(id);
+      await appointmentsApi.deleteBlock(id);
       onChanged();
       await refetchPreview();
     } catch (err) {
@@ -109,11 +116,10 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     }
   };
 
-  const deleteDayBlock = async (employeeId: number | null) => {
-    if (!blockingDay) return;
+  const deleteDayBlock = async (id: number) => {
     setBlockError(null);
     try {
-      await appointmentsApi.unblockDay(blockingDay, employeeId);
+      await appointmentsApi.deleteBlock(id);
       onChanged();
       await refetchPreview();
     } catch (err) {
@@ -130,7 +136,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     const employeeId = getEmployeeId();
 
     try {
-      const result = await appointmentsApi.blockDay(
+      const result = await appointmentsApi.createBlock(
         {
           date: blockingDay,
           reason: blockReason,
@@ -151,7 +157,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
 
       await onChanged();
 
-      const freshPreview = await appointmentsApi.previewBlockDay(blockingDay, employeeId);
+      const freshPreview = await appointmentsApi.previewBlock(blockingDay, employeeId);
 
       setBlockPreview(freshPreview);
 
@@ -160,7 +166,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
       close();
     } catch (err) {
       try {
-        const fresh = await appointmentsApi.previewBlockDay(blockingDay, employeeId);
+        const fresh = await appointmentsApi.previewBlock(blockingDay, employeeId);
 
         setBlockPreview(fresh);
 
@@ -177,8 +183,12 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
     if (!blockingDay) return;
     setBlockError(null);
     try {
-      const employeeId = getEmployeeId();
-      await appointmentsApi.unblockDay(blockingDay, employeeId);
+      const id = findDayBlockId(getEmployeeId());
+      if (id === null) {
+        setBlockError("No se encontró el bloqueo de día a eliminar.");
+        return;
+      }
+      await appointmentsApi.deleteBlock(id);
       onChanged();
       await refetchPreview();
     } catch (err) {
@@ -204,7 +214,7 @@ export function useBlockDay({ blockedDetailsByDate, blockedRangesByDate, onChang
       setBlockLoading(true);
 
       try {
-        const data = await appointmentsApi.previewBlockDay(blockingDay, getEmployeeId());
+        const data = await appointmentsApi.previewBlock(blockingDay, getEmployeeId());
 
         setBlockPreview(data);
       } catch {

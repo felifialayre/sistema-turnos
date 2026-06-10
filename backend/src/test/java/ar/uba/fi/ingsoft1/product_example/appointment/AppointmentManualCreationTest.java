@@ -1,4 +1,11 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -31,18 +38,19 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentManualCreationTest {
@@ -62,19 +70,19 @@ public class AppointmentManualCreationTest {
 
 
     @Mock
-    private BlockedDayRepository blockedDayRepository;
-
-    @Mock
-    private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    private BlockRepository blockRepository;
 
     @Mock
     private SlotHoldRepository slotHoldRepository;
+
+    @Mock
+    private CurrentUserResolver currentUserResolver;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks
-    private AppointmentService appointmentService;
+    private AppointmentBookingService appointmentService;
 
     private User mockProvider;
     private CatalogService mockService;
@@ -104,6 +112,7 @@ public class AppointmentManualCreationTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(mockProvider));
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(mockProvider);
 
         mockService = new CatalogService();
         mockService.setId(10L);
@@ -144,8 +153,8 @@ public class AppointmentManualCreationTest {
         when(appointmentRepository.existsOverlappingEmployeeSlot(
                 eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
         )).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(invocation -> {
             Appointment saved = invocation.getArgument(0);
@@ -183,7 +192,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Client must have at least an email or phone number"));
+        assertTrue(exception.getReason().contains("email o un teléfono"));
     }
 
     @Test
@@ -194,8 +203,8 @@ public class AppointmentManualCreationTest {
         when(appointmentRepository.existsOverlappingEmployeeSlot(
                 eq(mockProvider), eq(mockEmployee), eq(futureDate), eq(validTime), any()
         )).thenReturn(true);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, futureDate, validTime, 
@@ -207,7 +216,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("already taken"));
+        assertTrue(exception.getReason().contains("ocupado"));
     }
 
     @Test
@@ -232,7 +241,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("outside the employee availability"));
+        assertTrue(exception.getReason().contains("disponibilidad del empleado"));
     }
 
     @Test
@@ -251,7 +260,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("outside the working hours"));
+        assertTrue(exception.getReason().contains("horario de atención"));
         verify(employeeRepository, never()).findById(any());
         verify(appointmentRepository, never()).save(any());
     }
@@ -270,7 +279,7 @@ public class AppointmentManualCreationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Cannot create an appointment in the past"));
+        assertTrue(exception.getReason().contains("en el pasado"));
         
         verify(catalogServiceRepository, never()).findById(any());
         verify(appointmentRepository, never()).save(any());

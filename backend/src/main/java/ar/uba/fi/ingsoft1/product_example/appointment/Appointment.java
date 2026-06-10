@@ -5,9 +5,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.user.User;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -86,13 +86,13 @@ public class Appointment {
     private Long clientTelegramChatId;
 
     @Column(length = 20)
-    private String paymentStatus = "NONE"; // NONE | DEPOSIT_PAID | FULL_PAID | PENDING
+    private String paymentStatus = "NONE";
 
     @Column(precision = 12, scale = 2)
     private BigDecimal amountPaid;
 
     @Column(length = 30)
-    private String paymentMethod; // MERCADO_PAGO | TRANSFER | CASH
+    private String paymentMethod;
 
     @Column(length = 64)
     private String mpPaymentId;

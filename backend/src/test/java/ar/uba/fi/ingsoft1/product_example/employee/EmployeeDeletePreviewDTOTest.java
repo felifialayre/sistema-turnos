@@ -1,5 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDeletePreviewDTO;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import org.junit.jupiter.api.Test;
@@ -9,13 +11,13 @@ class EmployeeDeletePreviewDTOTest {
     @Test
     void exposesTurnosFuturos() {
         EmployeeDeletePreviewDTO dto = new EmployeeDeletePreviewDTO(5);
-        assertEquals(5, dto.turnosFuturos());
+        assertEquals(5, dto.futureAppointments());
     }
 
     @Test
     void zeroIsValid() {
         EmployeeDeletePreviewDTO dto = new EmployeeDeletePreviewDTO(0);
-        assertEquals(0, dto.turnosFuturos());
+        assertEquals(0, dto.futureAppointments());
     }
 
     @Test

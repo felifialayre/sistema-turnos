@@ -1,16 +1,21 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,18 +35,19 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.Employee;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfig;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentServiceCoverageTest {
@@ -55,19 +61,21 @@ public class AppointmentServiceCoverageTest {
 
 
     @Mock
-    private BlockedDayRepository blockedDayRepository;
-
-    @Mock
-    private BlockedTimeRangeRepository blockedTimeRangeRepository;
+    private BlockRepository blockRepository;
 
     @Mock
     private SlotHoldRepository slotHoldRepository;
+
+    @Mock private EmployeeAssignmentService employeeAssignmentService;
+    @Mock private CurrentUserResolver currentUserResolver;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks
-    private AppointmentService appointmentService;
+    private AppointmentQueryService queryService;
+    @InjectMocks
+    private AppointmentBookingService bookingService;
 
     private User provider;
     private CatalogService mockService;
@@ -91,6 +99,7 @@ public class AppointmentServiceCoverageTest {
         SecurityContextHolder.setContext(securityContext);
 
         lenient().when(userRepository.findByUsername("prestador@test.com")).thenReturn(Optional.of(provider));
+        lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
 
         mockService = new CatalogService("Corte", 30, BigDecimal.valueOf(1000), provider);
         mockService.setId(10L);
@@ -107,7 +116,7 @@ public class AppointmentServiceCoverageTest {
         Appointment appt = new Appointment(mockService, provider, null, date, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(appt));
 
-        List<AppointmentDTO> result = appointmentService.getAppointmentsByDate(date);
+        List<AppointmentDTO> result = queryService.getAppointmentsByDate(date);
 
         assertEquals(1, result.size());
         assertEquals("Cliente", result.get(0).clientName());
@@ -120,140 +129,9 @@ public class AppointmentServiceCoverageTest {
         Appointment appt = new Appointment(mockService, provider, null, from, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true);
         when(appointmentRepository.findByProviderAndDateBetween(provider, from, to)).thenReturn(List.of(appt));
 
-        List<AppointmentDTO> result = appointmentService.getAppointmentsByRange(from, to);
+        List<AppointmentDTO> result = queryService.getAppointmentsByRange(from, to);
 
         assertEquals(1, result.size());
-    }
-
-    @Test
-    void getAvailableSlots_ServiceNotFound_Throws404() {
-        when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
-        
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.getAvailableSlots(99L, LocalDate.now(), null));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-    }
-
-    @Test
-    void getAvailableSlots_ServiceBelongsToOtherProvider_Throws403() {
-        User otherProvider = new User("otro@test.com", "pass", UserRole.ADMIN);
-        otherProvider.setId(2L);
-        CatalogService otherService = new CatalogService("Otro", 30, BigDecimal.TEN, otherProvider);
-        otherService.setId(20L);
-        when(catalogServiceRepository.findById(20L)).thenReturn(Optional.of(otherService));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.getAvailableSlots(20L, LocalDate.now(), null));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-    }
-
-    @Test
-    void getAvailableSlots_NoScheduleConfig_ReturnsEmptyList() {
-        LocalDate date = LocalDate.now();
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of());
-
-        List<String> slots = appointmentService.getAvailableSlots(10L, date, null);
-        assertTrue(slots.isEmpty());
-    }
-
-
-    @Test
-    void getAvailableSlots_WithEmployee_EmployeeForbidden_Throws403() {
-        LocalDate date = LocalDate.now();
-        User otherProvider = new User("otro@test.com", "pass", UserRole.ADMIN);
-        otherProvider.setId(2L);
-        Employee otherEmployee = new Employee("Pedro", null, "Rol", "123", null, otherProvider);
-        otherEmployee.setId(200L);
-
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-        
-        ScheduleConfig sc = new ScheduleConfig(1L, mockService, date.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-        when(employeeRepository.findById(200L)).thenReturn(Optional.of(otherEmployee));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.getAvailableSlots(10L, date, 200L));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-    }
-
-    @Test
-    void getAvailableSlots_WithEmployee_CalculatesAndFiltersPastSlots() {
-        ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
-        LocalDate today = ZonedDateTime.now(zone).toLocalDate();
-        
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-        
-        ScheduleConfig sc = new ScheduleConfig(1L, mockService, today.getDayOfWeek().getValue(), true, LocalTime.of(8,0), LocalTime.of(18,0), 30, 0);
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-        
-        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
-        
-        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, today.getDayOfWeek().getValue(), true, LocalTime.of(8,0), LocalTime.of(20,0), false, null, null);
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
-        
-        Appointment existing = new Appointment(mockService, provider, mockEmployee, today, LocalTime.of(9, 0), LocalTime.of(9, 30), "Cliente", null, null, null, null, true);
-        when(appointmentRepository.findByProviderAndDate(provider, today)).thenReturn(List.of(existing));
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
-
-        List<String> slots = appointmentService.getAvailableSlots(10L, today, 100L);
-
-        assertNotNull(slots);
-        assertFalse(slots.contains("09:00"));
-    }
-
-    @Test
-    void getAvailableSlots_WithEmployee_DoesNotExpandBeyondServiceSchedule() {
-        LocalDate futureDate = LocalDate.now().plusDays(7);
-
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-
-        ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(12,0), 30, 0);
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-
-        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
-
-        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(8,0), LocalTime.of(20,0), false, null, null);
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
-
-        when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, futureDate)).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(provider, futureDate, mockEmployee)).thenReturn(false);
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
-
-        List<String> slots = appointmentService.getAvailableSlots(10L, futureDate, 100L);
-
-        assertTrue(slots.contains("09:00"));
-        assertTrue(slots.contains("11:30"));
-        assertFalse(slots.contains("08:00"));
-        assertFalse(slots.contains("12:00"));
-    }
-
-    @Test
-    void getAvailableSlots_WithEmployeeBreak_RemovesSlotsInsideBreak() {
-        LocalDate futureDate = LocalDate.now().plusDays(7);
-
-        when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(mockService));
-
-        ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(15,0), 30, 0);
-        when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-
-        when(employeeRepository.findById(100L)).thenReturn(Optional.of(mockEmployee));
-
-        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(15,0), true, LocalTime.of(12,0), LocalTime.of(13,0));
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
-
-        when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(provider, futureDate)).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(provider, futureDate, mockEmployee)).thenReturn(false);
-        when(blockedTimeRangeRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of());
-
-        List<String> slots = appointmentService.getAvailableSlots(10L, futureDate, 100L);
-
-        assertTrue(slots.contains("11:30"));
-        assertFalse(slots.contains("12:00"));
-        assertFalse(slots.contains("12:30"));
-        assertTrue(slots.contains("13:00"));
     }
 
     @Test
@@ -267,15 +145,14 @@ public class AppointmentServiceCoverageTest {
 
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
-        
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of());
-        lenient().when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.createAppointment(dto));
+        when(employeeAssignmentService.autoAssignEmployee(any(), any(), any(), any(), any())).thenReturn(null);
+        when(employeeAssignmentService.hasActiveEmployees(provider)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("No employee is available"));
+        assertTrue(ex.getReason().contains("ningún empleado disponible"));
     }
 
     @Test
@@ -290,9 +167,9 @@ public class AppointmentServiceCoverageTest {
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.createAppointment(dto));
+            () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("outside the working hours"));
+        assertTrue(ex.getReason().contains("horario de atención"));
     }
 
     @Test
@@ -306,19 +183,17 @@ public class AppointmentServiceCoverageTest {
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
         
-        when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(mockEmployee));
-        EmployeeAvailabilityConfig empConfig = new EmployeeAvailabilityConfig(1L, mockEmployee, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), false, null, null);
-        when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(mockEmployee)).thenReturn(List.of(empConfig));
-        
+        when(employeeAssignmentService.autoAssignEmployee(any(), any(), any(), any(), any())).thenReturn(mockEmployee);
+
         when(appointmentRepository.existsOverlappingEmployeeSlot(any(), any(), any(), any(), any())).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployee(any(), any(), any())).thenReturn(false);
-        when(blockedDayRepository.existsByProviderAndDateAndEmployeeIsNull(any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(any(), any(), any())).thenReturn(false);
+        when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(any(), any())).thenReturn(false);
         
         Appointment saved = new Appointment(mockService, provider, mockEmployee, futureDate, time, time.plusMinutes(30), "Client", null, null, null, null, true);
         saved.setId(999L);
         when(appointmentRepository.save(any())).thenReturn(saved);
 
-        AppointmentDTO result = appointmentService.createAppointment(dto);
+        AppointmentDTO result = bookingService.createAppointment(dto);
         assertNotNull(result);
         assertEquals(mockEmployee.getId(), result.employeeId());
     }

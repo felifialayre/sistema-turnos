@@ -22,11 +22,16 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ar.uba.fi.ingsoft1.product_example.notification.controller.NotificationController;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationSearchDTO;
+import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @WebMvcTest(controllers = NotificationController.class)
 @Import({SecurityConfig.class, JwtService.class})

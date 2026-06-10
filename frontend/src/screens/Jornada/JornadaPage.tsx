@@ -144,7 +144,7 @@ export default function WorkdayPage() {
           Jornada Laboral
         </h1>
         <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
-          Seleccioná un servicio para configurar sus días y horarios de atención.
+          Configurá los días y horarios de atención para cada servicio. Estos horarios determinan qué slots van a estar disponibles para que tus clientes reserven.
         </p>
       </div>
 

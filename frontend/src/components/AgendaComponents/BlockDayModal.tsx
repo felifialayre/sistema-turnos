@@ -24,7 +24,7 @@ interface Props {
   onClose: () => void;
   onConfirmBlockTimeRange: () => void;
   onDeleteBlockedTimeRange: (id: number) => void;
-  onDeleteDayBlock: (employeeId: number | null) => void;
+  onDeleteDayBlock: (id: number) => void;
   onConfirmBlockDay: (cancelExisting?: boolean) => void;
   onUnblockDay: () => void;
 }
@@ -120,7 +120,7 @@ export function BlockDayModal(props: Props) {
                 <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
                   {dayBlocks.map((b) => (
                     <li
-                      key={`day-${b.employeeId ?? "global"}`}
+                      key={`day-${b.id}`}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -137,7 +137,7 @@ export function BlockDayModal(props: Props) {
                       </div>
                       <button
                         className="btn btn-sm btn-outline-danger"
-                        onClick={() => props.onDeleteDayBlock(b.employeeId)}
+                        onClick={() => props.onDeleteDayBlock(b.id)}
                         disabled={props.blockLoading}
                         title="Eliminar bloqueo de día"
                       >

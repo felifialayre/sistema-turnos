@@ -1,4 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

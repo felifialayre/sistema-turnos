@@ -11,7 +11,8 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-
+import ar.uba.fi.ingsoft1.product_example.notification.repository.NotificationRepository;
+import ar.uba.fi.ingsoft1.product_example.notification.scheduler.NotificationCleanupScheduler;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockitoExtension.class)

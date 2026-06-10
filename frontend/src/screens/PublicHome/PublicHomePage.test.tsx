@@ -18,7 +18,7 @@ vi.mock("@/models/auth/AuthContext", () => ({
   useClientAuth: () => ({ user: null, logout: vi.fn() }),
 }));
 
-import { api } from "@/services/apiClient";
+import { ApiError, api } from "@/services/apiClient";
 import PublicHomePage from "./PublicHomePage";
 
 function renderAt(slug: string) {
@@ -81,5 +81,33 @@ describe("PublicHomePage — filtro de horario del local", () => {
     const link = screen.getByRole("link", { name: /reservar/i });
     expect(link).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /reservar/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("PublicHomePage — carga pública sin sesión", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("pide el perfil público con auth: false para no mandar una sesión vencida", async () => {
+    (api.get as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...baseProvider,
+      bookingReady: true,
+    });
+
+    renderAt("juan");
+
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+
+    expect(api.get).toHaveBeenCalledWith("/public/providers/juan", { auth: false });
+  });
+
+  it("muestra un mensaje de error en vez de quedar en blanco cuando la carga falla", async () => {
+    (api.get as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError(401, "Sesión expirada."));
+
+    renderAt("juan");
+
+    await waitFor(() => screen.getByText(/no pudimos cargar/i));
+    expect(screen.getByRole("button", { name: /reintentar/i })).toBeInTheDocument();
   });
 });

@@ -238,9 +238,14 @@ export default function AgendaPage() {
         }}
       />
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-0">
-          Agenda
-        </h1>
+        <div>
+          <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1">
+            Agenda
+          </h1>
+          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+            Visualizá y gestioná todos tus turnos por día, semana o mes. Podés crear turnos manuales, cancelar existentes y bloquear días u horarios.
+          </p>
+        </div>
         <button className="btn-teal" style={{ whiteSpace: "nowrap" }} onClick={() => appointmentForm.setShowForm(true)}>
           + Nuevo turno
         </button>

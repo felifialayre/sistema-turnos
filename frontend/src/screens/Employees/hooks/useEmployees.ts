@@ -19,8 +19,8 @@ export function useEmployees(page: number, pageSize: number) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
-  const [turnosFuturos, setTurnosFuturos] = useState<number | null>(null);
-  const [cargandoPreview, setCargandoPreview] = useState(false);
+  const [futureAppointments, setFutureAppointments] = useState<number | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const isSubmittingRef = useRef(false);
   const [toggleTarget, setToggleTarget] = useState<Employee | null>(null);
   const [toggleImpact, setToggleImpact] = useState<EmployeeAvailabilityImpact | null>(null);
@@ -158,20 +158,20 @@ export function useEmployees(page: number, pageSize: number) {
 
   const requestDelete = async (employee: Employee) => {
     if (employee.providerProfile) return;
-    setTurnosFuturos(null);
-    setCargandoPreview(true);
+    setFutureAppointments(null);
+    setLoadingPreview(true);
     setDeleteTarget(employee);
     try {
-      const preview = await employeesApi.previewEliminacion(employee.id);
-      setTurnosFuturos(preview.turnosFuturos);
+      const preview = await employeesApi.previewDeletion(employee.id);
+      setFutureAppointments(preview.futureAppointments);
     } catch {
-      setTurnosFuturos(null);
+      setFutureAppointments(null);
     } finally {
-      setCargandoPreview(false);
+      setLoadingPreview(false);
     }
   };
 
-  const cancelDelete = () => { setDeleteTarget(null); setTurnosFuturos(null); };
+  const cancelDelete = () => { setDeleteTarget(null); setFutureAppointments(null); };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -180,7 +180,7 @@ export function useEmployees(page: number, pageSize: number) {
     try {
       await employeesApi.del(deleteTarget.id);
       setDeleteTarget(null);
-      setTurnosFuturos(null);
+      setFutureAppointments(null);
       await reload();
     } catch (err) {
       setError(getErrorMessage(err, "Error al borrar el empleado"));
@@ -205,8 +205,8 @@ export function useEmployees(page: number, pageSize: number) {
     error,
     loading,
     deleteTarget,
-    turnosFuturos,
-    cargandoPreview,
+    futureAppointments,
+    loadingPreview,
     openCreate,
     openEdit,
     closeModal,

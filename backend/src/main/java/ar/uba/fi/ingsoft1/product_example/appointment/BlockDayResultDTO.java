@@ -1,3 +1,0 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
-
-public record BlockDayResultDTO(int cancelled, int notified, int failed) {}

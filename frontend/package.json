@@ -22,7 +22,7 @@
     "react-bootstrap": "^2.10.10",
     "react-datepicker": "^9.1.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.14.2",
+    "react-router-dom": "^7.17.0",
     "typescript": "~5.9.2",
     "vite": "^7.1.7",
     "vite-tsconfig-paths": "^5.1.4",

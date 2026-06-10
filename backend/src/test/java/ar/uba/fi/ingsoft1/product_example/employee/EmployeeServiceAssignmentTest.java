@@ -1,12 +1,15 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.CatalogServiceRepository;
+import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
+import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.user.User;
-import ar.uba.fi.ingsoft1.product_example.user.UserRepository;
-import ar.uba.fi.ingsoft1.product_example.user.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +21,15 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
+import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAssignedServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceAssignmentDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImpactDTO;
 
 import java.util.HashSet;
 import java.util.List;
@@ -31,20 +43,15 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class EmployeeServiceAssignmentTest {
 
-    @Mock
-    private EmployeeRepository employeeRepository;
+    @Mock private EmployeeRepository employeeRepository;
+    @Mock private CatalogServiceRepository catalogServiceRepository;
+    @Mock private AppointmentRepository appointmentRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private EmployeeAvailabilityService availabilityService;
+    @Mock private EmployeeImpactService impactService;
 
-    @Mock
-    private CatalogServiceRepository catalogServiceRepository;
-
-    @Mock
-    private AppointmentRepository appointmentRepository;
-
-    @Mock
-    private UserRepository userRepository;
-
-    @InjectMocks
-    private EmployeeService employeeService;
+    @InjectMocks private EmployeeManagementService employeeService;
+    @InjectMocks private EmployeeImpactService impactServiceDirect;
 
     private User mockUser;
     private Employee mockEmployee;
@@ -95,11 +102,10 @@ public class EmployeeServiceAssignmentTest {
         when(employeeRepository.save(any(Employee.class))).thenReturn(mockEmployee);
 
         EmployeeServiceAssignmentDTO assignmentDto = new EmployeeServiceAssignmentDTO(List.of(100L));
-        Optional<List<EmployeeAssignedServiceDTO>> result = employeeService.replaceAssignedServices(10L, assignmentDto);
+        List<EmployeeAssignedServiceDTO> result = employeeService.replaceAssignedServices(mockUser, 10L, assignmentDto);
 
-        assertTrue(result.isPresent());
-        assertEquals(1, result.get().size());
-        assertEquals("Corte de Pelo", result.get().get(0).name());
+        assertEquals(1, result.size());
+        assertEquals("Corte de Pelo", result.get(0).name());
         verify(employeeRepository, times(1)).save(mockEmployee);
     }
 
@@ -113,7 +119,7 @@ public class EmployeeServiceAssignmentTest {
         EmployeeServiceAssignmentDTO assignmentDto = new EmployeeServiceAssignmentDTO(List.of(200L));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-            employeeService.replaceAssignedServices(10L, assignmentDto);
+            employeeService.replaceAssignedServices(mockUser, 10L, assignmentDto);
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
@@ -131,7 +137,6 @@ public class EmployeeServiceAssignmentTest {
         newService.setId(101L);
         newService.setName("Coloración");
         newService.setActive(true);
-        
         newService.setPrice(BigDecimal.valueOf(2500)); 
         
         when(catalogServiceRepository.findByIdAndUser(101L, mockUser))
@@ -139,7 +144,7 @@ public class EmployeeServiceAssignmentTest {
         when(employeeRepository.save(any(Employee.class))).thenReturn(mockEmployee);
 
         EmployeeServiceAssignmentDTO assignmentDto = new EmployeeServiceAssignmentDTO(List.of(101L));
-        employeeService.replaceAssignedServices(10L, assignmentDto);
+        employeeService.replaceAssignedServices(mockUser, 10L, assignmentDto);
 
         verify(appointmentRepository, never()).delete(any());
         verify(appointmentRepository, never()).deleteAll(any());
@@ -149,8 +154,6 @@ public class EmployeeServiceAssignmentTest {
 
     @Test
     void removingServiceWithFutureAppointmentsReturnsWarning() {
-        when(employeeRepository.findByIdAndUserAndDeletedFalse(10L, mockUser))
-                .thenReturn(Optional.of(mockEmployee));
         when(catalogServiceRepository.findByIdAndUser(100L, mockUser))
                 .thenReturn(Optional.of(mockActiveService));
 
@@ -158,9 +161,7 @@ public class EmployeeServiceAssignmentTest {
                 eq(mockUser), eq(mockEmployee), eq(mockActiveService), any(), any()
         )).thenReturn(3L);
 
-        Optional<EmployeeServiceRemovalImpactDTO> impact = employeeService.getServiceRemovalImpact(10L, 100L);
-
-        assertTrue(impact.isPresent());
-        assertEquals(3L, impact.get().affectedFutureAppointments());
+        EmployeeServiceRemovalImpactDTO impact = impactServiceDirect.getServiceRemovalImpact(mockUser, mockEmployee, 100L);
+        assertEquals(3L, impact.affectedFutureAppointments());
     }
 }

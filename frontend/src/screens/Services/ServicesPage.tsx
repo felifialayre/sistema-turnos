@@ -175,6 +175,9 @@ export default function ServicesPage() {
           <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
             Servicios
           </h1>
+          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+            Administrá los servicios que ofrecés: nombre, duración, precio y si requieren seña. Solo los servicios activos aparecen en tu página pública.
+          </p>
           <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
             {totalItems} {totalItems === 1 ? "servicio" : "servicios"} · {items.filter((service) => service.active).length}{" "}
             activos
