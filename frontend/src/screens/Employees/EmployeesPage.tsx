@@ -49,6 +49,9 @@ export default function EmployeesPage() {
           <h1 className="mb-1" style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }}>
             Personas que atienden
           </h1>
+          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+            Gestioná los integrantes de tu equipo, asignales servicios y configurá su disponibilidad horaria.
+          </p>
           <p className="mb-0 text-secondary" style={{ fontSize: 14 }}>
             {employees.totalItems} {employees.totalItems === 1 ? "persona" : "personas"} ·{" "}
             {activeOnPage} {activeOnPage === 1 ? "activo" : "activos"} en esta página

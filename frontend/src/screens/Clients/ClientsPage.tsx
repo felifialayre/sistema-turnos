@@ -73,6 +73,9 @@ export default function ClientsPage() {
         <div>
           <h1 style={{ fontSize: 26, fontWeight: 600 }} className="mb-1">Clientes</h1>
           <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+            Revisá el historial de clientes que reservaron al menos una vez en tu local.
+          </p>
+          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
             {filtered.length} {query ? "encontrados" : "en total"}
           </p>
         </div>

@@ -162,7 +162,9 @@ export default function ProviderProfilePage() {
   return (
     <div>
       <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-.4px" }} className="mb-1 text-dark">Mi perfil</h1>
-      <p className="text-muted small mb-4">Administrá los datos de tu cuenta y del local.</p>
+      <p className="mb-4" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+        Editá los datos de tu local: nombre, horario de atención por día y días activos. Esta información se muestra en tu página pública.
+      </p>
 
       <div className="row g-4">
 

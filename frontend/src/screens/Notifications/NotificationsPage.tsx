@@ -88,6 +88,9 @@ export default function NotificationsPage() {
             Notificaciones
           </h1>
           <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
+            Revisá los avisos de nuevos turnos, cancelaciones y otros eventos importantes de tu local.
+          </p>
+          <p className="mb-0" style={{ color: "var(--gray-400)", fontSize: 14 }}>
             {unread > 0 ? `${unread} sin leer` : "Estás al día"} · {totalItems} en total
           </p>
         </div>

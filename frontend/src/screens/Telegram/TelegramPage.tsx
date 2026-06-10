@@ -49,7 +49,7 @@ export default function TelegramPage() {
         Integración Telegram
       </h1>
       <p style={{ color: "var(--gray-400)", fontSize: 14 }} className="mb-4">
-        Permití que tus clientes reserven turnos por Telegram.
+        Conectá tu bot de Telegram para recibir notificaciones de turnos y permitir que tus clientes reserven directamente desde la app.
       </p>
 
       <div className="card-soft p-3 p-md-4" style={{ maxWidth: 640 }}>
