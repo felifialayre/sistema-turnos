@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment.availability;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
@@ -74,7 +74,7 @@ class LocalHoursFilterTest {
     @Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
-    @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private AppointmentBookingService appointmentService;
     @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;

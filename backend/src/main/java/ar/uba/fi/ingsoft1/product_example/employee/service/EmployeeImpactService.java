@@ -54,21 +54,21 @@ public class EmployeeImpactService {
     }
 
     public EmployeeDeletePreviewDTO previewDelete(User currentUser, Employee employee) {
-        int cantidad = appointmentRepository.findFutureAppointmentsForEmployee(
+        int count = appointmentRepository.findFutureAppointmentsForEmployee(
                 currentUser, employee, LocalDate.now(), LocalTime.now()
         ).size();
-        return new EmployeeDeletePreviewDTO(cantidad);
+        return new EmployeeDeletePreviewDTO(count);
     }
 
     public void cancelFutureAppointments(User currentUser, Employee employee, String reason) {
-        List<Appointment> turnosFuturos = appointmentRepository.findFutureAppointmentsForEmployee(
+        List<Appointment> futureAppointments = appointmentRepository.findFutureAppointmentsForEmployee(
                 currentUser, employee, LocalDate.now(), LocalTime.now()
         );
-        for (Appointment turno : turnosFuturos) {
-            turno.setCancelled(true);
-            turno.setCancellationReason(reason);
-            turno.setCancelledAt(LocalDateTime.now());
-            appointmentRepository.save(turno);
+        for (Appointment appointment : futureAppointments) {
+            appointment.setCancelled(true);
+            appointment.setCancellationReason(reason);
+            appointment.setCancelledAt(LocalDateTime.now());
+            appointmentRepository.save(appointment);
         }
     }
 

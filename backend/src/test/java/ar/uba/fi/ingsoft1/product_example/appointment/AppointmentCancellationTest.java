@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
@@ -69,7 +70,7 @@ public class AppointmentCancellationTest {
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks
-    private AppointmentService appointmentService;
+    private AppointmentCancellationService appointmentService;
 
     @Captor
     private ArgumentCaptor<Appointment> appointmentCaptor;
@@ -135,7 +136,7 @@ public class AppointmentCancellationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Cannot cancel a past appointment"));
+        assertTrue(exception.getReason().contains("cancelar un turno pasado"));
         
         verify(appointmentRepository, never()).save(any());
     }
@@ -156,7 +157,7 @@ public class AppointmentCancellationTest {
         });
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("already cancelled"));
+        assertTrue(exception.getReason().contains("ya está cancelado"));
         
         verify(appointmentRepository, never()).save(any());
     }
@@ -177,7 +178,7 @@ public class AppointmentCancellationTest {
         });
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("only cancel your own"));
+        assertTrue(exception.getReason().contains("cancelar tus propios"));
         
         verify(appointmentRepository, never()).save(any());
     }

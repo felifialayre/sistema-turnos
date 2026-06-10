@@ -78,9 +78,9 @@ public class BlockingService {
     public void deleteBlock(Long id) {
         User provider = currentUserResolver.getCurrentUser();
         Block block = blockRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Block not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloqueo no encontrado."));
         if (!block.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only delete your own blocks.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo podés eliminar tus propios bloqueos.");
         }
         blockRepository.delete(block);
     }
@@ -89,7 +89,7 @@ public class BlockingService {
             boolean cancelExisting) {
         LocalDate today = ZonedDateTime.now(ZONE).toLocalDate();
         if (dto.date().isBefore(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block past dates.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pueden bloquear fechas pasadas.");
         }
 
         int cancelled = 0;
@@ -110,7 +110,7 @@ public class BlockingService {
 
             for (Appointment appt : toCancel) {
                 appt.setCancelled(true);
-                appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Day blocked.");
+                appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Día bloqueado.");
                 appt.setCancelledAt(LocalDateTime.now());
                 appt.setCancelledBy("PROVIDER");
                 appointmentRepository.save(appt);
@@ -140,19 +140,19 @@ public class BlockingService {
 
     private BlockResultDTO createTimeRangeBlock(User provider, Employee targetEmployee, BlockCreateDTO dto) {
         if (dto.startTime() == null || dto.endTime() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start and end time are required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de inicio y de fin son obligatorias.");
         }
         if (!dto.endTime().isAfter(dto.startTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
         }
 
         ZonedDateTime now = ZonedDateTime.now(ZONE);
         LocalDate today = now.toLocalDate();
         if (dto.date().isBefore(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block past dates.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pueden bloquear fechas pasadas.");
         }
         if (dto.date().isEqual(today) && !dto.startTime().isAfter(now.toLocalTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot block a past time range.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se puede bloquear un rango horario pasado.");
         }
 
         if (hasFullDayBlock(provider, dto.date(), targetEmployee)) {
@@ -188,9 +188,9 @@ public class BlockingService {
             return null;
         }
         Employee employee = employeeRepository.findById(employeeId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
         if (!employee.getUser().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Employee does not belong to your account.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El empleado no pertenece a tu cuenta.");
         }
         return employee;
     }

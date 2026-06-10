@@ -1,12 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
-import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+package ar.uba.fi.ingsoft1.product_example.appointment.payment;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -23,34 +15,23 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
-import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
-import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
-class AppointmentServiceUpdatePaymentTest {
+class AppointmentPaymentServiceUpdatePaymentTest {
 
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private BlockRepository blockRepository;
-    @Mock private CatalogServiceRepository catalogServiceRepository;
-    @Mock private ScheduleConfigRepository scheduleConfigRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private EmployeeRepository employeeRepository;
-    @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
-    @Mock private SlotHoldRepository slotHoldRepository;
-    @Mock private ClientCancellationCounterService cancellationCounterService;
     @Mock private NotificationService notificationService;
     @Mock private TelegramNotificationService telegramNotificationService;
     @Mock private CurrentUserResolver currentUserResolver;
-    @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
-    @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
-    @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private AppointmentPaymentService paymentService;
 
     private Appointment basicAppointment() {
         Appointment a = new Appointment();
@@ -68,7 +49,7 @@ class AppointmentServiceUpdatePaymentTest {
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(
                 "FULL_PAID", new BigDecimal("1500"), "TRANSFER");
 
-        AppointmentDTO result = appointmentService.updatePayment(10L, dto);
+        AppointmentDTO result = paymentService.updatePayment(10L, dto);
 
         assertEquals("FULL_PAID", a.getPaymentStatus());
         assertEquals(new BigDecimal("1500"), a.getAmountPaid());
@@ -84,7 +65,7 @@ class AppointmentServiceUpdatePaymentTest {
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(
                 "DEPOSIT_PAID", new BigDecimal("500"), "CARD");
 
-        appointmentService.updatePayment(10L, dto);
+        paymentService.updatePayment(10L, dto);
 
         assertEquals("DEPOSIT_PAID", a.getPaymentStatus());
         assertEquals(new BigDecimal("500"), a.getAmountPaid());
@@ -101,7 +82,7 @@ class AppointmentServiceUpdatePaymentTest {
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO("FULL_PAID", null, null);
 
-        appointmentService.updatePayment(10L, dto);
+        paymentService.updatePayment(10L, dto);
 
         assertEquals(new BigDecimal("2000"), a.getAmountPaid());
     }
@@ -114,7 +95,7 @@ class AppointmentServiceUpdatePaymentTest {
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO("FULL_PAID", null, null);
 
-        appointmentService.updatePayment(10L, dto);
+        paymentService.updatePayment(10L, dto);
 
         assertEquals(new BigDecimal("777"), a.getAmountPaid());
     }
@@ -129,7 +110,7 @@ class AppointmentServiceUpdatePaymentTest {
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(null, null, null);
 
-        appointmentService.updatePayment(10L, dto);
+        paymentService.updatePayment(10L, dto);
 
         assertEquals("DEPOSIT_PAID", a.getPaymentStatus());
         assertEquals(new BigDecimal("250"), a.getAmountPaid());
@@ -143,9 +124,9 @@ class AppointmentServiceUpdatePaymentTest {
 
         org.springframework.web.server.ResponseStatusException ex = assertThrows(
                 org.springframework.web.server.ResponseStatusException.class,
-                () -> appointmentService.updatePayment(99L, dto));
+                () -> paymentService.updatePayment(99L, dto));
         assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, ex.getStatusCode());
-        assertEquals("Appointment not found: 99", ex.getReason());
+        assertEquals("Turno no encontrado: 99", ex.getReason());
         verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
@@ -158,7 +139,7 @@ class AppointmentServiceUpdatePaymentTest {
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(null, new BigDecimal("400"), null);
 
-        appointmentService.updatePayment(10L, dto);
+        paymentService.updatePayment(10L, dto);
 
         assertEquals("DEPOSIT_PAID", a.getPaymentStatus());
         assertEquals(new BigDecimal("400"), a.getAmountPaid());

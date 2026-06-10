@@ -83,8 +83,8 @@ export const employeesApi = {
     return response;
   },
 
-  previewEliminacion: (id: string) =>
-    api.get<{ turnosFuturos: number }>(`/employees/${id}/preview-eliminacion`),
+  previewDeletion: (id: string) =>
+    api.get<{ futureAppointments: number }>(`/employees/${id}/preview-deletion`),
 
   del: async (id: string) => {
     const response = await api.del(`/employees/${id}`);

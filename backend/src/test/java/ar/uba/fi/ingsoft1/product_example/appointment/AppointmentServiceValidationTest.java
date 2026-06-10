@@ -3,7 +3,10 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
@@ -68,7 +71,9 @@ class AppointmentServiceValidationTest {
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
-    @InjectMocks private AppointmentService appointmentService;
+    @InjectMocks private AppointmentCancellationService appointmentService;
+    @InjectMocks private AppointmentBookingService bookingService;
+    @InjectMocks private AppointmentQueryService queryService;
 
     private User provider;
     private LocalDate date;
@@ -140,7 +145,7 @@ class AppointmentServiceValidationTest {
 
     private ResponseStatusException createExpectingError(AppointmentCreateDTO dto) {
         return assertThrows(ResponseStatusException.class,
-                () -> appointmentService.createAppointmentForProvider(provider, dto, false));
+                () -> bookingService.createAppointmentForProvider(provider, dto, false));
     }
 
     // --- validaciones de createAppointmentForProvider ----------------------
@@ -352,7 +357,7 @@ class AppointmentServiceValidationTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
                 "cli@test.com", null, null, 999L, null, BigDecimal.valueOf(500), "TRANSFER", null);
 
-        appointmentService.createAppointmentForProvider(provider, dto, false);
+        bookingService.createAppointmentForProvider(provider, dto, false);
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(captor.capture());
@@ -379,7 +384,7 @@ class AppointmentServiceValidationTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
                 "cli@test.com", null, null, null, "FULL_PAID", BigDecimal.valueOf(1000), "CASH", null);
 
-        appointmentService.createAppointmentForProvider(provider, dto, false);
+        bookingService.createAppointmentForProvider(provider, dto, false);
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(captor.capture());
@@ -394,7 +399,7 @@ class AppointmentServiceValidationTest {
     @Test
     void getById_notFound_throws404() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> appointmentService.getById(99L));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> queryService.getById(99L));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
@@ -418,25 +423,6 @@ class AppointmentServiceValidationTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> appointmentService.cancelAppointment(5L, false));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-    }
-
-    @Test
-    void rejectTransfer_withTelegramClient_cancelsAndNotifies() {
-        Appointment a = new Appointment();
-        a.setId(5L);
-        a.setProvider(provider);
-        a.setPaymentMethod("TRANSFER");
-        a.setPaymentStatus("PENDING");
-        a.setCancelled(false);
-        a.setClientTelegramChatId(999L);
-        when(appointmentRepository.findById(5L)).thenReturn(Optional.of(a));
-        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
-
-        appointmentService.rejectTransfer(5L, "no llegó la plata");
-
-        assertEquals(Boolean.TRUE, a.getCancelled());
-        assertEquals("no llegó la plata", a.getCancellationReason());
-        verify(telegramNotificationService).sendTransferRejectedNotice(eq(999L), any(), eq("no llegó la plata"), any());
     }
 
     @Test

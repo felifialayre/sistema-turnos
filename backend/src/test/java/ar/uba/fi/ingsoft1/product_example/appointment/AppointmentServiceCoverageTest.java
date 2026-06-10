@@ -1,7 +1,9 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
@@ -71,7 +73,9 @@ public class AppointmentServiceCoverageTest {
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
     @InjectMocks
-    private AppointmentService appointmentService;
+    private AppointmentQueryService queryService;
+    @InjectMocks
+    private AppointmentBookingService bookingService;
 
     private User provider;
     private CatalogService mockService;
@@ -112,7 +116,7 @@ public class AppointmentServiceCoverageTest {
         Appointment appt = new Appointment(mockService, provider, null, date, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true);
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(appt));
 
-        List<AppointmentDTO> result = appointmentService.getAppointmentsByDate(date);
+        List<AppointmentDTO> result = queryService.getAppointmentsByDate(date);
 
         assertEquals(1, result.size());
         assertEquals("Cliente", result.get(0).clientName());
@@ -125,7 +129,7 @@ public class AppointmentServiceCoverageTest {
         Appointment appt = new Appointment(mockService, provider, null, from, LocalTime.of(10, 0), LocalTime.of(10, 30), "Cliente", null, null, null, null, true);
         when(appointmentRepository.findByProviderAndDateBetween(provider, from, to)).thenReturn(List.of(appt));
 
-        List<AppointmentDTO> result = appointmentService.getAppointmentsByRange(from, to);
+        List<AppointmentDTO> result = queryService.getAppointmentsByRange(from, to);
 
         assertEquals(1, result.size());
     }
@@ -146,9 +150,9 @@ public class AppointmentServiceCoverageTest {
         when(employeeAssignmentService.hasActiveEmployees(provider)).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> appointmentService.createAppointment(dto));
+            () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("No employee is available"));
+        assertTrue(ex.getReason().contains("ningún empleado disponible"));
     }
 
     @Test
@@ -163,9 +167,9 @@ public class AppointmentServiceCoverageTest {
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
-            () -> appointmentService.createAppointment(dto));
+            () -> bookingService.createAppointment(dto));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("outside the working hours"));
+        assertTrue(ex.getReason().contains("horario de atención"));
     }
 
     @Test
@@ -189,7 +193,7 @@ public class AppointmentServiceCoverageTest {
         saved.setId(999L);
         when(appointmentRepository.save(any())).thenReturn(saved);
 
-        AppointmentDTO result = appointmentService.createAppointment(dto);
+        AppointmentDTO result = bookingService.createAppointment(dto);
         assertNotNull(result);
         assertEquals(mockEmployee.getId(), result.employeeId());
     }

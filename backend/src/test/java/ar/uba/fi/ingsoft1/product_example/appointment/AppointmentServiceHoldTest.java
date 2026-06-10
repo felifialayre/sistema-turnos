@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.EmployeeAssignmentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
@@ -57,7 +58,7 @@ class AppointmentServiceHoldTest {
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
 
-    private AppointmentService appointmentService;
+    private AppointmentBookingService appointmentService;
 
     private User provider;
     private CatalogService service;
@@ -67,11 +68,11 @@ class AppointmentServiceHoldTest {
 
     @BeforeEach
     void setUp() {
-        appointmentService = new AppointmentService(
+        appointmentService = new AppointmentBookingService(
                 appointmentRepository, blockRepository,
-                catalogServiceRepository, scheduleConfigRepository, userRepository,
-                employeeRepository, availabilityRepository, slotHoldRepository, null,
-                new LocalScheduleService(), new RefundCalculator(), null, null, employeeAssignmentService,
+                catalogServiceRepository, scheduleConfigRepository,
+                employeeRepository, availabilityRepository, slotHoldRepository,
+                new LocalScheduleService(), null, null, employeeAssignmentService,
                 currentUserResolver);
 
         date = LocalDate.now().plusDays(3);
@@ -148,6 +149,36 @@ class AppointmentServiceHoldTest {
 
         assertEquals(HttpStatus.GONE, ex.getStatusCode());
         verify(slotHoldRepository).delete(expired);
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void createPublicAppointmentRejectsUnknownHoldToken() {
+        when(slotHoldRepository.findByToken("missing")).thenReturn(Optional.empty());
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "missing"));
+
+        assertEquals(HttpStatus.GONE, ex.getStatusCode());
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void createPublicAppointmentRejectsHoldForDifferentSlot() {
+        SlotHold hold = hold("tok", LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(slotHoldRepository.findByToken("tok")).thenReturn(Optional.of(hold));
+
+        AppointmentCreateDTO dto = new AppointmentCreateDTO(
+                10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(slotHoldRepository, never()).delete(any());
         verify(appointmentRepository, never()).save(any());
     }
 
