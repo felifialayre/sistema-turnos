@@ -27,6 +27,9 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAssignedServiceDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceAssignmentDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImpactDTO;
 
 import java.util.HashSet;
 import java.util.List;

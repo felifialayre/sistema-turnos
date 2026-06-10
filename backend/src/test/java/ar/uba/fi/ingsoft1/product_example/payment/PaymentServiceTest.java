@@ -13,6 +13,8 @@ import org.mockito.Mock;
 import static org.mockito.Mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.uba.fi.ingsoft1.product_example.payment.service.PaymentService;
+import ar.uba.fi.ingsoft1.product_example.payment.service.WalletService;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentRequestDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentResponseDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;

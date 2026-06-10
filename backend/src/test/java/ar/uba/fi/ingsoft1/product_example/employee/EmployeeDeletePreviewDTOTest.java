@@ -1,5 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.employee;
 
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDeletePreviewDTO;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import org.junit.jupiter.api.Test;

@@ -18,6 +18,10 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeSearchDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeUpdateDTO;
 
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 

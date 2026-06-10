@@ -27,6 +27,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabili
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAvailabilityConfigDTO;
 
 import java.time.LocalDate;
 import java.time.LocalTime;

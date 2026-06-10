@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import static org.mockito.Mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.uba.fi.ingsoft1.product_example.payment.service.WalletService;
 import ar.uba.fi.ingsoft1.product_example.payment.entity.Wallet;
 import ar.uba.fi.ingsoft1.product_example.payment.repository.WalletRepository;
 

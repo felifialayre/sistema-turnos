@@ -12,6 +12,10 @@ import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeSearchDTO;
+import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeUpdateDTO;
 
 import java.util.List;
 import java.util.Optional;
