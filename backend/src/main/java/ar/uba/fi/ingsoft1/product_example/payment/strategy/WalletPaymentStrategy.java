@@ -2,7 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.payment.strategy;
 
 import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
-import ar.uba.fi.ingsoft1.product_example.payment.model.Wallet;
+import ar.uba.fi.ingsoft1.product_example.payment.entity.Wallet;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
 
 @Component

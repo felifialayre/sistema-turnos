@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.payment.model;
+package ar.uba.fi.ingsoft1.product_example.payment.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;

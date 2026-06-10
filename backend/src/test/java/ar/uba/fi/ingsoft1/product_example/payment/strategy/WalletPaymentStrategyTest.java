@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
-import ar.uba.fi.ingsoft1.product_example.payment.model.Wallet;
+import ar.uba.fi.ingsoft1.product_example.payment.entity.Wallet;
 
 class WalletPaymentStrategyTest {
 

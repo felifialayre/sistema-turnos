@@ -29,7 +29,7 @@ import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.payment.controller.PaymentController;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentRequestDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentResponseDTO;
-import ar.uba.fi.ingsoft1.product_example.payment.model.Wallet;
+import ar.uba.fi.ingsoft1.product_example.payment.entity.Wallet;
 import ar.uba.fi.ingsoft1.product_example.payment.service.PaymentService;
 import ar.uba.fi.ingsoft1.product_example.payment.service.WalletService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;

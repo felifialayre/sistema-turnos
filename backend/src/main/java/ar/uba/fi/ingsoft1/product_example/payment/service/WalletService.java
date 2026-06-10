@@ -3,7 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.payment.service;
 import java.math.BigDecimal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ar.uba.fi.ingsoft1.product_example.payment.model.Wallet;
+import ar.uba.fi.ingsoft1.product_example.payment.entity.Wallet;
 import ar.uba.fi.ingsoft1.product_example.payment.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 
