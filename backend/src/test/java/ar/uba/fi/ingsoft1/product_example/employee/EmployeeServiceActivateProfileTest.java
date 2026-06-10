@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.employee.dto;
+package ar.uba.fi.ingsoft1.product_example.employee;
 
 import java.util.HashSet;
 import java.util.List;

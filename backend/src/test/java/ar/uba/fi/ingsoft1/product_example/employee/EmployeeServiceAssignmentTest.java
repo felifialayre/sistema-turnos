@@ -1,4 +1,4 @@
-package ar.uba.fi.ingsoft1.product_example.employee.dto;
+package ar.uba.fi.ingsoft1.product_example.employee;
 
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeManagementService;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
