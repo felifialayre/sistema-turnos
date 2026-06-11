@@ -404,7 +404,7 @@ class AppointmentRestControllerTest {
                 5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
                 LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
                 "ana@mail.com", null, null, false, false, null, null, false, null, null,
-                "FULL_PAID", "1500", "0", "TRANSFER", null, null, null
+                PaymentStatus.FULL_PAID, "1500", "0", PaymentMethod.TRANSFER, null, null, null
         );
         when(appointmentPaymentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
                 .thenReturn(updated);
@@ -452,7 +452,7 @@ class AppointmentRestControllerTest {
                 5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
                 LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", null,
                 "ana@mail.com", null, null, false, false, null, null, false, null, null,
-                "NONE", "0", null, null, null, null, null
+                PaymentStatus.NONE, "0", null, null, null, null, null
         );
         when(appointmentPaymentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
                 .thenReturn(unchanged);
