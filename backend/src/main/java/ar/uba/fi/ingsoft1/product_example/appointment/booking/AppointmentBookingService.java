@@ -18,6 +18,8 @@ import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
 import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
@@ -204,13 +206,13 @@ public class AppointmentBookingService {
                 dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), createdManually);
 
-        boolean isTransfer = "TRANSFER".equalsIgnoreCase(dto.paymentMethod());
+        boolean isTransfer = dto.paymentMethod() == PaymentMethod.TRANSFER;
         if (isTransfer) {
-            appointment.setPaymentStatus("PENDING");
+            appointment.setPaymentStatus(PaymentStatus.PENDING);
         } else if (dto.paymentStatus() != null) {
             appointment.setPaymentStatus(dto.paymentStatus());
         } else {
-            appointment.setPaymentStatus("NONE");
+            appointment.setPaymentStatus(PaymentStatus.NONE);
         }
 
         if (dto.amountPaid() != null) {

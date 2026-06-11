@@ -1,6 +1,7 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.client;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
@@ -82,14 +83,14 @@ public class ClientAppointmentService {
         appointment.setCancelled(true);
         appointment.setCancellationReason("Cancelado por el cliente");
         appointment.setCancelledAt(cancelMoment);
-        appointment.setCancelledBy("CLIENT");
+        appointment.setCancelledBy(CancellationActor.CLIENT);
         appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
 
         cancellationCounterService.increment(
                 appointment.getProvider(),
                 appointment.getClientEmail(),
-                "CLIENT"
+                CancellationActor.CLIENT
         );
 
         notifyProvider(appointment);

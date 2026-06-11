@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -16,10 +17,10 @@ public class RefundCalculator {
     public BigDecimal calculate(Appointment appointment, LocalDateTime now) {
         if (appointment == null) return BigDecimal.ZERO;
 
-        String status = appointment.getPaymentStatus();
+        PaymentStatus status = appointment.getPaymentStatus();
         BigDecimal paid = appointment.getAmountPaid() == null ? BigDecimal.ZERO : appointment.getAmountPaid();
 
-        if ("NONE".equals(status) || status == null) {
+        if (status == null || status == PaymentStatus.NONE) {
             return BigDecimal.ZERO;
         }
 
@@ -27,13 +28,13 @@ public class RefundCalculator {
         CatalogService svc = appointment.getCatalogService();
         BigDecimal deposit = computeDepositAmount(svc);
 
-        if ("DEPOSIT_PAID".equals(status)) {
+        if (status == PaymentStatus.DEPOSIT_PAID) {
             boolean refundable = svc != null && Boolean.TRUE.equals(svc.getDepositRefundable());
             if (within && refundable) return paid;
             return BigDecimal.ZERO;
         }
 
-        if ("FULL_PAID".equals(status)) {
+        if (status == PaymentStatus.FULL_PAID) {
             if (within) return paid;
             BigDecimal refund = paid.subtract(deposit);
             return refund.signum() < 0 ? BigDecimal.ZERO : refund;

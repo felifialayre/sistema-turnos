@@ -12,6 +12,9 @@ import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
@@ -50,7 +53,7 @@ public class AppointmentPaymentService {
         if (dto.amountPaid() != null)     a.setAmountPaid(dto.amountPaid());
         if (dto.paymentMethod() != null)  a.setPaymentMethod(dto.paymentMethod());
 
-        if ("FULL_PAID".equals(dto.paymentStatus()) && dto.amountPaid() == null
+        if (dto.paymentStatus() == PaymentStatus.FULL_PAID && dto.amountPaid() == null
                 && a.getCatalogService() != null && a.getCatalogService().getPrice() != null) {
             a.setAmountPaid(a.getCatalogService().getPrice());
         }
@@ -68,8 +71,8 @@ public class AppointmentPaymentService {
         if (Boolean.TRUE.equals(a.getCancelled())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno cancelado.");
         }
-        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
-                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
+        if (a.getPaymentMethod() != PaymentMethod.TRANSFER
+                || a.getPaymentStatus() != PaymentStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
         }
 
@@ -77,7 +80,7 @@ public class AppointmentPaymentService {
         BigDecimal price = service != null && service.getPrice() != null
                 ? service.getPrice() : BigDecimal.ZERO;
         a.setAmountPaid(price);
-        a.setPaymentStatus("FULL_PAID");
+        a.setPaymentStatus(PaymentStatus.FULL_PAID);
         appointmentRepository.save(a);
 
         try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
@@ -99,15 +102,15 @@ public class AppointmentPaymentService {
         if (Boolean.TRUE.equals(a.getCancelled())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno ya cancelado.");
         }
-        if (!"TRANSFER".equalsIgnoreCase(a.getPaymentMethod())
-                || !"PENDING".equalsIgnoreCase(a.getPaymentStatus())) {
+        if (a.getPaymentMethod() != PaymentMethod.TRANSFER
+                || a.getPaymentStatus() != PaymentStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
         }
         String finalReason = (reason == null || reason.isBlank())
                 ? "Transferencia no recibida" : reason;
         a.setCancelled(true);
         a.setCancelledAt(LocalDateTime.now());
-        a.setCancelledBy("PROVIDER");
+        a.setCancelledBy(CancellationActor.PROVIDER);
         a.setCancellationReason(finalReason);
         appointmentRepository.save(a);
 

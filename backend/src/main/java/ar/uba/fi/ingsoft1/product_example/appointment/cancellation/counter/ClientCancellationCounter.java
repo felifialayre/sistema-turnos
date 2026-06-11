@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -48,8 +49,8 @@ public class ClientCancellationCounter {
         return byClient + byProvider;
     }
 
-    public void increment(String cancelledBy) {
-        if ("CLIENT".equals(cancelledBy)) {
+    public void increment(CancellationActor cancelledBy) {
+        if (cancelledBy == CancellationActor.CLIENT) {
             this.byClient++;
         } else {
             this.byProvider++;

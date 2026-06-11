@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
@@ -72,10 +73,10 @@ public class AppointmentCancellationService {
         appointment.setCancelled(true);
         appointment.setCancellationReason("cancelación del prestador");
         appointment.setCancelledAt(cancelMoment);
-        appointment.setCancelledBy("PROVIDER");
+        appointment.setCancelledBy(CancellationActor.PROVIDER);
         appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
-        cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), "PROVIDER");
+        cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), CancellationActor.PROVIDER);
         boolean notified = false;
 
         if (notifyClient && appointment.getClientTelegramChatId() != null) {

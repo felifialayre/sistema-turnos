@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.client.service;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationHistoryDTO;
@@ -53,12 +54,12 @@ public class ClientHistoryService {
                 byClient   = counter.get().getByClient();
                 byProvider = counter.get().getByProvider();
             } else {
-                byClient   = (int) cancelled.stream().filter(a -> "CLIENT".equals(a.getCancelledBy())).count();
-                byProvider = (int) cancelled.stream().filter(a -> "PROVIDER".equals(a.getCancelledBy())).count();
+                byClient   = (int) cancelled.stream().filter(a -> a.getCancelledBy() == CancellationActor.CLIENT).count();
+                byProvider = (int) cancelled.stream().filter(a -> a.getCancelledBy() == CancellationActor.PROVIDER).count();
             }
         } else {
-            byClient   = (int) cancelled.stream().filter(a -> "CLIENT".equals(a.getCancelledBy())).count();
-            byProvider = (int) cancelled.stream().filter(a -> "PROVIDER".equals(a.getCancelledBy())).count();
+            byClient   = (int) cancelled.stream().filter(a -> a.getCancelledBy() == CancellationActor.CLIENT).count();
+            byProvider = (int) cancelled.stream().filter(a -> a.getCancelledBy() == CancellationActor.PROVIDER).count();
         }
 
         String name = cancelled.isEmpty() ? "" : clientSummaryMapper.buildName(cancelled.get(0));
