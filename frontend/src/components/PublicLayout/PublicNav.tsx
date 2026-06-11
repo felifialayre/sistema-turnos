@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useClientAuth } from "@/models/auth/AuthContext";
+import { UserRole } from "@/models/enums";
 
 interface PublicNavProps {
   authenticated?: boolean;
@@ -19,7 +20,7 @@ export default function PublicNav({ authenticated = false, userInitials = "AG" }
   })();
   const slug = paramSlug ?? storageSlug;
 
-  const isClientUser = !!user && user.role === "USER";
+  const isClientUser = !!user && user.role === UserRole.USER;
   const isAuthenticated = authenticated || isClientUser;
   const initials = user?.nombre
     ? user.nombre

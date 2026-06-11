@@ -3,6 +3,7 @@ import React, { Dispatch, useCallback, useContext, useState } from "react";
 
 import { AuthResponse, AuthResponseSchema } from "@/models/Login";
 import { useRefresh } from "@/services/UserServices";
+import { UserRole } from "@/models/enums";
 
 const TOKEN_STORAGE_KEY = "tokens";
 
@@ -63,7 +64,7 @@ export function useAccessTokenGetter() {
   };
 }
 
-export type UserRole = "USER" | "ADMIN";
+export { UserRole };
 
 export function useUserRole(): UserRole | null {
   const [tokenState] = useToken();
@@ -114,7 +115,7 @@ function parseJwtRole(token: string): UserRole | null {
     const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const parsedPayload = JSON.parse(atob(paddedBase64)) as { role?: unknown };
 
-    return parsedPayload.role === "USER" || parsedPayload.role === "ADMIN" ? parsedPayload.role : null;
+    return parsedPayload.role === UserRole.USER || parsedPayload.role === UserRole.ADMIN ? parsedPayload.role : null;
   } catch (err) {
     console.error(err);
     return null;
