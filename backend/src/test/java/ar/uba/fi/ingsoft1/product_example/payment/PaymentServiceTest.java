@@ -50,11 +50,11 @@ class PaymentServiceTest {
         when(walletService.getOrCreateWallet(EMAIL)).thenReturn(w);
         when(strategyFactory.getStrategy("APRO")).thenReturn(mockStrategy);
         when(mockStrategy.process(any(), any(), eq("APRO")))
-                .thenReturn(new PaymentResult("APPROVED", "Mock OK"));
+                .thenReturn(new PaymentResult(PaymentResultStatus.APPROVED, "Mock OK"));
 
         MockPaymentResponseDTO res = paymentService.processPayment(EMAIL, req);
 
-        assertEquals("APPROVED", res.status());
+        assertEquals(PaymentResultStatus.APPROVED, res.status());
         assertEquals(new BigDecimal("500"), res.amount());
         assertEquals("APRO", res.simulatedCard());
         assertEquals("Mock OK", res.message());
@@ -64,7 +64,7 @@ class PaymentServiceTest {
         PaymentTransaction saved = captor.getValue();
         
         assertEquals(EMAIL, saved.getPayerEmail());
-        assertEquals("APPROVED", saved.getStatus());
+        assertEquals(PaymentResultStatus.APPROVED, saved.getStatus());
         assertEquals(42L, saved.getAppointmentId());
         assertTrue(saved.getExternalId().startsWith("MOCK-"));
         verify(walletService).save(w);
