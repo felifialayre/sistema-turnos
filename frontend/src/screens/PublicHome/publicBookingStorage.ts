@@ -1,3 +1,5 @@
+import { type PaymentMethod, type PaymentResultStatus } from "@/models/enums";
+
 export interface PublicBookingProvider {
   slug: string;
   name: string;
@@ -34,9 +36,9 @@ export interface PublicBookingDraft {
   holdExpiresAt?: string;
   payOption?: "deposit" | "full" | "local";
   paymentReceiptId?: string;
-  paymentReceiptStatus?: "APPROVED" | "REJECTED_INSUFFICIENT_FUNDS" | "REJECTED_OTHER" | "REJECTED_CARD";
+  paymentReceiptStatus?: PaymentResultStatus;
   paymentReceiptAmount?: number;
-  paymentReceiptMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+  paymentReceiptMethod?: PaymentMethod;
   paymentCardLast4?: string;
   paymentCardCvv?: string;
   paymentReceiptMessage?: string;

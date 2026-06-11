@@ -1,4 +1,5 @@
 import { api } from "@/services/apiClient";
+import { type PaymentMethod, type PaymentStatus } from "@/models/enums";
 
 export interface Appointment {
   id: number;
@@ -21,7 +22,7 @@ export interface Appointment {
   depositRequired: boolean;
   depositAmount: string | null;
   depositRefundable: boolean | null;
-  paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  paymentStatus: PaymentStatus;
   amountPaid: string | null;
   amountRemaining: string | null;
   paymentMethod: string | null;
@@ -41,9 +42,9 @@ export interface AppointmentCreatePayload {
   clientPhone?: string;
   internalNote?: string;
   telegramChatId?: number;
-  paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  paymentStatus?: PaymentStatus;
   amountPaid?: number;
-  paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+  paymentMethod?: PaymentMethod;
 }
 
 export interface BlockDayPreview {
@@ -125,9 +126,9 @@ export const appointmentsApi = {
   updatePayment: (
     id: number,
     data: {
-      paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+      paymentStatus: PaymentStatus;
       amountPaid?: string | number;
-      paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+      paymentMethod?: PaymentMethod;
     },
   ) => api.patch<Appointment>(`/appointments/${id}/payment`, data),
 
