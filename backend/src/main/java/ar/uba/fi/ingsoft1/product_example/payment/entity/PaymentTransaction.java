@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.payment.entity;
 
+import ar.uba.fi.ingsoft1.product_example.payment.PaymentResultStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -29,8 +30,9 @@ public class PaymentTransaction {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
-    private String status;
+    private PaymentResultStatus status;
 
     @Column(length = 10)
     private String simulatedCard;

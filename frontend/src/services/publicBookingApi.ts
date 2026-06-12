@@ -1,5 +1,6 @@
 import { api } from "@/services/apiClient";
 import { LS_CLIENT_ACCESS } from "@/config";
+import { type PaymentMethod, type PaymentStatus } from "@/models/enums";
 
 export interface SlotHold {
   token: string;
@@ -28,9 +29,9 @@ export interface PublicAppointmentCreatePayload {
   clientPhone?: string;
   telegramChatId?: number;
   holdToken?: string;
-  paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  paymentStatus?: PaymentStatus;
   amountPaid?: number;
-  paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+  paymentMethod?: PaymentMethod;
 }
 
 export const publicBookingApi = {

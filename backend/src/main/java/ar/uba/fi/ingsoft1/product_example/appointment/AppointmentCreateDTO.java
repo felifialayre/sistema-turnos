@@ -18,8 +18,8 @@ public record AppointmentCreateDTO(
     String clientPhone,
     String internalNote,
     Long telegramChatId,
-    String paymentStatus,
+    PaymentStatus paymentStatus,
     BigDecimal amountPaid,
-    String paymentMethod,
+    PaymentMethod paymentMethod,
     String holdToken
 ) {}

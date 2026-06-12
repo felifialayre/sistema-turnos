@@ -2,6 +2,7 @@ package ar.uba.fi.ingsoft1.product_example.client.service;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounter;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationHistoryDTO;
@@ -79,7 +80,7 @@ public class ClientHistoryServiceTest {
                 LocalDate.now().minusDays(2), true);
         cancelMia.setId(10L);
         cancelMia.setProvider(mockProvider);
-        cancelMia.setCancelledBy("CLIENT");
+        cancelMia.setCancelledBy(CancellationActor.CLIENT);
 
         when(appointmentRepository.findCancellationsByClientEmailAndProvider("juan@test.com", mockProvider))
                 .thenReturn(List.of(cancelMia));
@@ -95,7 +96,7 @@ public class ClientHistoryServiceTest {
     @Test
     void cancellationHistoryByEmail_usesCounterValuesWhenPresent() {
         Appointment c1 = appointment("Ana", "G", "ana@test.com", "1", LocalDate.now().minusDays(3), true);
-        c1.setCancelledBy("CLIENT");
+        c1.setCancelledBy(CancellationActor.CLIENT);
 
         ClientCancellationCounter counter = new ClientCancellationCounter(mockProvider, "ana@test.com");
         counter.setByClient(7);
@@ -118,10 +119,10 @@ public class ClientHistoryServiceTest {
     void cancellationHistoryByEmail_fallsBackToListCountWhenCounterAbsent() {
         Appointment porCliente = appointment("Ana", "G", "ana@test.com", "1",
                 LocalDate.now().minusDays(3), true);
-        porCliente.setCancelledBy("CLIENT");
+        porCliente.setCancelledBy(CancellationActor.CLIENT);
         Appointment porPrestador = appointment("Ana", "G", "ana@test.com", "1",
                 LocalDate.now().minusDays(2), true);
-        porPrestador.setCancelledBy("PROVIDER");
+        porPrestador.setCancelledBy(CancellationActor.PROVIDER);
 
         when(appointmentRepository.findCancellationsByClientEmailAndProvider("ana@test.com", mockProvider))
                 .thenReturn(List.of(porCliente, porPrestador));
@@ -140,7 +141,7 @@ public class ClientHistoryServiceTest {
         Appointment walkInCancel = appointment("Carlos", "Ruiz", null, "555",
                 LocalDate.now().minusDays(2), true);
         walkInCancel.setId(20L);
-        walkInCancel.setCancelledBy("PROVIDER");
+        walkInCancel.setCancelledBy(CancellationActor.PROVIDER);
 
         Appointment walkInVisita = appointment("Carlos", "Ruiz", null, "555",
                 LocalDate.now().minusDays(5), false);
@@ -149,7 +150,7 @@ public class ClientHistoryServiceTest {
         Appointment otroWalkIn = appointment("Otro", "Cliente", null, "999",
                 LocalDate.now().minusDays(1), true);
         otroWalkIn.setId(22L);
-        otroWalkIn.setCancelledBy("CLIENT");
+        otroWalkIn.setCancelledBy(CancellationActor.CLIENT);
 
         when(appointmentRepository.findByProvider(mockProvider))
                 .thenReturn(List.of(walkInCancel, walkInVisita, otroWalkIn));
@@ -176,7 +177,7 @@ public class ClientHistoryServiceTest {
 
         ClientCancellationHistoryDTO history = clientHistoryService.getCancellationHistory("ana@test.com");
 
-        assertEquals("SYSTEM", history.cancellations().get(0).cancelledBy());
+        assertEquals(CancellationActor.SYSTEM, history.cancellations().get(0).cancelledBy());
         assertEquals(0, history.byClient());
         assertEquals(0, history.byProvider());
     }
@@ -185,7 +186,7 @@ public class ClientHistoryServiceTest {
     void cancellationHistory_normalizesEmailCaseAndTrim() {
         Appointment c1 = appointment("Ana", "G", "ana@test.com", "1",
                 LocalDate.now().minusDays(2), true);
-        c1.setCancelledBy("CLIENT");
+        c1.setCancelledBy(CancellationActor.CLIENT);
 
         when(appointmentRepository.findCancellationsByClientEmailAndProvider("ana@test.com", mockProvider))
                 .thenReturn(List.of(c1));

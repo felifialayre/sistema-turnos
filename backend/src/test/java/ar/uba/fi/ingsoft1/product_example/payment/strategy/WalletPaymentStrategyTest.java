@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
+import ar.uba.fi.ingsoft1.product_example.payment.PaymentResultStatus;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
 import ar.uba.fi.ingsoft1.product_example.payment.entity.Wallet;
 
@@ -26,7 +27,7 @@ class WalletPaymentStrategyTest {
 
         PaymentResult r = strategy.process(BigDecimal.valueOf(30), wallet, "WALLET");
 
-        assertEquals("APPROVED", r.status());
+        assertEquals(PaymentResultStatus.APPROVED, r.status());
         assertEquals(0, wallet.getBalance().compareTo(BigDecimal.valueOf(70)));
     }
 
@@ -36,7 +37,7 @@ class WalletPaymentStrategyTest {
 
         PaymentResult r = strategy.process(BigDecimal.valueOf(50), wallet, "WALLET");
 
-        assertEquals("REJECTED_INSUFFICIENT_FUNDS", r.status());
+        assertEquals(PaymentResultStatus.REJECTED_INSUFFICIENT_FUNDS, r.status());
         assertEquals(0, wallet.getBalance().compareTo(BigDecimal.valueOf(10)));
     }
 }

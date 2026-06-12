@@ -1,10 +1,11 @@
 import { api } from "@/services/apiClient";
+import type { MockCardCode, PaymentResultStatus } from "@/models/enums";
 
-export type MockCardCode = "APRO" | "OTHE" | "FUND" | "WALLET";
+export type { MockCardCode };
 
 export interface MockPaymentResponse {
   externalId: string;
-  status: "APPROVED" | "REJECTED_INSUFFICIENT_FUNDS" | "REJECTED_OTHER" | "REJECTED_CARD";
+  status: PaymentResultStatus;
   amount: number;
   simulatedCard: MockCardCode;
   walletBalanceAfter: number;

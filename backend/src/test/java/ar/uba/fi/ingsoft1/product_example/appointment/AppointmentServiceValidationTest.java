@@ -355,14 +355,14 @@ class AppointmentServiceValidationTest {
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
-                "cli@test.com", null, null, 999L, null, BigDecimal.valueOf(500), "TRANSFER", null);
+                "cli@test.com", null, null, 999L, null, BigDecimal.valueOf(500), PaymentMethod.TRANSFER, null);
 
         bookingService.createAppointmentForProvider(provider, dto, false);
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(captor.capture());
         Appointment saved = captor.getValue();
-        assertEquals("PENDING", saved.getPaymentStatus());
+        assertEquals(PaymentStatus.PENDING, saved.getPaymentStatus());
         assertEquals(0, saved.getAmountPaid().compareTo(BigDecimal.ZERO));
         verify(notificationService).notifyTransferPending(any());
         verify(telegramNotificationService).sendTransferPendingNotice(eq(999L), any(), any());
@@ -382,16 +382,16 @@ class AppointmentServiceValidationTest {
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
-                "cli@test.com", null, null, null, "FULL_PAID", BigDecimal.valueOf(1000), "CASH", null);
+                "cli@test.com", null, null, null, PaymentStatus.FULL_PAID, BigDecimal.valueOf(1000), PaymentMethod.CASH, null);
 
         bookingService.createAppointmentForProvider(provider, dto, false);
 
         ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(captor.capture());
         Appointment saved = captor.getValue();
-        assertEquals("FULL_PAID", saved.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, saved.getPaymentStatus());
         assertEquals(0, saved.getAmountPaid().compareTo(BigDecimal.valueOf(1000)));
-        assertEquals("CASH", saved.getPaymentMethod());
+        assertEquals(PaymentMethod.CASH, saved.getPaymentMethod());
     }
 
     // --- getById / cancel / rejectTransfer / evento ------------------------

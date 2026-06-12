@@ -18,6 +18,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
@@ -36,7 +38,7 @@ class AppointmentPaymentServiceUpdatePaymentTest {
     private Appointment basicAppointment() {
         Appointment a = new Appointment();
         a.setId(10L);
-        a.setPaymentStatus("NONE");
+        a.setPaymentStatus(PaymentStatus.NONE);
         a.setAmountPaid(BigDecimal.ZERO);
         return a;
     }
@@ -47,13 +49,13 @@ class AppointmentPaymentServiceUpdatePaymentTest {
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(a));
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(
-                "FULL_PAID", new BigDecimal("1500"), "TRANSFER");
+                PaymentStatus.FULL_PAID, new BigDecimal("1500"), PaymentMethod.TRANSFER);
 
         AppointmentDTO result = paymentService.updatePayment(10L, dto);
 
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("1500"), a.getAmountPaid());
-        assertEquals("TRANSFER", a.getPaymentMethod());
+        assertEquals(PaymentMethod.TRANSFER, a.getPaymentMethod());
         assertNotNull(result);
     }
 
@@ -63,13 +65,13 @@ class AppointmentPaymentServiceUpdatePaymentTest {
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(a));
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(
-                "DEPOSIT_PAID", new BigDecimal("500"), "CARD");
+                PaymentStatus.DEPOSIT_PAID, new BigDecimal("500"), PaymentMethod.CARD);
 
         paymentService.updatePayment(10L, dto);
 
-        assertEquals("DEPOSIT_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.DEPOSIT_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("500"), a.getAmountPaid());
-        assertEquals("CARD", a.getPaymentMethod());
+        assertEquals(PaymentMethod.CARD, a.getPaymentMethod());
     }
 
     @Test
@@ -80,7 +82,7 @@ class AppointmentPaymentServiceUpdatePaymentTest {
         a.setCatalogService(svc);
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(a));
         when(appointmentRepository.save(a)).thenReturn(a);
-        AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO("FULL_PAID", null, null);
+        AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(PaymentStatus.FULL_PAID, null, null);
 
         paymentService.updatePayment(10L, dto);
 
@@ -93,7 +95,7 @@ class AppointmentPaymentServiceUpdatePaymentTest {
         a.setAmountPaid(new BigDecimal("777"));
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(a));
         when(appointmentRepository.save(a)).thenReturn(a);
-        AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO("FULL_PAID", null, null);
+        AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(PaymentStatus.FULL_PAID, null, null);
 
         paymentService.updatePayment(10L, dto);
 
@@ -103,24 +105,24 @@ class AppointmentPaymentServiceUpdatePaymentTest {
     @Test
     void updatePayment_nullFieldsKeepExistingValues() {
         Appointment a = basicAppointment();
-        a.setPaymentStatus("DEPOSIT_PAID");
+        a.setPaymentStatus(PaymentStatus.DEPOSIT_PAID);
         a.setAmountPaid(new BigDecimal("250"));
-        a.setPaymentMethod("CASH");
+        a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(a));
         when(appointmentRepository.save(a)).thenReturn(a);
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(null, null, null);
 
         paymentService.updatePayment(10L, dto);
 
-        assertEquals("DEPOSIT_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.DEPOSIT_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("250"), a.getAmountPaid());
-        assertEquals("CASH", a.getPaymentMethod());
+        assertEquals(PaymentMethod.CASH, a.getPaymentMethod());
     }
 
     @Test
     void updatePayment_appointmentNotFound_throws404() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
-        AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO("FULL_PAID", null, null);
+        AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(PaymentStatus.FULL_PAID, null, null);
 
         org.springframework.web.server.ResponseStatusException ex = assertThrows(
                 org.springframework.web.server.ResponseStatusException.class,
@@ -133,7 +135,7 @@ class AppointmentPaymentServiceUpdatePaymentTest {
     @Test
     void updatePayment_onlyAmountPaid_updatesAmountWithoutTouchingStatus() {
         Appointment a = basicAppointment();
-        a.setPaymentStatus("DEPOSIT_PAID");
+        a.setPaymentStatus(PaymentStatus.DEPOSIT_PAID);
         a.setAmountPaid(new BigDecimal("200"));
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(a));
         when(appointmentRepository.save(a)).thenReturn(a);
@@ -141,7 +143,7 @@ class AppointmentPaymentServiceUpdatePaymentTest {
 
         paymentService.updatePayment(10L, dto);
 
-        assertEquals("DEPOSIT_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.DEPOSIT_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("400"), a.getAmountPaid());
     }
 }

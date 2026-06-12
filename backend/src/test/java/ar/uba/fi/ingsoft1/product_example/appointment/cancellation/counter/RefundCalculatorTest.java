@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,7 +53,7 @@ class RefundCalculatorTest {
 
     @Test
     void noneAlways_devuelveCero() {
-        appt.setPaymentStatus("NONE");
+        appt.setPaymentStatus(PaymentStatus.NONE);
         appt.setAmountPaid(BigDecimal.ZERO);
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(48)).compareTo(BigDecimal.ZERO));
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(1)).compareTo(BigDecimal.ZERO));
@@ -69,7 +70,7 @@ class RefundCalculatorTest {
 
     @Test
     void depositPaid_dentroDeVentana_yRefundable_devuelveSena() {
-        appt.setPaymentStatus("DEPOSIT_PAID");
+        appt.setPaymentStatus(PaymentStatus.DEPOSIT_PAID);
         appt.setAmountPaid(SENA);
         // 48h antes (ventana default 24h) → dentro
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(48)).compareTo(SENA));
@@ -77,7 +78,7 @@ class RefundCalculatorTest {
 
     @Test
     void depositPaid_fueraDeVentana_devuelveCero() {
-        appt.setPaymentStatus("DEPOSIT_PAID");
+        appt.setPaymentStatus(PaymentStatus.DEPOSIT_PAID);
         appt.setAmountPaid(SENA);
         // 12h antes (ventana default 24h) → fuera
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(12)).compareTo(BigDecimal.ZERO));
@@ -86,7 +87,7 @@ class RefundCalculatorTest {
     @Test
     void depositPaid_noRefundable_devuelveCeroAunDentroDeVentana() {
         service.setDepositRefundable(false);
-        appt.setPaymentStatus("DEPOSIT_PAID");
+        appt.setPaymentStatus(PaymentStatus.DEPOSIT_PAID);
         appt.setAmountPaid(SENA);
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(48)).compareTo(BigDecimal.ZERO));
     }
@@ -95,14 +96,14 @@ class RefundCalculatorTest {
 
     @Test
     void fullPaid_dentroDeVentana_devuelveTodo() {
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(48)).compareTo(PRECIO));
     }
 
     @Test
     void fullPaid_fueraDeVentana_devuelveTotalMenosSena() {
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         // 12h antes → fuera. Devuelve $10000 - $3000 = $7000.
         BigDecimal expected = PRECIO.subtract(SENA);
@@ -114,7 +115,7 @@ class RefundCalculatorTest {
         // Si el servicio no tiene seña configurada, fuera de ventana no hay nada que descontar.
         service.setDepositRequired(false);
         service.setDepositPercentage(null);
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(12)).compareTo(PRECIO));
     }
@@ -124,7 +125,7 @@ class RefundCalculatorTest {
     @Test
     void servicioConVentanaMasGenerosa_respeta48h() {
         service.setCancellationWindowHours(48);
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         // 36h antes: con default 24h estaría DENTRO, pero la ventana es 48h → ahora está FUERA.
         BigDecimal expected = PRECIO.subtract(SENA);
@@ -134,7 +135,7 @@ class RefundCalculatorTest {
     @Test
     void servicioConVentanaMasCorta_respeta6h() {
         service.setCancellationWindowHours(6);
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         // 12h antes: con default 24h estaría FUERA, pero la ventana es 6h → ahora está DENTRO.
         assertEquals(0, calc.calculate(appt, hoursBeforeTurno(12)).compareTo(PRECIO));
@@ -145,7 +146,7 @@ class RefundCalculatorTest {
     @Test
     void exactoEnElDeadline_seConsideraFueraDeVentana() {
         // ahora == deadline → withinWindow es estrictamente "antes", entonces false.
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         assertFalse(calc.withinWindow(appt, hoursBeforeTurno(24)));
         BigDecimal expected = PRECIO.subtract(SENA);
@@ -154,7 +155,7 @@ class RefundCalculatorTest {
 
     @Test
     void unSegundoAntesDelDeadline_estaDentro() {
-        appt.setPaymentStatus("FULL_PAID");
+        appt.setPaymentStatus(PaymentStatus.FULL_PAID);
         appt.setAmountPaid(PRECIO);
         LocalDateTime apenasAntes = LocalDateTime.of(TURNO_FECHA, TURNO_HORA).minusHours(24).minusSeconds(1);
         assertTrue(calc.withinWindow(appt, apenasAntes));

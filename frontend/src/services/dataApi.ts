@@ -1,5 +1,6 @@
 import { api } from "@/services/apiClient";
 import { type PageResponse } from "@/services/pagination";
+import { type CancellationActor } from "@/models/enums";
 
 import type { AppNotification, Client } from "./types";
 
@@ -22,7 +23,7 @@ export interface ClientCancellation {
   startTime: string;
   endTime: string;
   serviceName: string | null;
-  cancelledBy: "CLIENT" | "PROVIDER" | "SYSTEM";
+  cancelledBy: CancellationActor;
   cancellationReason: string | null;
   cancelledAt: string | null;
 }

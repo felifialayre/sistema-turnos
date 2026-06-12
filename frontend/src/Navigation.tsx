@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import AppLayout from "@/components/Layout/AppLayout";
 import { useAuth } from "@/models/auth/AuthContext";
+import { UserRole } from "@/models/enums";
 import ProtectedRoute from "@/models/auth/ProtectedRoute";
 import ClientProtectedRoute from "@/models/auth/ClientProtectedRoute";
 
@@ -40,7 +41,7 @@ import ClientResetPasswordPage from "@/screens/ClientResetPassword/ClientResetPa
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  if (user && user.role === "ADMIN") return <Navigate to="/" replace />;
+  if (user && user.role === UserRole.ADMIN) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 

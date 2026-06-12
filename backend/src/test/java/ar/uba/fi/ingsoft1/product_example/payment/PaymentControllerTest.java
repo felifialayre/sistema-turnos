@@ -52,7 +52,7 @@ class PaymentControllerTest {
     void postCharge_withExplicitPayerEmail_returns200() throws Exception {
         when(paymentService.processPayment(eq("ana@mail.com"), any(MockPaymentRequestDTO.class)))
                 .thenReturn(new MockPaymentResponseDTO(
-                        "MOCK-ABC", "APPROVED", new BigDecimal("500"),
+                        "MOCK-ABC", PaymentResultStatus.APPROVED, new BigDecimal("500"),
                         "APRO", new BigDecimal("0"), "Pago aprobado"));
 
         mockMvc.perform(post("/payments/mock/charge")
@@ -70,7 +70,7 @@ class PaymentControllerTest {
     void postCharge_withAuthAndWithoutPayerEmail_usesJwtUsername() throws Exception {
         when(paymentService.processPayment(eq("user@test.com"), any(MockPaymentRequestDTO.class)))
                 .thenReturn(new MockPaymentResponseDTO(
-                        "MOCK-X", "APPROVED", new BigDecimal("200"),
+                        "MOCK-X", PaymentResultStatus.APPROVED, new BigDecimal("200"),
                         null, new BigDecimal("800"), "ok"));
 
         mockMvc.perform(post("/payments/mock/charge")

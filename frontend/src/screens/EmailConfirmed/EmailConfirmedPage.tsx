@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/models/auth/AuthContext";
+import { UserRole } from "@/models/enums";
 import { api } from "@/services/apiClient";
 import { readPublicBookingProvider } from "@/screens/PublicHome/publicBookingStorage";
 
@@ -23,7 +24,7 @@ export default function EmailConfirmedPage() {
 
     if (access && refresh) {
       const user = loginWithTokens(access, refresh);
-      if (user.role === "ADMIN") {
+      if (user.role === UserRole.ADMIN) {
         api.get<{ nombreLocal: string | null }>("/profile")
           .then((p) => navigate(p.nombreLocal ? "/?verified=true" : "/onboarding", { replace: true }))
           .catch(() => navigate("/onboarding", { replace: true }));

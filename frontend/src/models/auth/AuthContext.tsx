@@ -2,10 +2,11 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 
 import { LS_ACCESS, LS_REFRESH, LS_USER, LS_CLIENT_ACCESS, LS_CLIENT_REFRESH, LS_CLIENT_USER } from "@/config";
 import { api } from "@/services/apiClient";
+import { UserRole } from "@/models/enums";
 
 const LS_HAS_EMPLOYEES_PREF = "turnosapp_has_employees_pref";
 
-export type UserRole = "ADMIN" | "USER";
+export { UserRole };
 
 export interface SessionUser {
   username: string;
@@ -45,7 +46,7 @@ export interface SignupPayload {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function keysForRole(role: UserRole) {
-  return role === "USER"
+  return role === UserRole.USER
     ? { access: LS_CLIENT_ACCESS, refresh: LS_CLIENT_REFRESH, user: LS_CLIENT_USER }
     : { access: LS_ACCESS, refresh: LS_REFRESH, user: LS_USER };
 }
@@ -119,7 +120,7 @@ function parseToken(accessToken: string): SessionUser {
     username: payload.sub,
     nombre: typeof payload.name === "string" ? payload.name : payload.sub.split("@")[0],
     rubro: typeof payload.category === "string" ? payload.category : "Sin definir",
-    role: payload.role === "ADMIN" ? "ADMIN" : "USER",
+    role: payload.role === UserRole.ADMIN ? UserRole.ADMIN : UserRole.USER,
     telegramBotLink: payload.telegramBotLink as string,
     publicBookingUrl: payload.publicBookingUrl as string,
     hasEmployees: hasEmployeesFinal,
@@ -162,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signup = useCallback(async (data: SignupPayload) => {
     setLoading(true);
     try {
-      const payload = { ...data, role: data.role ?? "ADMIN" };
+      const payload = { ...data, role: data.role ?? UserRole.ADMIN };
       await api.post<string>("/users", payload, { auth: false });
     } finally {
       setLoading(false);
@@ -230,5 +231,5 @@ export function useClientAuth() {
       return raw ? JSON.parse(raw) as SessionUser : null;
     } catch { return null; }
   })();
-  return { user: clientUser ?? (user?.role === "USER" ? user : null), logout };
+  return { user: clientUser ?? (user?.role === UserRole.USER ? user : null), logout };
 }

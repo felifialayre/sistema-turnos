@@ -26,6 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
@@ -79,8 +82,8 @@ class AppointmentPaymentServiceTransferTest {
         a.setClientName("Ana");
         a.setClientLastName("Gómez");
         a.setClientEmail("ana@mail.com");
-        a.setPaymentMethod("TRANSFER");
-        a.setPaymentStatus("PENDING");
+        a.setPaymentMethod(PaymentMethod.TRANSFER);
+        a.setPaymentStatus(PaymentStatus.PENDING);
         a.setAmountPaid(BigDecimal.ZERO);
         a.setCancelled(false);
         return a;
@@ -95,7 +98,7 @@ class AppointmentPaymentServiceTransferTest {
 
         AppointmentDTO result = paymentService.confirmTransfer(77L);
 
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("1500"), a.getAmountPaid());
         assertEquals(77L, result.id());
         verify(appointmentRepository).save(a);
@@ -109,7 +112,7 @@ class AppointmentPaymentServiceTransferTest {
         paymentService.confirmTransfer(77L);
 
         assertEquals(BigDecimal.ZERO, a.getAmountPaid());
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
     }
 
     @Test
@@ -181,7 +184,7 @@ class AppointmentPaymentServiceTransferTest {
     @Test
     void confirmTransfer_conflictWhenPaymentMethodIsNotTransfer() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentMethod("CASH");
+        a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -193,7 +196,7 @@ class AppointmentPaymentServiceTransferTest {
     @Test
     void confirmTransfer_conflictWhenPaymentStatusIsNotPending() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentStatus("FULL_PAID");
+        a.setPaymentStatus(PaymentStatus.FULL_PAID);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -212,7 +215,7 @@ class AppointmentPaymentServiceTransferTest {
 
         AppointmentDTO result = paymentService.confirmTransfer(77L);
 
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("1500"), a.getAmountPaid());
         assertEquals(77L, result.id());
         verify(appointmentRepository).save(a);
@@ -228,7 +231,7 @@ class AppointmentPaymentServiceTransferTest {
 
         AppointmentDTO result = paymentService.confirmTransfer(77L);
 
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
         assertEquals(77L, result.id());
     }
 
@@ -242,7 +245,7 @@ class AppointmentPaymentServiceTransferTest {
         paymentService.rejectTransfer(77L, "  ");
 
         assertTrue(Boolean.TRUE.equals(a.getCancelled()));
-        assertEquals("PROVIDER", a.getCancelledBy());
+        assertEquals(CancellationActor.PROVIDER, a.getCancelledBy());
         assertEquals("Transferencia no recibida", a.getCancellationReason());
     }
 
@@ -290,7 +293,7 @@ class AppointmentPaymentServiceTransferTest {
     @Test
     void rejectTransfer_conflictWhenPaymentMethodIsNotTransfer() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentMethod("CASH");
+        a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -303,7 +306,7 @@ class AppointmentPaymentServiceTransferTest {
     @Test
     void rejectTransfer_conflictWhenPaymentStatusIsNotPending() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentStatus("FULL_PAID");
+        a.setPaymentStatus(PaymentStatus.FULL_PAID);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -345,7 +348,7 @@ class AppointmentPaymentServiceTransferTest {
         paymentService.rejectTransfer(77L, "no llegó");
 
         assertTrue(Boolean.TRUE.equals(a.getCancelled()));
-        assertEquals("PROVIDER", a.getCancelledBy());
+        assertEquals(CancellationActor.PROVIDER, a.getCancelledBy());
         assertEquals("no llegó", a.getCancellationReason());
         verify(appointmentRepository).save(a);
     }

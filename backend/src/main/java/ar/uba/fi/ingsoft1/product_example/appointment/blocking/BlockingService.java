@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
@@ -112,9 +113,9 @@ public class BlockingService {
                 appt.setCancelled(true);
                 appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Día bloqueado.");
                 appt.setCancelledAt(LocalDateTime.now());
-                appt.setCancelledBy("PROVIDER");
+                appt.setCancelledBy(CancellationActor.PROVIDER);
                 appointmentRepository.save(appt);
-                cancellationCounterService.increment(appt.getProvider(), appt.getClientEmail(), "PROVIDER");
+                cancellationCounterService.increment(appt.getProvider(), appt.getClientEmail(), CancellationActor.PROVIDER);
                 cancelled++;
 
                 if (notifyClientOfCancellation(appt, bookingUrl)) {
