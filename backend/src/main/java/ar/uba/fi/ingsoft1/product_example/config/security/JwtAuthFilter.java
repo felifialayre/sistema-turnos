@@ -55,14 +55,19 @@ class JwtAuthFilter extends OncePerRequestFilter {
         }
         String token = authHeader.substring(headerPrefix.length());
 
-        jwtService.extractVerifiedUserDetails(token).ifPresent(userDetails -> {
-            var authToken = new UsernamePasswordAuthenticationToken(
-                    userDetails,
-                    null,
-                    List.of(new SimpleGrantedAuthority(userDetails.role().toStringWithPrefix()))
-            );
-            authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(authToken);
-        });
+        try {
+            jwtService.extractVerifiedUserDetails(token).ifPresent(userDetails -> {
+                var authToken = new UsernamePasswordAuthenticationToken(
+                        userDetails,
+                        null,
+                        List.of(new SimpleGrantedAuthority(userDetails.role().toStringWithPrefix()))
+                );
+                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(authToken);
+            });
+        } catch (ResponseStatusException ignored) {
+            // Token inválido o expirado: se trata como anónimo.
+            // AuthorizationFilter devolverá 401 si la ruta requiere autenticación.
+        }
     }
 }

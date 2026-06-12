@@ -25,7 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @EnableWebSecurity(debug = false)
 public class SecurityConfig {
 
-    public static final String[] PUBLIC_ENDPOINTS = {"/users", "/sessions", "/public/providers/**"};
+    public static final String[] PUBLIC_ENDPOINTS = {"/users", "/sessions", "/public/providers/**", "/appointments/*/transfer-receipt"};
 
     private final JwtAuthFilter authFilter;
 
@@ -75,7 +75,6 @@ public class SecurityConfig {
                         .requestMatchers("/notifications", "/notifications/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/payments/mock/charge").permitAll()
                         .requestMatchers("/payments/mock/**").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/appointments/*/transfer-receipt").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) ->

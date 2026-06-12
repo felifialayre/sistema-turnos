@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import ActionErrorModal from "@/components/Notifications/ActionErrorModal";
 import RejectTransferModal from "@/components/Notifications/RejectTransferModal";
 import Pagination from "@/components/Pagination/Pagination";
-import { API_URL } from "@/config";
+import { API_URL, LS_ACCESS, LS_CLIENT_ACCESS } from "@/config";
 import { ApiError } from "@/services/apiClient";
 import { appointmentsApi } from "@/services/appointmentsApi";
 import { notificationsApi } from "@/services/dataApi";
@@ -51,6 +51,21 @@ export default function NotificationsPage() {
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleDownloadReceipt = async (appointmentId: number) => {
+    const token = localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
+    const res = await fetch(`${API_URL}/appointments/${appointmentId}/transfer-receipt`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `comprobante_turno_${appointmentId}`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const confirmTransfer = async (n: AppNotification) => {
@@ -136,9 +151,9 @@ export default function NotificationsPage() {
                   {isTransfer && (
                     <div className="d-flex gap-2 ms-auto flex-wrap">
                       {n.hasTransferReceipt && (
-                        <a
-                          href={`${API_URL}/appointments/${n.appointmentId}/transfer-receipt`}
-                          download
+                        <button
+                          type="button"
+                          onClick={() => n.appointmentId != null && handleDownloadReceipt(n.appointmentId)}
                           style={{
                             padding: "6px 12px",
                             fontSize: 13,
@@ -147,14 +162,14 @@ export default function NotificationsPage() {
                             background: "white",
                             color: "var(--teal-700)",
                             fontWeight: 500,
-                            textDecoration: "none",
+                            cursor: "pointer",
                             display: "inline-flex",
                             alignItems: "center",
                             gap: 4,
                           }}
                         >
                           📎 Ver comprobante
-                        </a>
+                        </button>
                       )}
                       <button
                         type="button"
