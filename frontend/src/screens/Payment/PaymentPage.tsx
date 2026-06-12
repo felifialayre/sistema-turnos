@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import ErrorModal from "@/components/Modal/ErrorModal";
@@ -205,6 +205,7 @@ export default function PaymentPage() {
 
   // ── Comprobante de transferencia ──────────────────────────────────────────
   const [transferReceipt, setTransferReceipt] = useState<File | null>(null);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
 
   const [pendingNewCard, setPendingNewCard] = useState<{
     number: string;
@@ -383,13 +384,10 @@ export default function PaymentPage() {
           paymentMethod: "TRANSFER",
         });
 
-        // Subir comprobante si el usuario adjuntó uno (silencioso si falla)
         if (transferReceipt && appointment?.id) {
           try {
             await appointmentsApi.uploadTransferReceipt(appointment.id, transferReceipt);
-          } catch {
-            // el turno ya quedó creado, no bloqueamos la navegación
-          }
+          } catch {}
         }
 
         const txId = `TRF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
@@ -1028,33 +1026,66 @@ export default function PaymentPage() {
                         <div style={{ marginTop: 14 }} onClick={(e) => e.stopPropagation()}>
                           <label style={labelStyle}>Adjuntar comprobante (opcional)</label>
                           <input
+                            ref={receiptInputRef}
                             type="file"
                             accept="image/jpeg,image/png,image/webp,application/pdf"
                             onChange={(e) => setTransferReceipt(e.target.files?.[0] ?? null)}
-                            style={{
-                              fontSize: 13,
-                              width: "100%",
-                              padding: "8px 0",
-                              cursor: "pointer",
-                            }}
+                            style={{ display: "none" }}
                           />
-                          {transferReceipt && (
+                          {transferReceipt ? (
                             <div
                               style={{
-                                fontSize: 12,
-                                color: "var(--pt-teal-dark)",
-                                marginTop: 4,
                                 display: "flex",
                                 alignItems: "center",
-                                gap: 4,
+                                gap: 10,
+                                padding: "10px 14px",
+                                borderRadius: "var(--pt-radius-sm)",
+                                border: "1.5px solid var(--pt-teal)",
+                                background: "var(--pt-teal-light)",
                               }}
                             >
-                              📎 {transferReceipt.name}
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--pt-teal-dark)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                              </svg>
+                              <span style={{ fontSize: 13, color: "var(--pt-teal-dark)", fontWeight: 500, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {transferReceipt.name}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => { setTransferReceipt(null); if (receiptInputRef.current) receiptInputRef.current.value = ""; }}
+                                style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: "var(--pt-teal-dark)", lineHeight: 1, flexShrink: 0 }}
+                                title="Quitar archivo"
+                              >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                              </button>
                             </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => receiptInputRef.current?.click()}
+                              style={{
+                                width: "100%",
+                                padding: "14px 0",
+                                border: "1.5px dashed var(--pt-gray-200)",
+                                borderRadius: "var(--pt-radius-sm)",
+                                background: "#fafafa",
+                                cursor: "pointer",
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                gap: 6,
+                                transition: "border-color .15s, background .15s",
+                              }}
+                              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--pt-teal)"; (e.currentTarget as HTMLButtonElement).style.background = "var(--pt-teal-light)"; }}
+                              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--pt-gray-200)"; (e.currentTarget as HTMLButtonElement).style.background = "#fafafa"; }}
+                            >
+                              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pt-gray-400)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66L9.41 17.41a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                              </svg>
+                              <span style={{ fontSize: 13, color: "var(--pt-gray-500)" }}>Seleccionar archivo</span>
+                              <span style={{ fontSize: 11, color: "var(--pt-gray-400)" }}>JPG, PNG, WEBP o PDF · máx. 10 MB</span>
+                            </button>
                           )}
-                          <div style={{ fontSize: 11, color: "var(--pt-gray-400)", marginTop: 4 }}>
-                            JPG, PNG, WEBP o PDF · Máximo 10 MB
-                          </div>
                         </div>
                       )}
                     </div>
