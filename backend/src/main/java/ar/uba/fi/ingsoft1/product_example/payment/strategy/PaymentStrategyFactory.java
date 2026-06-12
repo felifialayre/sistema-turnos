@@ -18,7 +18,7 @@ public class PaymentStrategyFactory {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, 
-                        "cardCode inválido. Usá: APRO, OTHE, FUND o WALLET."
+                        "Método de pago no soportado."
                 ));
     }
 }

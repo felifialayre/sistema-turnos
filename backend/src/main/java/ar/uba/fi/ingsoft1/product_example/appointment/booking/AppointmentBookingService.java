@@ -33,6 +33,9 @@ import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificati
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.payment.PaymentResultStatus;
+import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
+import ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
@@ -53,6 +56,7 @@ public class AppointmentBookingService {
     private final TelegramNotificationService telegramNotificationService;
     private final EmployeeAssignmentService employeeAssignmentService;
     private final CurrentUserResolver currentUserResolver;
+    private final PaymentStrategyFactory paymentStrategyFactory;
 
     @Value("${app.frontend.url:http://localhost:20000}")
     private String frontendUrl;
@@ -69,7 +73,8 @@ public class AppointmentBookingService {
             NotificationService notificationService,
             TelegramNotificationService telegramNotificationService,
             EmployeeAssignmentService employeeAssignmentService,
-            CurrentUserResolver currentUserResolver) {
+            CurrentUserResolver currentUserResolver,
+            PaymentStrategyFactory paymentStrategyFactory) {
         this.appointmentRepository = appointmentRepository;
         this.blockRepository = blockRepository;
         this.catalogServiceRepository = catalogServiceRepository;
@@ -82,6 +87,7 @@ public class AppointmentBookingService {
         this.telegramNotificationService = telegramNotificationService;
         this.employeeAssignmentService = employeeAssignmentService;
         this.currentUserResolver = currentUserResolver;
+        this.paymentStrategyFactory = paymentStrategyFactory;
     }
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
@@ -206,8 +212,16 @@ public class AppointmentBookingService {
                 dto.clientName(), dto.clientLastName(), dto.clientEmail(), dto.clientPhone(),
                 dto.internalNote(), createdManually);
 
-        boolean isTransfer = dto.paymentMethod() == PaymentMethod.TRANSFER;
-        if (isTransfer) {
+        PaymentResult paymentResult = null;
+        if (dto.paymentMethod() != null) {
+            paymentResult = paymentStrategyFactory
+                    .getStrategy(dto.paymentMethod().name())
+                    .process(dto.amountPaid() == null ? BigDecimal.ZERO : dto.amountPaid(), null, dto.paymentMethod().name());
+        }
+
+        boolean isPending = paymentResult != null && paymentResult.status() == PaymentResultStatus.PENDING;
+
+        if (isPending) {
             appointment.setPaymentStatus(PaymentStatus.PENDING);
         } else if (dto.paymentStatus() != null) {
             appointment.setPaymentStatus(dto.paymentStatus());
@@ -216,7 +230,7 @@ public class AppointmentBookingService {
         }
 
         if (dto.amountPaid() != null) {
-            appointment.setAmountPaid(isTransfer ? BigDecimal.ZERO : dto.amountPaid());
+            appointment.setAmountPaid(isPending ? BigDecimal.ZERO : dto.amountPaid());
         }
         if (dto.paymentMethod() != null) {
             appointment.setPaymentMethod(dto.paymentMethod());
@@ -227,7 +241,7 @@ public class AppointmentBookingService {
 
         String misTurnosLink = frontendUrl + "/mis-turnos";
 
-        if (isTransfer) {
+        if (isPending) {
             try {
                 BigDecimal declared = dto.amountPaid() == null ? BigDecimal.ZERO : dto.amountPaid();
                 notificationService.notifyTransferPending(
