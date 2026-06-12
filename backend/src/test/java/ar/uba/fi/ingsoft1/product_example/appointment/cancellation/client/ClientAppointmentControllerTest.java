@@ -39,17 +39,22 @@ import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
+import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
+import ar.uba.fi.ingsoft1.product_example.notification.listener.AppointmentNotificationListener;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
 @WebMvcTest(controllers = ClientAppointmentController.class)
-@Import({SecurityConfig.class, JwtService.class, ClientAppointmentService.class, RefundCalculator.class})
+@Import({SecurityConfig.class, JwtService.class, ClientAppointmentService.class, RefundCalculator.class,
+         AppointmentNotificationListener.class})
 class ClientAppointmentControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private AppointmentRepository appointmentRepository;
     @MockitoBean private NotificationService notificationService;
+    @MockitoBean private TelegramNotificationService telegramNotificationService;
     @MockitoBean private ClientCancellationCounterService cancellationCounterService;
 
     private static final String CLIENT_EMAIL = "cliente@test.com";
@@ -192,12 +197,14 @@ class ClientAppointmentControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(notificationService, times(1)).notifyAppointmentCancelledByClient(
-                eq(PROVIDER_ID),
-                eq("Cliente"),
-                eq("Test"),
-                eq("Corte"),
-                eq(a.getDate()),
-                eq(a.getStartTime())
+                argThat((AppointmentNotificationContext ctx) ->
+                        ctx.providerId().equals(PROVIDER_ID)
+                        && ctx.clientName().equals("Cliente")
+                        && ctx.clientLastName().equals("Test")
+                        && ctx.serviceName().equals("Corte")
+                        && ctx.date().equals(a.getDate())
+                        && ctx.startTime().equals(a.getStartTime())
+                )
         );
     }
 
@@ -207,7 +214,7 @@ class ClientAppointmentControllerTest {
         when(appointmentRepository.findById(9L)).thenReturn(Optional.of(a));
         doThrow(new RuntimeException("notification failed"))
                 .when(notificationService).notifyAppointmentCancelledByClient(
-                        any(), any(), any(), any(), any(), any());
+                        any(AppointmentNotificationContext.class));
 
         mockMvc.perform(delete("/client/appointments/{id}", 9L).with(jwtUser()))
                 .andExpect(status().isNoContent());

@@ -64,9 +64,10 @@ class AppointmentServiceProviderTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
-    @Mock private TelegramNotificationService telegramNotificationService;
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
+    @Mock private ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory paymentStrategyFactory;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -197,6 +198,8 @@ class AppointmentServiceProviderTest {
                 "AS-14: la cita debe quedar marcada como createdManually=true");
         assertEquals("Cliente Manual", saved.getClientName());
         assertEquals(emp, saved.getEmployee());
-        verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
+        verify(eventPublisher).publishEvent(
+                org.mockito.ArgumentMatchers.any(
+                        ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBookedEvent.class));
     }
 }

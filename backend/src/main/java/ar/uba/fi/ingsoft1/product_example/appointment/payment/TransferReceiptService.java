@@ -19,10 +19,11 @@ import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferReceiptUploadedEvent;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @RequiredArgsConstructor
@@ -30,7 +31,7 @@ public class TransferReceiptService {
 
     private final AppointmentRepository appointmentRepository;
     private final CurrentUserResolver currentUserResolver;
-    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${app.upload.dir:uploads/receipts}")
     private String uploadDir;
@@ -77,7 +78,7 @@ public class TransferReceiptService {
             file.transferTo(dest);
             a.setTransferReceiptPath(dest.toString());
             appointmentRepository.save(a);
-            try { notificationService.markReceiptUploaded(appointmentId); } catch (Exception ignored) {}
+            eventPublisher.publishEvent(new TransferReceiptUploadedEvent(appointmentId));
 
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,

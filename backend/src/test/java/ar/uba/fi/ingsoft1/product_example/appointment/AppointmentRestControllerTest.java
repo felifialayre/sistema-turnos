@@ -8,6 +8,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBooking
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.TransferReceiptService;
 import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 
 import java.time.LocalDate;
@@ -64,6 +65,8 @@ class AppointmentRestControllerTest {
     private BlockingService blockingService;
     @MockitoBean
     private SlotAvailabilityService slotAvailabilityService;
+    @MockitoBean
+    private TransferReceiptService transferReceiptService;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test

@@ -77,6 +77,10 @@ public class AppointmentManualCreationTest {
 
     @Mock
     private CurrentUserResolver currentUserResolver;
+    @Mock
+    private ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory paymentStrategyFactory;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();

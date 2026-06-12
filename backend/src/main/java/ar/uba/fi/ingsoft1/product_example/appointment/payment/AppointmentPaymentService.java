@@ -3,7 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.appointment.payment;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,10 +15,10 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
 import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferConfirmedEvent;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferRejectedEvent;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 
 @Service
@@ -26,22 +26,16 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 public class AppointmentPaymentService {
 
     private final AppointmentRepository appointmentRepository;
-    private final NotificationService notificationService;
-    private final TelegramNotificationService telegramNotificationService;
     private final CurrentUserResolver currentUserResolver;
-
-    @Value("${app.frontend.url:http://localhost:20000}")
-    private String frontendUrl;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AppointmentPaymentService(
             AppointmentRepository appointmentRepository,
-            NotificationService notificationService,
-            TelegramNotificationService telegramNotificationService,
-            CurrentUserResolver currentUserResolver) {
+            CurrentUserResolver currentUserResolver,
+            ApplicationEventPublisher eventPublisher) {
         this.appointmentRepository = appointmentRepository;
-        this.notificationService = notificationService;
-        this.telegramNotificationService = telegramNotificationService;
         this.currentUserResolver = currentUserResolver;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -83,12 +77,7 @@ public class AppointmentPaymentService {
         a.setPaymentStatus(PaymentStatus.FULL_PAID);
         appointmentRepository.save(a);
 
-        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
-        if (a.getClientTelegramChatId() != null) {
-            try { telegramNotificationService.sendTransferConfirmedNotice(
-                    a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos"); }
-            catch (Exception e) { System.err.println("Error TG confirm: " + e.getMessage()); }
-        }
+        eventPublisher.publishEvent(new TransferConfirmedEvent(a));
         return AppointmentDTO.from(a);
     }
 
@@ -114,15 +103,7 @@ public class AppointmentPaymentService {
         a.setCancellationReason(finalReason);
         appointmentRepository.save(a);
 
-        try { notificationService.resolveTransferNotifications(a.getId()); } catch (Exception ignored) {}
-        if (a.getClientTelegramChatId() != null) {
-            try {
-                String slug = a.getProvider().getPublicBookingUrl();
-                telegramNotificationService.sendTransferRejectedNotice(
-                        a.getClientTelegramChatId(), a, finalReason,
-                        slug != null ? slug : frontendUrl);
-            } catch (Exception e) { System.err.println("Error TG reject: " + e.getMessage()); }
-        }
+        eventPublisher.publishEvent(new TransferRejectedEvent(a, finalReason));
         return AppointmentDTO.from(a);
     }
 }

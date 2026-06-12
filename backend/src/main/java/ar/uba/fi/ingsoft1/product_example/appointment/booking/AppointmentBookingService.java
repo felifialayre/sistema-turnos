@@ -29,16 +29,16 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBookedEvent;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferPendingEvent;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.payment.PaymentResultStatus;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
 import ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @Transactional
@@ -52,14 +52,10 @@ public class AppointmentBookingService {
     private final EmployeeAvailabilityConfigRepository availabilityRepository;
     private final SlotHoldRepository slotHoldRepository;
     private final LocalScheduleService localScheduleService;
-    private final NotificationService notificationService;
-    private final TelegramNotificationService telegramNotificationService;
     private final EmployeeAssignmentService employeeAssignmentService;
     private final CurrentUserResolver currentUserResolver;
     private final PaymentStrategyFactory paymentStrategyFactory;
-
-    @Value("${app.frontend.url:http://localhost:20000}")
-    private String frontendUrl;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AppointmentBookingService(
             AppointmentRepository appointmentRepository,
@@ -70,11 +66,10 @@ public class AppointmentBookingService {
             EmployeeAvailabilityConfigRepository availabilityRepository,
             SlotHoldRepository slotHoldRepository,
             LocalScheduleService localScheduleService,
-            NotificationService notificationService,
-            TelegramNotificationService telegramNotificationService,
             EmployeeAssignmentService employeeAssignmentService,
             CurrentUserResolver currentUserResolver,
-            PaymentStrategyFactory paymentStrategyFactory) {
+            PaymentStrategyFactory paymentStrategyFactory,
+            ApplicationEventPublisher eventPublisher) {
         this.appointmentRepository = appointmentRepository;
         this.blockRepository = blockRepository;
         this.catalogServiceRepository = catalogServiceRepository;
@@ -83,11 +78,10 @@ public class AppointmentBookingService {
         this.availabilityRepository = availabilityRepository;
         this.slotHoldRepository = slotHoldRepository;
         this.localScheduleService = localScheduleService;
-        this.notificationService = notificationService;
-        this.telegramNotificationService = telegramNotificationService;
         this.employeeAssignmentService = employeeAssignmentService;
         this.currentUserResolver = currentUserResolver;
         this.paymentStrategyFactory = paymentStrategyFactory;
+        this.eventPublisher = eventPublisher;
     }
 
     public AppointmentDTO createAppointment(AppointmentCreateDTO dto) {
@@ -215,8 +209,12 @@ public class AppointmentBookingService {
         PaymentResult paymentResult = null;
         if (dto.paymentMethod() != null) {
             paymentResult = paymentStrategyFactory
-                    .getStrategy(dto.paymentMethod().name())
-                    .process(dto.amountPaid() == null ? BigDecimal.ZERO : dto.amountPaid(), null, dto.paymentMethod().name());
+                    .findStrategy(dto.paymentMethod().name())
+                    .map(s -> s.process(
+                            dto.amountPaid() == null ? BigDecimal.ZERO : dto.amountPaid(),
+                            null,
+                            dto.paymentMethod().name()))
+                    .orElse(null);
         }
 
         boolean isPending = paymentResult != null && paymentResult.status() == PaymentResultStatus.PENDING;
@@ -239,36 +237,11 @@ public class AppointmentBookingService {
         appointment.setClientTelegramChatId(dto.telegramChatId());
         Appointment savedAppointment = appointmentRepository.save(appointment);
 
-        String misTurnosLink = frontendUrl + "/mis-turnos";
-
         if (isPending) {
-            try {
-                BigDecimal declared = dto.amountPaid() == null ? BigDecimal.ZERO : dto.amountPaid();
-                notificationService.notifyTransferPending(
-                        new AppointmentNotificationContext(
-                        provider.getId(),
-                        savedAppointment.getId(),
-                        savedAppointment.getClientName(),
-                        savedAppointment.getClientLastName(),
-                        service.getName(),
-                        savedAppointment.getDate(),
-                        savedAppointment.getStartTime(),
-                        declared
-                        )
-                );
-            } catch (Exception e) {
-                System.err.println("Error notificando transfer pending al prestador: " + e.getMessage());
-            }
-            if (dto.telegramChatId() != null) {
-                try { telegramNotificationService.sendTransferPendingNotice(dto.telegramChatId(), savedAppointment, misTurnosLink); }
-                catch (Exception e) { System.err.println("Error TG pending: " + e.getMessage()); }
-            }
-        } else if (dto.telegramChatId() != null) {
-            try {
-                telegramNotificationService.sendAppointmentConfirmation(dto.telegramChatId(), savedAppointment, misTurnosLink);
-            } catch (Exception e) {
-                System.err.println("Error al enviar confirmación de Telegram: " + e.getMessage());
-            }
+            BigDecimal declared = dto.amountPaid() == null ? BigDecimal.ZERO : dto.amountPaid();
+            eventPublisher.publishEvent(new TransferPendingEvent(savedAppointment, declared));
+        } else {
+            eventPublisher.publishEvent(new AppointmentBookedEvent(savedAppointment));
         }
 
         return AppointmentDTO.from(savedAppointment);

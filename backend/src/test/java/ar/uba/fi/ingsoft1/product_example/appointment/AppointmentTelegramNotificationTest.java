@@ -28,7 +28,6 @@ import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -39,10 +38,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.util.ReflectionTestUtils;
+
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBookedEvent;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -72,6 +73,7 @@ class AppointmentTelegramNotificationTest {
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramNotificationService telegramNotificationService;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @Mock private ClientCancellationCounterService cancellationCounterService;
 
@@ -121,8 +123,6 @@ class AppointmentTelegramNotificationTest {
 
         futureDate = LocalDate.now().plusDays(5);
 
-        ReflectionTestUtils.setField(bookingService, "frontendUrl", "http://localhost:5173");
-
         JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluqueria", "Prestador");
         Authentication authentication = mock(Authentication.class);
         lenient().when(authentication.getPrincipal()).thenReturn(jwtUser);
@@ -159,15 +159,13 @@ class AppointmentTelegramNotificationTest {
 
         bookingService.createAppointment(dto);
 
-        verify(telegramNotificationService).sendAppointmentConfirmation(
-                eq(123456789L),
-                any(Appointment.class),
-                contains("/mis-turnos")
-        );
+        verify(eventPublisher).publishEvent(org.mockito.ArgumentMatchers.argThat(
+                e -> e instanceof AppointmentBookedEvent &&
+                     Long.valueOf(123456789L).equals(((AppointmentBookedEvent) e).getAppointment().getClientTelegramChatId())));
     }
 
     @Test
-    void createAppointmentDoesNotSendTelegramWhenChatIdIsNull() {
+    void createAppointmentPublishesBookedEventEvenWhenChatIdIsNull() {
         setupValidAppointmentCreation();
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
@@ -191,7 +189,7 @@ class AppointmentTelegramNotificationTest {
 
         bookingService.createAppointment(dto);
 
-        verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
+        verify(eventPublisher).publishEvent(any(AppointmentBookedEvent.class));
     }
 
     @Test
@@ -225,11 +223,8 @@ class AppointmentTelegramNotificationTest {
     }
 
     @Test
-    void createAppointmentSucceedsEvenIfTelegramFails() {
+    void createAppointmentSucceedsAndPublishesEvent() {
         setupValidAppointmentCreation();
-
-        doThrow(new RuntimeException("Telegram API Error"))
-                .when(telegramNotificationService).sendAppointmentConfirmation(anyLong(), any(), any());
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 mockService.getId(),
@@ -252,10 +247,11 @@ class AppointmentTelegramNotificationTest {
 
         assertDoesNotThrow(() -> bookingService.createAppointment(dto));
         verify(appointmentRepository).save(any(Appointment.class));
+        verify(eventPublisher).publishEvent(any(AppointmentBookedEvent.class));
     }
 
     @Test
-    void createPublicAppointmentSendsTelegramConfirmation() {
+    void createPublicAppointmentPublishesBookedEvent() {
         setupValidAppointmentCreation();
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
@@ -279,11 +275,9 @@ class AppointmentTelegramNotificationTest {
 
         bookingService.createAppointmentForProvider(mockProvider, dto);
 
-        verify(telegramNotificationService).sendAppointmentConfirmation(
-                eq(555666777L),
-                any(Appointment.class),
-                anyString()
-        );
+        verify(eventPublisher).publishEvent(org.mockito.ArgumentMatchers.argThat(
+                e -> e instanceof AppointmentBookedEvent &&
+                     Long.valueOf(555666777L).equals(((AppointmentBookedEvent) e).getAppointment().getClientTelegramChatId())));
     }
 
     @Test

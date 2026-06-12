@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,11 +45,16 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferPendingEvent;
+import ar.uba.fi.ingsoft1.product_example.payment.PaymentResultStatus;
+import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
+import ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategy;
+import ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import org.springframework.context.ApplicationEventPublisher;
+import java.util.Optional;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 
@@ -64,8 +70,8 @@ class AppointmentServiceValidationTest {
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private ClientCancellationCounterService cancellationCounterService;
-    @Mock private NotificationService notificationService;
-    @Mock private TelegramNotificationService telegramNotificationService;
+    @Mock private PaymentStrategyFactory paymentStrategyFactory;
+    @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
@@ -354,6 +360,11 @@ class AppointmentServiceValidationTest {
                 .thenReturn(false);
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(i -> i.getArgument(0));
 
+        PaymentStrategy transferStrategy = mock(PaymentStrategy.class);
+        when(transferStrategy.process(any(), any(), any()))
+                .thenReturn(new PaymentResult(PaymentResultStatus.PENDING, "Transferencia pendiente"));
+        when(paymentStrategyFactory.findStrategy("TRANSFER")).thenReturn(Optional.of(transferStrategy));
+
         AppointmentCreateDTO dto = new AppointmentCreateDTO(10L, 7L, date, LocalTime.of(9, 0), "Cliente", null,
                 "cli@test.com", null, null, 999L, null, BigDecimal.valueOf(500), PaymentMethod.TRANSFER, null);
 
@@ -364,8 +375,7 @@ class AppointmentServiceValidationTest {
         Appointment saved = captor.getValue();
         assertEquals(PaymentStatus.PENDING, saved.getPaymentStatus());
         assertEquals(0, saved.getAmountPaid().compareTo(BigDecimal.ZERO));
-        verify(notificationService).notifyTransferPending(any());
-        verify(telegramNotificationService).sendTransferPendingNotice(eq(999L), any(), any());
+        verify(eventPublisher).publishEvent(any(TransferPendingEvent.class));
     }
 
     @Test

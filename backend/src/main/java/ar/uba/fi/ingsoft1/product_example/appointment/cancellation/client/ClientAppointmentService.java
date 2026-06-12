@@ -17,11 +17,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByClientEvent;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @Transactional
@@ -32,7 +32,7 @@ public class ClientAppointmentService {
     private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private final AppointmentRepository appointmentRepository;
-    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ClientCancellationCounterService cancellationCounterService;
     private final RefundCalculator refundCalculator;
 
@@ -93,27 +93,7 @@ public class ClientAppointmentService {
                 CancellationActor.CLIENT
         );
 
-        notifyProvider(appointment);
-    }
-
-    private void notifyProvider(Appointment appointment) {
-        try {
-            Long providerId = appointment.getProvider() != null ? appointment.getProvider().getId() : null;
-            if (providerId == null) return;
-            String serviceName = appointment.getCatalogService() != null
-                    ? appointment.getCatalogService().getName()
-                    : null;
-            notificationService.notifyAppointmentCancelledByClient(
-                providerId,
-                appointment.getClientName(),
-                appointment.getClientLastName(),
-                serviceName,
-                appointment.getDate(),
-                appointment.getStartTime()
-            );
-        } catch (Exception e) {
-            System.err.println("Error al notificar la cancelación al prestador: " + e.getMessage());
-        }
+        eventPublisher.publishEvent(new AppointmentCancelledByClientEvent(appointment));
     }
 
     private String getCurrentEmail() {

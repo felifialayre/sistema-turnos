@@ -8,6 +8,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -57,6 +58,7 @@ class AppointmentServiceHoldTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private AppointmentBookingService appointmentService;
 
@@ -72,8 +74,8 @@ class AppointmentServiceHoldTest {
                 appointmentRepository, blockRepository,
                 catalogServiceRepository, scheduleConfigRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository,
-                new LocalScheduleService(), null, null, employeeAssignmentService,
-                currentUserResolver, null);
+                new LocalScheduleService(), employeeAssignmentService,
+                currentUserResolver, null, eventPublisher);
 
         date = LocalDate.now().plusDays(3);
         dayOfWeek = date.getDayOfWeek().getValue();

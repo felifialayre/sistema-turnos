@@ -111,14 +111,17 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void sendsHttpErrorWhenJwtServiceThrowsResponseStatusException() throws ServletException, IOException {
+    void treatsExpiredTokenAsAnonymousAndContinuesFilterChain() throws ServletException, IOException {
         when(request.getHeader("Authorization")).thenReturn("Bearer expired-token");
         when(jwtService.extractVerifiedUserDetails("expired-token"))
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         filter.doFilterInternal(request, response, filterChain);
 
-        verify(response).sendError(HttpStatus.UNAUTHORIZED.value());
-        verify(filterChain, never()).doFilter(any(), any());
+        // Token inválido/expirado se trata como anónimo: el filtro continúa sin enviar error.
+        // AuthorizationFilter devuelve 401 si la ruta requiere autenticación.
+        verify(filterChain).doFilter(request, response);
+        verify(response, never()).sendError(HttpStatus.UNAUTHORIZED.value());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }
