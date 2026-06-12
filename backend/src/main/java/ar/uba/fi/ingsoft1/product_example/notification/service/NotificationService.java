@@ -1,5 +1,12 @@
 package ar.uba.fi.ingsoft1.product_example.notification.service;
 
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
 import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
 import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
 import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationSearchDTO;
@@ -10,12 +17,6 @@ import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.format.DateTimeFormatter;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -118,6 +119,7 @@ public class NotificationService {
                 notifyAppointmentCancelledByClient(AppointmentNotificationContext.of(
                         providerId, null, clientName, clientLastName, serviceName, date, startTime));
         }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyTransferPending(
         Long providerId,
@@ -133,6 +135,16 @@ public class NotificationService {
                         providerId, appointmentId, clientName, clientLastName,
                         serviceName, date, startTime, amount));
         }
+
+    @Transactional
+    public void markReceiptUploaded(Long appointmentId) {
+        notificationRepository
+            .findByTypeAndAppointmentIdAndActionRequiredTrue(TYPE_TRANSFER_PENDING, appointmentId)
+            .forEach(n -> {
+                n.setHasTransferReceipt(true);
+                notificationRepository.save(n);
+            });
+    }
 
     private static String buildFullName(String firstName, String lastName) {
         return (lastName != null && !lastName.isBlank())

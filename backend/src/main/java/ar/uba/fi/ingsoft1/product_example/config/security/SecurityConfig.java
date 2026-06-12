@@ -75,6 +75,7 @@ public class SecurityConfig {
                         .requestMatchers("/notifications", "/notifications/**").hasRole(UserRole.ADMIN.toString())
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/payments/mock/charge").permitAll()
                         .requestMatchers("/payments/mock/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/appointments/*/transfer-receipt").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) ->

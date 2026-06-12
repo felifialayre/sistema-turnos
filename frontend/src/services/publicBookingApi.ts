@@ -1,6 +1,6 @@
-import { api } from "@/services/apiClient";
 import { LS_CLIENT_ACCESS } from "@/config";
 import { type PaymentMethod, type PaymentStatus } from "@/models/enums";
+import { api } from "@/services/apiClient";
 
 export interface SlotHold {
   token: string;
@@ -47,6 +47,6 @@ export const publicBookingApi = {
   createAppointment: (slug: string, payload: PublicAppointmentCreatePayload) => {
     const clientToken = localStorage.getItem(LS_CLIENT_ACCESS);
     const headers = clientToken ? { Authorization: `Bearer ${clientToken}` } : undefined;
-    return api.post<void>(`/public/providers/${slug}/appointments`, payload, { auth: false, headers });
+    return api.post<{ id: number }>(`/public/providers/${slug}/appointments`, payload, { auth: false, headers });
   },
 };

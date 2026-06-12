@@ -1,21 +1,13 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockCreateDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
-import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
-import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
-import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
 
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,7 +19,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockCreateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockPreviewDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockResultDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.TransferReceiptService;
+import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -46,6 +51,7 @@ class AppointmentRestController {
     private final AppointmentPaymentService appointmentPaymentService;
     private final BlockingService blockingService;
     private final SlotAvailabilityService slotAvailabilityService;
+    private final TransferReceiptService transferReceiptService;
 
     @PostMapping(produces = "application/json")
     @Operation(summary = "Create a manual appointment for a walk-in client")
@@ -145,6 +151,37 @@ class AppointmentRestController {
                                          @RequestBody(required = false) java.util.Map<String, String> body) {
         String reason = body == null ? null : body.get("reason");
         return appointmentPaymentService.rejectTransfer(id, reason);
+    }
+
+    @PostMapping(value = "/{id}/transfer-receipt", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Cliente sube el comprobante de transferencia")
+    public ResponseEntity<Void> uploadTransferReceipt(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        transferReceiptService.uploadReceipt(id, file);
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{id}/transfer-receipt")
+    @Operation(summary = "Prestador descarga el comprobante de transferencia")
+    public ResponseEntity<Resource> downloadTransferReceipt(@PathVariable Long id) {
+        Resource resource = transferReceiptService.downloadReceipt(id);
+        String contentType = "application/octet-stream";
+        try {
+            String filename = resource.getFilename();
+            if (filename != null) {
+                if (filename.endsWith(".pdf")) contentType = "application/pdf";
+                else if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) contentType = "image/jpeg";
+                else if (filename.endsWith(".png")) contentType = "image/png";
+                else if (filename.endsWith(".webp")) contentType = "image/webp";
+            }
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"comprobante_turno_" + id + "\"")
+                .body(resource);
     }
 
 }

@@ -1,5 +1,6 @@
 import { api } from "@/services/apiClient";
 import { type PaymentMethod, type PaymentStatus } from "@/models/enums";
+import { API_URL, LS_ACCESS, LS_CLIENT_ACCESS } from "@/config"; // ya está importado arriba
 
 export interface Appointment {
   id: number;
@@ -140,5 +141,19 @@ export const appointmentsApi = {
 
   rejectTransfer: (id: number, reason?: string) =>
     api.post<Appointment>(`/appointments/${id}/reject-transfer`, { reason: reason ?? "" }),
+
+  uploadTransferReceipt: (id: number, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const token = localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
+    return fetch(`${API_URL}/appointments/${id}/transfer-receipt`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+  },
+
+  getTransferReceiptUrl: (id: number) =>
+    `${API_URL}/appointments/${id}/transfer-receipt`,
 
 };

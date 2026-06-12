@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import ActionErrorModal from "@/components/Notifications/ActionErrorModal";
 import RejectTransferModal from "@/components/Notifications/RejectTransferModal";
 import Pagination from "@/components/Pagination/Pagination";
+import { API_URL } from "@/config";
 import { ApiError } from "@/services/apiClient";
 import { appointmentsApi } from "@/services/appointmentsApi";
 import { notificationsApi } from "@/services/dataApi";
@@ -133,7 +134,28 @@ export default function NotificationsPage() {
                 <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
                   <span className="chip chip-muted">{n.type}</span>
                   {isTransfer && (
-                    <div className="d-flex gap-2 ms-auto">
+                    <div className="d-flex gap-2 ms-auto flex-wrap">
+                      {n.hasTransferReceipt && (
+                        <a
+                          href={`${API_URL}/appointments/${n.appointmentId}/transfer-receipt`}
+                          download
+                          style={{
+                            padding: "6px 12px",
+                            fontSize: 13,
+                            borderRadius: 8,
+                            border: "1.5px solid var(--teal-400)",
+                            background: "white",
+                            color: "var(--teal-700)",
+                            fontWeight: 500,
+                            textDecoration: "none",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          📎 Ver comprobante
+                        </a>
+                      )}
                       <button
                         type="button"
                         className="btn-outline-teal"
@@ -185,11 +207,7 @@ export default function NotificationsPage() {
         onConfirm={handleRejectConfirmed}
       />
 
-      <ActionErrorModal
-        open={actionError !== null}
-        message={actionError}
-        onClose={() => setActionError(null)}
-      />
+      <ActionErrorModal open={actionError !== null} message={actionError} onClose={() => setActionError(null)} />
     </div>
   );
 }

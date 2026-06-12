@@ -105,6 +105,9 @@ public class Appointment {
     @Column(precision = 12, scale = 2)
     private BigDecimal refundAmount;
 
+    @Column(length = 500)
+    private String transferReceiptPath;
+
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
                        String clientName, String clientLastName, String clientEmail, String clientPhone,

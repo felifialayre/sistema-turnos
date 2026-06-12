@@ -1,8 +1,8 @@
 package ar.uba.fi.ingsoft1.product_example.notification.dto;
 
-import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
-
 import java.time.LocalDateTime;
+
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 
 public record NotificationDTO(
     String id,
@@ -12,7 +12,8 @@ public record NotificationDTO(
     boolean read,
     String type,
     Long appointmentId,
-    boolean actionRequired
+    boolean actionRequired,
+    boolean hasTransferReceipt
 ) {
     public static NotificationDTO from(Notification notification) {
         return new NotificationDTO(
@@ -23,7 +24,8 @@ public record NotificationDTO(
             notification.isRead(),
             notification.getType(),
             notification.getAppointmentId(),
-            notification.isActionRequired()
+            notification.isActionRequired(),
+            notification.isHasTransferReceipt()
         );
     }
 }

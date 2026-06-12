@@ -10,6 +10,7 @@ import {
   readPublicBookingProvider,
   savePublicBookingDraft,
 } from "@/screens/PublicHome/publicBookingStorage";
+import { appointmentsApi } from "@/services/appointmentsApi";
 import { type MockCardCode, paymentApi } from "@/services/paymentApi";
 import { publicBookingApi } from "@/services/publicBookingApi";
 import { type SavedCard, cvvMatchesCard, deleteCard, getSavedCards, saveCard } from "@/services/savedCardsStorage";
@@ -202,6 +203,9 @@ export default function PaymentPage() {
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
   const [showSaveModal, setShowSaveModal] = useState(false);
 
+  // ── Comprobante de transferencia ──────────────────────────────────────────
+  const [transferReceipt, setTransferReceipt] = useState<File | null>(null);
+
   const [pendingNewCard, setPendingNewCard] = useState<{
     number: string;
     name: string;
@@ -289,7 +293,7 @@ export default function PaymentPage() {
   };
   const hasNewCardErrors = Object.values(errors).some(Boolean);
 
-  // ── Helper para guardar metadatos locales y redirigir con precisión ──
+  // ── Helper para guardar metadatos locales y redirigir ─────────────────────
   const saveAndNavigate = (receiptParams: {
     id: string;
     status: "APPROVED" | "REJECTED_INSUFFICIENT_FUNDS" | "REJECTED_OTHER" | "REJECTED_CARD";
@@ -363,7 +367,7 @@ export default function PaymentPage() {
       }
       setIsSubmitting(true);
       try {
-        await publicBookingApi.createAppointment(provider.slug, {
+        const appointment = await publicBookingApi.createAppointment(provider.slug, {
           catalogServiceId: draft.serviceId,
           employeeId: draft.employeeId ?? null,
           date: draft.date,
@@ -378,6 +382,15 @@ export default function PaymentPage() {
           amountPaid: amountToPay,
           paymentMethod: "TRANSFER",
         });
+
+        // Subir comprobante si el usuario adjuntó uno (silencioso si falla)
+        if (transferReceipt && appointment?.id) {
+          try {
+            await appointmentsApi.uploadTransferReceipt(appointment.id, transferReceipt);
+          } catch {
+            // el turno ya quedó creado, no bloqueamos la navegación
+          }
+        }
 
         const txId = `TRF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
         saveAndNavigate({
@@ -990,7 +1003,7 @@ export default function PaymentPage() {
                       readOnly
                       style={{ accentColor: "var(--pt-teal)", marginTop: 2 }}
                     />
-                    <div>
+                    <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 600, fontSize: 14 }}>Transferencia bancaria</div>
                       <div className="pt-text-muted" style={{ fontSize: 13, marginTop: 4 }}>
                         Transferí al alias:{" "}
@@ -1009,6 +1022,41 @@ export default function PaymentPage() {
                         </span>
                         <div style={{ marginTop: 4 }}>Una vez acreditada, confirmamos tu turno.</div>
                       </div>
+
+                      {/* ── Comprobante de transferencia ── */}
+                      {method === "transfer" && (
+                        <div style={{ marginTop: 14 }} onClick={(e) => e.stopPropagation()}>
+                          <label style={labelStyle}>Adjuntar comprobante (opcional)</label>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            onChange={(e) => setTransferReceipt(e.target.files?.[0] ?? null)}
+                            style={{
+                              fontSize: 13,
+                              width: "100%",
+                              padding: "8px 0",
+                              cursor: "pointer",
+                            }}
+                          />
+                          {transferReceipt && (
+                            <div
+                              style={{
+                                fontSize: 12,
+                                color: "var(--pt-teal-dark)",
+                                marginTop: 4,
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 4,
+                              }}
+                            >
+                              📎 {transferReceipt.name}
+                            </div>
+                          )}
+                          <div style={{ fontSize: 11, color: "var(--pt-gray-400)", marginTop: 4 }}>
+                            JPG, PNG, WEBP o PDF · Máximo 10 MB
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

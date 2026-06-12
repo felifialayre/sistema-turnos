@@ -77,4 +77,5 @@ export interface AppNotification {
   type: "turno" | "cliente" | "sistema" | "transfer_pending";
   appointmentId?: number | null;
   actionRequired?: boolean;
+  hasTransferReceipt: boolean;
 }
