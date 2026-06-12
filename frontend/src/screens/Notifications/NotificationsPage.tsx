@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import ActionErrorModal from "@/components/Notifications/ActionErrorModal";
 import RejectTransferModal from "@/components/Notifications/RejectTransferModal";
 import Pagination from "@/components/Pagination/Pagination";
-import { API_URL, LS_ACCESS, LS_CLIENT_ACCESS } from "@/config";
 import { ApiError } from "@/services/apiClient";
 import { appointmentsApi } from "@/services/appointmentsApi";
 import { notificationsApi } from "@/services/dataApi";
@@ -53,21 +52,6 @@ export default function NotificationsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDownloadReceipt = async (appointmentId: number) => {
-    const token = localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
-    const res = await fetch(`${API_URL}/appointments/${appointmentId}/transfer-receipt`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `comprobante_turno_${appointmentId}`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const confirmTransfer = async (n: AppNotification) => {
     if (!n.appointmentId) return;
     try {
@@ -78,6 +62,24 @@ export default function NotificationsPage() {
       setActionError(extractErrorMessage(error));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleDownloadReceipt = async (appointmentId: number) => {
+    try {
+      // Llamamos al nuevo método del servicio que ya maneja los tokens correctamente
+      const blob = await appointmentsApi.downloadTransferReceipt(appointmentId);
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `comprobante_turno_${appointmentId}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      setActionError("No se pudo descargar el archivo.");
     }
   };
 
@@ -153,7 +155,7 @@ export default function NotificationsPage() {
                       {n.hasTransferReceipt && (
                         <button
                           type="button"
-                          onClick={() => n.appointmentId != null && handleDownloadReceipt(n.appointmentId)}
+                          onClick={() => handleDownloadReceipt(n.appointmentId!)}
                           style={{
                             padding: "6px 12px",
                             fontSize: 13,
@@ -162,10 +164,10 @@ export default function NotificationsPage() {
                             background: "white",
                             color: "var(--teal-700)",
                             fontWeight: 500,
-                            cursor: "pointer",
                             display: "inline-flex",
                             alignItems: "center",
                             gap: 4,
+                            cursor: "pointer",
                           }}
                         >
                           📎 Ver comprobante

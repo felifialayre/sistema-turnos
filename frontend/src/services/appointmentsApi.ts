@@ -153,6 +153,19 @@ export const appointmentsApi = {
     });
   },
 
+  downloadTransferReceipt: async (id: number): Promise<Blob> => {
+    const token = localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
+
+    const response = await fetch(`${API_URL}/appointments/${id}/transfer-receipt`, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      throw new Error("No se pudo descargar el comprobante de transferencia");
+    }
+    return response.blob();
+  },
+
   getTransferReceiptUrl: (id: number) =>
     `${API_URL}/appointments/${id}/transfer-receipt`,
 
