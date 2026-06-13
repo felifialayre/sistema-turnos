@@ -4,8 +4,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
+
 import lombok.NonNull;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -13,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
+import ar.uba.fi.ingsoft1.product_example.shared.exception.DuplicateResourceException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 import ar.uba.fi.ingsoft1.product_example.user.core.service.UserService;
 import ar.uba.fi.ingsoft1.product_example.user.core.dto.UserCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.TokenDTO;
@@ -67,11 +72,13 @@ public class UserRestController {
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(url))
                     .build();
-        } catch (org.springframework.web.server.ResponseStatusException ex) {
-            String errorParam = ex.getStatusCode().value() == 409
-                    ? "already_confirmed"
-                    : "invalid_token";
-            String url = frontendUrl + "/email-confirmed?error=" + errorParam;
+        } catch (DuplicateResourceException ex) {
+            String url = frontendUrl + "/email-confirmed?error=already_confirmed";
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(url))
+                    .build();
+        } catch (InvalidDomainException ex) {
+            String url = frontendUrl + "/email-confirmed?error=invalid_token";
             return ResponseEntity.status(HttpStatus.FOUND)
                     .location(URI.create(url))
                     .build();
