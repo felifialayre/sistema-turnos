@@ -23,8 +23,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -37,6 +35,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImp
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeImpactServiceTest {
@@ -115,9 +114,8 @@ class EmployeeImpactServiceTest {
     void getServiceRemovalImpact_serviceNotFound_throws404() {
         when(catalogServiceRepository.findByIdAndUser(99L, currentUser)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> employeeImpactService.getServiceRemovalImpact(currentUser, employee, 99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test

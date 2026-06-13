@@ -8,7 +8,6 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
@@ -16,6 +15,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeSearchDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 import java.util.List;
 import java.util.Optional;
@@ -91,8 +91,7 @@ class EmployeeServiceTest {
     @Test
     void getEmployeeEntityThrowsWhenEmployeeBelongsToAnotherAdmin() {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(ID, adminUser)).thenReturn(Optional.empty());
-
-        assertThrows(ResponseStatusException.class, () -> managementService.getEmployeeEntity(ID, adminUser));
+        assertThrows(ResourceNotFoundException.class, () -> managementService.getEmployeeEntity(ID, adminUser));
     }
 
     @Test
