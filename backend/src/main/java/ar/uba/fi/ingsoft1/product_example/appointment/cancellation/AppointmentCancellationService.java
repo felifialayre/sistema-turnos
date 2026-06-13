@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,9 +19,9 @@ import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByProviderEvent;
 import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 
 @Service
@@ -30,19 +31,19 @@ public class AppointmentCancellationService {
     private final AppointmentRepository appointmentRepository;
     private final ClientCancellationCounterService cancellationCounterService;
     private final RefundCalculator refundCalculator;
-    private final TelegramNotificationService telegramNotificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final CurrentUserResolver currentUserResolver;
 
     public AppointmentCancellationService(
             AppointmentRepository appointmentRepository,
             ClientCancellationCounterService cancellationCounterService,
             RefundCalculator refundCalculator,
-            TelegramNotificationService telegramNotificationService,
+            ApplicationEventPublisher eventPublisher,
             CurrentUserResolver currentUserResolver) {
         this.appointmentRepository = appointmentRepository;
         this.cancellationCounterService = cancellationCounterService;
         this.refundCalculator = refundCalculator;
-        this.telegramNotificationService = telegramNotificationService;
+        this.eventPublisher = eventPublisher;
         this.currentUserResolver = currentUserResolver;
     }
 
@@ -77,18 +78,13 @@ public class AppointmentCancellationService {
         appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
         cancellationCounterService.increment(appointment.getProvider(), appointment.getClientEmail(), CancellationActor.PROVIDER);
-        boolean notified = false;
+        boolean hasTelegram = appointment.getClientTelegramChatId() != null;
 
-        if (notifyClient && appointment.getClientTelegramChatId() != null) {
-            try {
-                String bookingUrl = provider.getPublicBookingUrl();
-                notified = telegramNotificationService.sendCancellationNotice(appointment.getClientTelegramChatId(), appointment, bookingUrl);
-            } catch (Exception e) {
-                System.err.println("Error al enviar notificación de cancelación: " + e.getMessage());
-            }
+        if (notifyClient) {
+            eventPublisher.publishEvent(new AppointmentCancelledByProviderEvent(appointment));
         }
 
-        return notified;
+        return notifyClient && hasTelegram;
     }
 
     @EventListener

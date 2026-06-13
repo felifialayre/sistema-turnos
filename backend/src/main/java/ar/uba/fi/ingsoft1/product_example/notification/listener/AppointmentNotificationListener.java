@@ -7,12 +7,14 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBlockedDayEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBookedEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByClientEvent;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByProviderEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferConfirmedEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferPendingEvent;
-import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferRejectedEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferReceiptUploadedEvent;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferRejectedEvent;
 import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
@@ -36,7 +38,7 @@ public class AppointmentNotificationListener {
                 telegramNotificationService.sendAppointmentConfirmation(
                         a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos");
             } catch (Exception e) {
-                System.err.println("Error TG confirmación turno: " + e.getMessage());
+                System.err.println("Error TG confirmaci贸n turno: " + e.getMessage());
             }
         }
     }
@@ -91,7 +93,7 @@ public class AppointmentNotificationListener {
                     )
             );
         } catch (Exception e) {
-            System.err.println("Error notificando cancelación al prestador: " + e.getMessage());
+            System.err.println("Error notificando cancelaci贸n al prestador: " + e.getMessage());
         }
     }
 
@@ -107,7 +109,7 @@ public class AppointmentNotificationListener {
                 telegramNotificationService.sendTransferConfirmedNotice(
                         a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos");
             } catch (Exception e) {
-                System.err.println("Error TG confirmación transferencia: " + e.getMessage());
+                System.err.println("Error TG confirmaci贸n transferencia: " + e.getMessage());
             }
         }
     }
@@ -128,6 +130,32 @@ public class AppointmentNotificationListener {
             } catch (Exception e) {
                 System.err.println("Error TG rechazo transferencia: " + e.getMessage());
             }
+        }
+    }
+
+    @EventListener
+    public void onAppointmentCancelledByProvider(AppointmentCancelledByProviderEvent event) {
+        Appointment a = event.getAppointment();
+        if (a.getClientTelegramChatId() == null) return;
+        String bookingUrl = a.getProvider() != null ? a.getProvider().getPublicBookingUrl() : frontendUrl;
+        try {
+            telegramNotificationService.sendCancellationNotice(
+                    a.getClientTelegramChatId(), a, bookingUrl != null ? bookingUrl : frontendUrl);
+        } catch (Exception e) {
+            System.err.println("Error TG cancelaci贸n por prestador: " + e.getMessage());
+        }
+    }
+
+    @EventListener
+    public void onAppointmentBlockedDay(AppointmentBlockedDayEvent event) {
+        Appointment a = event.getAppointment();
+        if (a.getClientTelegramChatId() == null) return;
+        String bookingUrl = a.getProvider() != null ? a.getProvider().getPublicBookingUrl() : frontendUrl;
+        try {
+            telegramNotificationService.sendCancellationNotice(
+                    a.getClientTelegramChatId(), a, bookingUrl != null ? bookingUrl : frontendUrl);
+        } catch (Exception e) {
+            System.err.println("Error TG bloqueo de jornada: " + e.getMessage());
         }
     }
 

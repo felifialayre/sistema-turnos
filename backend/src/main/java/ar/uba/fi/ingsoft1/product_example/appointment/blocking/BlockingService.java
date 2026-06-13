@@ -16,12 +16,13 @@ import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBlockedDayEvent;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @Transactional
@@ -34,7 +35,7 @@ public class BlockingService {
     private final EmployeeRepository employeeRepository;
     private final AppointmentRepository appointmentRepository;
     private final ClientCancellationCounterService cancellationCounterService;
-    private final TelegramNotificationService telegramNotificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final CurrentUserResolver currentUserResolver;
 
     public List<BlockDTO> getBlocksInRange(LocalDate from, LocalDate to, Long employeeId) {
@@ -107,8 +108,6 @@ public class BlockingService {
                             || (a.getEmployee() != null && a.getEmployee().getId().equals(filterEmployee.getId())))
                     .toList();
 
-            String bookingUrl = provider.getPublicBookingUrl();
-
             for (Appointment appt : toCancel) {
                 appt.setCancelled(true);
                 appt.setCancellationReason(dto.reason() != null ? dto.reason() : "Día bloqueado.");
@@ -118,7 +117,7 @@ public class BlockingService {
                 cancellationCounterService.increment(appt.getProvider(), appt.getClientEmail(), CancellationActor.PROVIDER);
                 cancelled++;
 
-                if (notifyClientOfCancellation(appt, bookingUrl)) {
+                if (notifyClientOfCancellation(appt)) {
                     notified++;
                 } else {
                     failed++;
@@ -210,16 +209,11 @@ public class BlockingService {
         return block.getEmployee() != null && block.getEmployee().getId().equals(employee.getId());
     }
 
-    private boolean notifyClientOfCancellation(Appointment appointment, String bookingUrl) {
+    private boolean notifyClientOfCancellation(Appointment appointment) {
         if (appointment.getClientTelegramChatId() == null) {
             return false;
         }
-        try {
-            return telegramNotificationService.sendCancellationNotice(
-                    appointment.getClientTelegramChatId(), appointment, bookingUrl);
-        } catch (Exception e) {
-            System.err.println("Error al notificar la cancelación de jornada: " + e.getMessage());
-            return false;
-        }
+        eventPublisher.publishEvent(new AppointmentBlockedDayEvent(appointment));
+        return true;
     }
 }
