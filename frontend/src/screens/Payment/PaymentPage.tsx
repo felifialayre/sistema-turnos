@@ -242,7 +242,7 @@ export default function PaymentPage() {
   // ── Countdown ─────────────────────────────────────────────────────────────
   const handleExpire = useCallback(() => {
     const { holdToken } = readPublicBookingDraft();
-    if (provider?.slug && holdToken) publicBookingApi.releaseHold(provider.slug, holdToken).catch(() => {});
+    if (provider?.slug && holdToken) publicBookingApi.releaseHold(provider.slug, holdToken).catch(console.error);
     clearPublicBookingHold();
     navigate("/reservar/horario", { replace: true });
   }, [navigate, provider?.slug]);
@@ -387,7 +387,9 @@ export default function PaymentPage() {
         if (transferReceipt && appointment?.id) {
           try {
             await appointmentsApi.uploadTransferReceipt(appointment.id, transferReceipt);
-          } catch {}
+          } catch (e) {
+            console.error("Error al subir comprobante", e);
+          }
         }
 
         const txId = `TRF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;

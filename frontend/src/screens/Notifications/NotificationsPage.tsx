@@ -78,7 +78,7 @@ export default function NotificationsPage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-    } catch (error) {
+    } catch {
       setActionError("No se pudo descargar el archivo.");
     }
   };
