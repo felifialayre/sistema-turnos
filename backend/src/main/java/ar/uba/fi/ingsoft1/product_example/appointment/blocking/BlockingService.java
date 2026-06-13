@@ -7,10 +7,9 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.context.ApplicationEventPublisher;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -21,8 +20,9 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @Transactional
@@ -80,9 +80,9 @@ public class BlockingService {
     public void deleteBlock(Long id) {
         User provider = currentUserResolver.getCurrentUser();
         Block block = blockRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bloqueo no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Bloqueo no encontrado."));
         if (!block.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo podés eliminar tus propios bloqueos.");
+            throw new ForbiddenException("Solo podés eliminar tus propios bloqueos.");
         }
         blockRepository.delete(block);
     }
@@ -91,7 +91,7 @@ public class BlockingService {
             boolean cancelExisting) {
         LocalDate today = ZonedDateTime.now(ZONE).toLocalDate();
         if (dto.date().isBefore(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pueden bloquear fechas pasadas.");
+            throw new InvalidDomainException("No se pueden bloquear fechas pasadas.");
         }
 
         int cancelled = 0;
@@ -140,24 +140,23 @@ public class BlockingService {
 
     private BlockResultDTO createTimeRangeBlock(User provider, Employee targetEmployee, BlockCreateDTO dto) {
         if (dto.startTime() == null || dto.endTime() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de inicio y de fin son obligatorias.");
+            throw new InvalidDomainException("La hora de inicio y de fin son obligatorias.");
         }
         if (!dto.endTime().isAfter(dto.startTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
+            throw new InvalidDomainException("La hora de fin debe ser posterior a la de inicio.");
         }
 
         ZonedDateTime now = ZonedDateTime.now(ZONE);
         LocalDate today = now.toLocalDate();
         if (dto.date().isBefore(today)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pueden bloquear fechas pasadas.");
+            throw new InvalidDomainException("No se pueden bloquear fechas pasadas.");
         }
         if (dto.date().isEqual(today) && !dto.startTime().isAfter(now.toLocalTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se puede bloquear un rango horario pasado.");
+            throw new InvalidDomainException("No se puede bloquear un rango horario pasado.");
         }
 
         if (hasFullDayBlock(provider, dto.date(), targetEmployee)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ya existe un bloqueo de día completo para este destinatario. Quitalo antes de agregar un rango.");
+            throw new DuplicateResourceException("Ya existe un bloqueo de día completo para este destinatario. Quitalo antes de agregar un rango.");
         }
 
         boolean overlapsExisting = blockRepository.findByProviderAndDate(provider, dto.date()).stream()
@@ -165,8 +164,7 @@ public class BlockingService {
                 .filter(b -> sameScope(b, targetEmployee))
                 .anyMatch(b -> b.getStartTime().isBefore(dto.endTime()) && b.getEndTime().isAfter(dto.startTime()));
         if (overlapsExisting) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ya existe un bloqueo que se solapa con este horario para el mismo destinatario.");
+            throw new DuplicateResourceException("Ya existe un bloqueo que se solapa con este horario para el mismo destinatario.");
         }
 
         blockRepository.save(new Block(provider, targetEmployee, dto.date(),
@@ -188,9 +186,9 @@ public class BlockingService {
             return null;
         }
         Employee employee = employeeRepository.findById(employeeId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado."));
         if (!employee.getUser().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El empleado no pertenece a tu cuenta.");
+            throw new ForbiddenException("El empleado no pertenece a tu cuenta.");
         }
         return employee;
     }

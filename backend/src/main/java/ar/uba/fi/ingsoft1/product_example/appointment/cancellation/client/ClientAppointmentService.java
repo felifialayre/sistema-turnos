@@ -1,27 +1,27 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.client;
+
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByClientEvent;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByClientEvent;
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
 @Transactional
@@ -57,13 +57,12 @@ public class ClientAppointmentService {
     public void cancelAppointment(Long id) {
         String email = getCurrentEmail();
         Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado."));
         if (!email.equalsIgnoreCase(appointment.getClientEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ForbiddenException();
         }
         if (Boolean.TRUE.equals(appointment.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno ya está cancelado.");
+            throw new ResourceInUseException("El turno ya está cancelado.");
         }
 
         ZonedDateTime nowZoned = ZonedDateTime.now(ZONE);
@@ -71,12 +70,10 @@ public class ClientAppointmentService {
                 .atTime(appointment.getStartTime())
                 .atZone(ZONE);
         if (!appointmentStart.isAfter(nowZoned)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "No podés cancelar un turno que ya empezó.");
+            throw new ResourceInUseException("No podés cancelar un turno que ya empezó.");
         }
         if (appointmentStart.minusHours(CANCEL_MIN_HOURS).isBefore(nowZoned)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Solo podés cancelar hasta " + CANCEL_MIN_HOURS + " horas antes del turno.");
+            throw new ResourceInUseException("Solo podés cancelar hasta " + CANCEL_MIN_HOURS + " horas antes del turno.");
         }
 
         LocalDateTime cancelMoment = LocalDateTime.now();
@@ -101,6 +98,6 @@ public class ClientAppointmentService {
         if (principal instanceof JwtUserDetails jwtUser) {
             return jwtUser.username();
         }
-        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        throw new UnauthorizedException();
     }
 }

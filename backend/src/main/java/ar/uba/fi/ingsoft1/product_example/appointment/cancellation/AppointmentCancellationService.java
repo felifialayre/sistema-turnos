@@ -9,11 +9,10 @@ import java.util.List;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
@@ -51,13 +50,13 @@ public class AppointmentCancellationService {
         User provider = currentUserResolver.getCurrentUser();
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado."));
 
         if (!appointment.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo podés cancelar tus propios turnos.");
+            throw new ForbiddenException("Solo podés cancelar tus propios turnos.");
         }
         if (Boolean.TRUE.equals(appointment.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El turno ya está cancelado.");
+            throw new ResourceInUseException("El turno ya está cancelado.");
         }
 
         ZoneId zone = ZoneId.of("America/Argentina/Buenos_Aires");
@@ -67,7 +66,7 @@ public class AppointmentCancellationService {
                 || (appointment.getDate().isEqual(today) && appointment.getStartTime().isBefore(now));
 
         if (isPast) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se puede cancelar un turno pasado.");
+            throw new InvalidDomainException("No se puede cancelar un turno pasado.");
         }
 
         LocalDateTime cancelMoment = LocalDateTime.now();

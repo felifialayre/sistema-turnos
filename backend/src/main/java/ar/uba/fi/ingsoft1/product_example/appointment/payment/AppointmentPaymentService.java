@@ -4,11 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -41,8 +39,7 @@ public class AppointmentPaymentService {
     @Transactional
     public AppointmentDTO updatePayment(Long id, AppointmentPaymentUpdateDTO dto) {
         Appointment a = appointmentRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno no encontrado: " + id));
-
+            .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado: " + id));
         if (dto.paymentStatus() != null)  a.setPaymentStatus(dto.paymentStatus());
         if (dto.amountPaid() != null)     a.setAmountPaid(dto.amountPaid());
         if (dto.paymentMethod() != null)  a.setPaymentMethod(dto.paymentMethod());
@@ -58,16 +55,16 @@ public class AppointmentPaymentService {
     public AppointmentDTO confirmTransfer(Long id) {
         User provider = currentUserResolver.getCurrentUser();
         Appointment a = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado: " + id));
         if (!a.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ForbiddenException();
         }
         if (Boolean.TRUE.equals(a.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno cancelado.");
+            throw new ResourceInUseException("Turno cancelado.");
         }
         if (a.getPaymentMethod() != PaymentMethod.TRANSFER
                 || a.getPaymentStatus() != PaymentStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
+            throw new ResourceInUseException("El turno no está pendiente por transferencia.");
         }
 
         CatalogService service = a.getCatalogService();
@@ -84,16 +81,16 @@ public class AppointmentPaymentService {
     public AppointmentDTO rejectTransfer(Long id, String reason) {
         User provider = currentUserResolver.getCurrentUser();
         Appointment a = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado: " + id));
         if (!a.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ForbiddenException();
         }
         if (Boolean.TRUE.equals(a.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turno ya cancelado.");
+            throw new ResourceInUseException("Turno cancelado.");
         }
         if (a.getPaymentMethod() != PaymentMethod.TRANSFER
                 || a.getPaymentStatus() != PaymentStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia.");
+            throw new ResourceInUseException("El turno no está pendiente por transferencia.");
         }
         String finalReason = (reason == null || reason.isBlank())
                 ? "Transferencia no recibida" : reason;

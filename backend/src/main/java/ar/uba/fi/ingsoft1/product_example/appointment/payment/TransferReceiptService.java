@@ -10,11 +10,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.context.ApplicationEventPublisher;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -22,8 +21,8 @@ import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferReceiptUploadedEvent;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @RequiredArgsConstructor
@@ -44,22 +43,21 @@ public class TransferReceiptService {
     @Transactional
     public void uploadReceipt(Long appointmentId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Archivo vacío.");
+            throw new InvalidDomainException("Archivo vacío.");
         }
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo supera el límite de 10 MB.");
+            throw new InvalidDomainException("El archivo supera el límite de 10 MB.");
         }
         String contentType = file.getContentType();
         if (contentType == null || !ALLOWED_TYPES.contains(contentType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Tipo de archivo no permitido. Usá JPG, PNG, WEBP o PDF.");
+            throw new InvalidDomainException("Tipo de archivo no permitido. Usá JPG, PNG, WEBP o PDF.");
         }
 
         Appointment a = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado."));
 
         if (a.getPaymentMethod() != PaymentMethod.TRANSFER) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno no es de transferencia.");
+            throw new ResourceInUseException("El turno no es de transferencia.");
         }
 
         try {
@@ -81,8 +79,7 @@ public class TransferReceiptService {
             eventPublisher.publishEvent(new TransferReceiptUploadedEvent(appointmentId));
 
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Error al guardar el comprobante: " + e.getMessage());
+            throw new InternalServiceException("Error al guardar el comprobante: " + e.getMessage());
         }
     }
 
@@ -91,25 +88,25 @@ public class TransferReceiptService {
         User provider = currentUserResolver.getCurrentUser();
 
         Appointment a = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turno no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado."));
 
         if (!a.getProvider().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ForbiddenException();
         }
 
         if (a.getTransferReceiptPath() == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No hay comprobante adjunto.");
+            throw new ResourceNotFoundException("No hay comprobante adjunto.");
         }
 
         try {
             Path path = Paths.get(a.getTransferReceiptPath());
             Resource resource = new UrlResource(path.toUri());
             if (!resource.exists() || !resource.isReadable()) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Archivo no encontrado en disco.");
+                throw new ResourceNotFoundException("Archivo no encontrado en disco.");
             }
             return resource;
         } catch (MalformedURLException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error al leer el archivo.");
+            throw new InternalServiceException("Error al leer el archivo.");
         }
     }
 

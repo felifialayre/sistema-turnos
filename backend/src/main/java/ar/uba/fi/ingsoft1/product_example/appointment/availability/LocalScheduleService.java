@@ -9,25 +9,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
-/**
- * Lógica del horario del local (jornada del prestador).
- *
- * Reglas:
- *  - Si el prestador no configuró nada (diasAtencion, horariosPorDia, horarioApertura/Cierre todos vacíos)
- *    el local se considera SIN configurar y todos los métodos devuelven el caso "cerrado".
- *  - Si diasAtencion está seteado, el día consultado tiene que estar listado.
- *  - Prioridad de horarios: horariosPorDia[día] > horarioApertura/Cierre general.
- *  - Si el día está listado pero no tiene ni per-día ni general, el día se considera cerrado.
- */
 @Service
 public class LocalScheduleService {
 
@@ -51,9 +40,7 @@ public class LocalScheduleService {
                 return Optional.of(new TimeWindow(
                         LocalTime.parse(parts[0].trim()),
                         LocalTime.parse(parts[1].trim())));
-            } catch (Exception ignored) {
-                // sigue al fallback
-            }
+            } catch (Exception ignored) {}
         }
 
         String aperturaGeneral = provider.getHorarioApertura();
@@ -64,43 +51,29 @@ public class LocalScheduleService {
                 return Optional.of(new TimeWindow(
                         LocalTime.parse(aperturaGeneral.trim()),
                         LocalTime.parse(cierreGeneral.trim())));
-            } catch (Exception ignored) {
-                // cae a empty
-            }
+            } catch (Exception ignored) {}
         }
 
         return Optional.empty();
     }
 
-    /**
-     * Lanza 400 con mensaje específico según el caso:
-     *  - "no configuró" si el prestador no tiene jornada configurada.
-     *  - "fuera de la jornada" si el slot cae fuera de la ventana abierta (o el día está cerrado).
-     */
     public void validateSlotWithinLocalHours(User provider, LocalDate date,
                                              LocalTime startTime, int durationMinutes) {
         if (nadaConfigurado(provider)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El prestador todavía no configuró el horario del local.");
+            throw new InvalidDomainException("El prestador todavía no configuró el horario del local.");
         }
 
         Optional<TimeWindow> windowOpt = computeLocalWindow(provider, date);
         if (windowOpt.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El horario está fuera de la jornada del local.");
+            throw new InvalidDomainException("El horario está fuera de la jornada del local.");
         }
         TimeWindow window = windowOpt.get();
         LocalTime endTime = startTime.plusMinutes(durationMinutes);
         if (startTime.isBefore(window.open()) || endTime.isAfter(window.close())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El horario está fuera de la jornada del local.");
+            throw new InvalidDomainException("El horario está fuera de la jornada del local.");
         }
     }
 
-    /**
-     * Días (1..7) en los que el local efectivamente abre.
-     * Usado por el endpoint público /active-days y por el flag bookingReady.
-     */
     public Set<Integer> getOpenDays(User provider) {
         String diasAtencionStr = provider.getDiasAtencion();
         if (diasAtencionStr == null || diasAtencionStr.isBlank()) {
@@ -122,15 +95,11 @@ public class LocalScheduleService {
                 .collect(Collectors.toSet());
     }
 
-    /**
-     * True si el prestador tiene jornada utilizable en al menos un día.
-     * Es el flag bookingReady del DTO público.
-     */
     public boolean hasAnyHoursConfigured(User provider) {
         return !getOpenDays(provider).isEmpty();
     }
 
-    // ---------- helpers privados ----------
+    // ---------- private helpers  ----------
 
     private boolean nadaConfigurado(User provider) {
         return (provider.getDiasAtencion() == null || provider.getDiasAtencion().isBlank())
