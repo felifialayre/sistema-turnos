@@ -11,6 +11,10 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.DuplicateResourceException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ForbiddenException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -35,8 +39,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
@@ -54,7 +56,6 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import org.springframework.context.ApplicationEventPublisher;
-import java.util.Optional;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 
@@ -149,24 +150,19 @@ class AppointmentServiceValidationTest {
                 null, null, null, null, null, null);
     }
 
-    private ResponseStatusException createExpectingError(AppointmentCreateDTO dto) {
-        return assertThrows(ResponseStatusException.class,
-                () -> bookingService.createAppointmentForProvider(provider, dto, false));
-    }
-
     // --- validaciones de createAppointmentForProvider ----------------------
 
     @Test
     void create_pastDate_throws400() {
-        ResponseStatusException ex = createExpectingError(basicDto(null, LocalDate.now().minusDays(1), LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, LocalDate.now().minusDays(1), LocalTime.of(9, 0)), false));
     }
 
     @Test
     void create_serviceNotFound_throws404() {
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = createExpectingError(basicDto(null, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -179,16 +175,16 @@ class AppointmentServiceValidationTest {
         svc.setActive(true);
         svc.setDurationMinutes(30);
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(svc));
-        ResponseStatusException ex = createExpectingError(basicDto(null, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        assertThrows(ForbiddenException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
     void create_inactiveService_throws400() {
         CatalogService svc = mockService(10L, 30);
         svc.setActive(false);
-        ResponseStatusException ex = createExpectingError(basicDto(null, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -196,8 +192,8 @@ class AppointmentServiceValidationTest {
         mockService(10L, 30);
         mockOpenSchedule(catalogServiceRepository.findById(10L).get());
         when(employeeRepository.findById(7L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -212,8 +208,8 @@ class AppointmentServiceValidationTest {
         emp.setActive(true);
         emp.setDeleted(false);
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        assertThrows(ForbiddenException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -226,8 +222,8 @@ class AppointmentServiceValidationTest {
         emp.setActive(false);
         emp.setDeleted(false);
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -239,10 +235,10 @@ class AppointmentServiceValidationTest {
         emp.setUser(provider);
         emp.setActive(true);
         emp.setDeleted(false);
-        emp.setAssignedServices(Set.of()); // no asignado al servicio
+        emp.setAssignedServices(Set.of());
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -253,8 +249,8 @@ class AppointmentServiceValidationTest {
         stubAvailability(emp, true, LocalTime.of(9, 0), LocalTime.of(12, 0), false, null, null);
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp)).thenReturn(true);
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -267,8 +263,8 @@ class AppointmentServiceValidationTest {
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp)).thenReturn(false);
         when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(
                 new Block(provider, null, date, LocalTime.of(9, 0), LocalTime.of(10, 0), "evento")));
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -282,14 +278,13 @@ class AppointmentServiceValidationTest {
         when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(appointmentRepository.existsOverlappingProviderSlot(provider, date, LocalTime.of(9, 0), LocalTime.of(9, 30)))
                 .thenReturn(true);
-        ResponseStatusException ex = createExpectingError(basicDto(null, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertThrows(DuplicateResourceException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
     void create_noScheduleConfiguredForThatDay_throws400() {
         CatalogService svc = mockService(10L, 30);
-        // schedule para otro día => filter vacío => orElseThrow
         ScheduleConfig sc = new ScheduleConfig();
         sc.setCatalogService(svc);
         sc.setDayOfWeek(date.getDayOfWeek().getValue() % 7 + 1);
@@ -297,8 +292,8 @@ class AppointmentServiceValidationTest {
         sc.setStartTime(LocalTime.of(9, 0));
         sc.setEndTime(LocalTime.of(12, 0));
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(svc)).thenReturn(List.of(sc));
-        ResponseStatusException ex = createExpectingError(basicDto(null, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -307,12 +302,12 @@ class AppointmentServiceValidationTest {
         ScheduleConfig sc = new ScheduleConfig();
         sc.setCatalogService(svc);
         sc.setDayOfWeek(date.getDayOfWeek().getValue());
-        sc.setActive(false); // configurado pero inactivo
+        sc.setActive(false);
         sc.setStartTime(LocalTime.of(9, 0));
         sc.setEndTime(LocalTime.of(12, 0));
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(svc)).thenReturn(List.of(sc));
-        ResponseStatusException ex = createExpectingError(basicDto(null, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(null, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -321,8 +316,8 @@ class AppointmentServiceValidationTest {
         mockOpenSchedule(svc);
         Employee emp = assignedEmployee(7L, svc);
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp)).thenReturn(List.of());
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -331,8 +326,8 @@ class AppointmentServiceValidationTest {
         mockOpenSchedule(svc);
         Employee emp = assignedEmployee(7L, svc);
         stubAvailability(emp, false, LocalTime.of(9, 0), LocalTime.of(12, 0), false, null, null);
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     @Test
@@ -341,8 +336,8 @@ class AppointmentServiceValidationTest {
         mockOpenSchedule(svc);
         Employee emp = assignedEmployee(7L, svc);
         stubAvailability(emp, true, LocalTime.of(9, 0), LocalTime.of(12, 0), true, LocalTime.of(9, 0), LocalTime.of(10, 0));
-        ResponseStatusException ex = createExpectingError(basicDto(7L, date, LocalTime.of(9, 0)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class,
+                () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
     // --- pago / transferencia en la creación -------------------------------
@@ -409,16 +404,14 @@ class AppointmentServiceValidationTest {
     @Test
     void getById_notFound_throws404() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> queryService.getById(99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> queryService.getById(99L));
     }
 
     @Test
     void cancelAppointment_notFound_throws404() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> appointmentService.cancelAppointment(99L, true));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -430,9 +423,8 @@ class AppointmentServiceValidationTest {
         appt.setCancelled(false);
         when(appointmentRepository.findById(5L)).thenReturn(Optional.of(appt));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(InvalidDomainException.class,
                 () -> appointmentService.cancelAppointment(5L, false));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
     @Test

@@ -31,11 +31,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -48,11 +46,9 @@ import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotifica
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
-/**
- * Tests de integración del filtro de horario del local con AppointmentService.
- * Los tests unitarios del helper en sí viven en {@link LocalScheduleServiceTest}.
- */
 @ExtendWith(MockitoExtension.class)
 class LocalHoursFilterTest {
 
@@ -152,8 +148,8 @@ class LocalHoursFilterTest {
         return svc;
     }
 
-    @Test
-    void createAppointment_fueraDeJornadaLocal_lanza400() {
+        @Test
+        void createAppointment_fueraDeJornadaLocal_lanza400() {
         provider.setDiasAtencion("1");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
 
@@ -162,26 +158,24 @@ class LocalHoursFilterTest {
 
         AppointmentCreateDTO dto = buildCreateDto(LocalTime.of(19, 0));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
                 () -> appointmentService.createAppointmentForProvider(provider, dto, true));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason() != null && ex.getReason().contains("fuera de la jornada"),
-                "esperaba mensaje fuera-jornada, fue: " + ex.getReason());
-    }
+        assertTrue(ex.getMessage() != null && ex.getMessage().contains("fuera de la jornada"),
+                "esperaba mensaje fuera-jornada, fue: " + ex.getMessage());
+        }
 
-    @Test
-    void createAppointment_prestadorSinJornadaConfigurada_lanza400() {
+        @Test
+        void createAppointment_prestadorSinJornadaConfigurada_lanza400() {
         CatalogService svc = buildService();
         lenient().when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(svc));
 
         AppointmentCreateDTO dto = buildCreateDto(LocalTime.of(10, 0));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
                 () -> appointmentService.createAppointmentForProvider(provider, dto, true));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason() != null && ex.getReason().contains("no configuró"),
-                "esperaba mensaje sin-configurar, fue: " + ex.getReason());
-    }
+        assertTrue(ex.getMessage() != null && ex.getMessage().contains("no configuró"),
+                "esperaba mensaje sin-configurar, fue: " + ex.getMessage());
+        }
 
     // ---------- Integración con getAvailableSlotsForProvider ----------
 

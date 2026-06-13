@@ -35,6 +35,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabili
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.DuplicateResourceException;
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeAssignmentServiceTest {
@@ -145,9 +146,8 @@ class EmployeeAssignmentServiceTest {
         stubAvailableEmployee();
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee)).thenReturn(List.of());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(DuplicateResourceException.class,
                 () -> employeeAssignmentService.resolveEmployeeForHold(provider, service, date, LocalTime.of(10, 0)));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 
     @Test

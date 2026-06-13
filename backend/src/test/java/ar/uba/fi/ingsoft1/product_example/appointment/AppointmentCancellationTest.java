@@ -23,11 +23,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
@@ -40,6 +38,7 @@ import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentCancellationTest {
@@ -127,13 +126,11 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(20L)).thenReturn(Optional.of(pastAppointment));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> {
             appointmentService.cancelAppointment(20L, false);
         });
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("cancelar un turno pasado"));
-        
+        assertTrue(exception.getMessage().contains("cancelar un turno pasado"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -148,13 +145,11 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(30L)).thenReturn(Optional.of(cancelledAppointment));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        ResourceInUseException exception = assertThrows(ResourceInUseException.class, () -> {
             appointmentService.cancelAppointment(30L, false);
         });
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("ya está cancelado"));
-        
+        assertTrue(exception.getMessage().contains("ya está cancelado"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -169,13 +164,11 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(40L)).thenReturn(Optional.of(otherProviderAppointment));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        ForbiddenException exception = assertThrows(ForbiddenException.class, () -> {
             appointmentService.cancelAppointment(40L, false);
         });
 
-        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("cancelar tus propios"));
-        
+        assertTrue(exception.getMessage().contains("cancelar tus propios"));
         verify(appointmentRepository, never()).save(any());
     }
 

@@ -27,8 +27,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -48,6 +46,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class SlotAvailabilityServiceTest {
@@ -147,9 +146,8 @@ class SlotAvailabilityServiceTest {
     void getAvailableSlots_ServiceNotFound_Throws404() {
         when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,
             () -> slotAvailabilityService.getAvailableSlots(99L, LocalDate.now(), null));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -160,9 +158,8 @@ class SlotAvailabilityServiceTest {
         otherService.setId(20L);
         when(catalogServiceRepository.findById(20L)).thenReturn(Optional.of(otherService));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ForbiddenException.class,
             () -> slotAvailabilityService.getAvailableSlots(20L, LocalDate.now(), null));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
@@ -189,9 +186,8 @@ class SlotAvailabilityServiceTest {
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
         when(employeeRepository.findById(200L)).thenReturn(Optional.of(otherEmployee));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ForbiddenException.class, 
             () -> slotAvailabilityService.getAvailableSlots(10L, date, 200L));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
@@ -602,9 +598,8 @@ class SlotAvailabilityServiceTest {
     void getAvailableSlotsForProvider_serviceNotFound_throws404() {
         when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class, 
                 () -> slotAvailabilityService.getAvailableSlotsForProvider(provider, 99L, LocalDate.now().plusDays(1), null));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -615,8 +610,7 @@ class SlotAvailabilityServiceTest {
         otherService.setId(20L);
         when(catalogServiceRepository.findById(20L)).thenReturn(Optional.of(otherService));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class, 
                 () -> slotAvailabilityService.getAvailableSlotsForProvider(provider, 20L, LocalDate.now().plusDays(1), null));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 }

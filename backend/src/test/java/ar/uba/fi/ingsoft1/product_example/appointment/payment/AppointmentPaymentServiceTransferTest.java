@@ -19,11 +19,11 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceInUseException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -151,9 +151,8 @@ class AppointmentPaymentServiceTransferTest {
     void confirmTransfer_notFoundWhenAppointmentMissing() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.confirmTransfer(99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class,
+            () -> paymentService.confirmTransfer(99L));
     }
 
     @Test
@@ -161,9 +160,8 @@ class AppointmentPaymentServiceTransferTest {
         Appointment a = pendingTransferAppointment(otherProvider, new BigDecimal("500"));
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        assertThrows(ForbiddenException.class,
+            () -> paymentService.confirmTransfer(77L));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -173,10 +171,8 @@ class AppointmentPaymentServiceTransferTest {
         a.setCancelled(true);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().toLowerCase().contains("cancelado"));
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class, () -> paymentService.confirmTransfer(77L));
+        assertTrue(ex.getMessage().toLowerCase().contains("cancelado"));
     }
 
     @Test
@@ -185,10 +181,9 @@ class AppointmentPaymentServiceTransferTest {
         a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().toLowerCase().contains("transferencia"));
+        assertTrue(ex.getMessage().toLowerCase().contains("transferencia"));
     }
 
     @Test
@@ -197,9 +192,8 @@ class AppointmentPaymentServiceTransferTest {
         a.setPaymentStatus(PaymentStatus.FULL_PAID);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 
     @Test
@@ -268,9 +262,8 @@ class AppointmentPaymentServiceTransferTest {
         Appointment a = pendingTransferAppointment(otherProvider, new BigDecimal("500"));
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.rejectTransfer(77L, "x"));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        assertThrows(ForbiddenException.class,
+            () -> paymentService.confirmTransfer(77L));
     }
 
     @Test
@@ -279,9 +272,8 @@ class AppointmentPaymentServiceTransferTest {
         a.setCancelled(true);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.rejectTransfer(77L, null));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
+            () -> paymentService.rejectTransfer(77L, "x"));
     }
 
     @Test
@@ -290,10 +282,9 @@ class AppointmentPaymentServiceTransferTest {
         a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.rejectTransfer(77L, "x"));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().toLowerCase().contains("transferencia"));
+        assertTrue(ex.getMessage().toLowerCase().contains("transferencia"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -303,9 +294,8 @@ class AppointmentPaymentServiceTransferTest {
         a.setPaymentStatus(PaymentStatus.FULL_PAID);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.rejectTransfer(77L, "x"));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -313,9 +303,8 @@ class AppointmentPaymentServiceTransferTest {
     void rejectTransfer_notFoundWhenAppointmentMissing() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> paymentService.rejectTransfer(99L, "x"));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test

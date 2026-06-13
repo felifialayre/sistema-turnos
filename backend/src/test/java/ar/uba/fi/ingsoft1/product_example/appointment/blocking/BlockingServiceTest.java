@@ -28,8 +28,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -39,6 +37,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class BlockingServiceTest {
@@ -147,11 +146,10 @@ class BlockingServiceTest {
     void createFullDayBlockShouldFailIfDateIsNotInTheFuture() {
         LocalDate pastDate = ZonedDateTime.now(ZONE).toLocalDate().minusDays(1);
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, 
                 () -> blockingService.createBlock(new BlockCreateDTO(pastDate, null, null, null, null), true));
+        assertTrue(exception.getMessage().contains("fechas pasadas"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("fechas pasadas"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -275,10 +273,8 @@ class BlockingServiceTest {
     @Test
     void deleteBlock_nonExistentReturns404() {
         when(blockRepository.findById(99L)).thenReturn(Optional.empty());
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class, 
                 () -> blockingService.deleteBlock(99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -289,9 +285,9 @@ class BlockingServiceTest {
         b.setId(44L);
         when(blockRepository.findById(44L)).thenReturn(Optional.of(b));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ForbiddenException.class,  
                 () -> blockingService.deleteBlock(44L));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+
         verify(blockRepository, never()).delete(any());
     }
 
@@ -324,9 +320,8 @@ class BlockingServiceTest {
     void createBlock_employeeNotFound_throws404() {
         when(employeeRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,  
                 () -> blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, 99L), false));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -337,10 +332,9 @@ class BlockingServiceTest {
         emp.setId(7L);
         emp.setUser(other);
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        
+        assertThrows(ForbiddenException.class,  
                 () -> blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, 7L), false));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
@@ -348,10 +342,9 @@ class BlockingServiceTest {
         // startTime null pero endTime no => no es día completo => entra al rango y reclama ambos tiempos.
         BlockCreateDTO dto = new BlockCreateDTO(futureDate, null, LocalTime.of(14, 0), "x", null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,  
                 () -> blockingService.createBlock(dto, false));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("obligatorias"));
+        assertTrue(ex.getMessage().contains("obligatorias"));
     }
 
     private Appointment appointment(String clientName, LocalTime start, boolean cancelled) {

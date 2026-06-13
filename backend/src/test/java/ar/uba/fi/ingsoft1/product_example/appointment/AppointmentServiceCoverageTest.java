@@ -29,11 +29,9 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -48,6 +46,8 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentServiceCoverageTest {
@@ -151,10 +151,9 @@ public class AppointmentServiceCoverageTest {
         when(employeeAssignmentService.autoAssignEmployee(any(), any(), any(), any(), any())).thenReturn(null);
         when(employeeAssignmentService.hasActiveEmployees(provider)).thenReturn(true);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
             () -> bookingService.createAppointment(dto));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("ningún empleado disponible"));
+        assertTrue(ex.getMessage().contains("ningún empleado disponible"));
     }
 
     @Test
@@ -168,10 +167,9 @@ public class AppointmentServiceCoverageTest {
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
             () -> bookingService.createAppointment(dto));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("horario de atención"));
+        assertTrue(ex.getMessage().contains("horario de atención"));
     }
 
     @Test

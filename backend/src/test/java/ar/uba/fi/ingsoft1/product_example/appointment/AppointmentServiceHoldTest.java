@@ -30,8 +30,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -44,6 +42,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentServiceHoldTest {
@@ -146,10 +145,10 @@ class AppointmentServiceHoldTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+
+        ResourceGoneException ex = assertThrows(ResourceGoneException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
 
-        assertEquals(HttpStatus.GONE, ex.getStatusCode());
         verify(slotHoldRepository).delete(expired);
         verify(appointmentRepository, never()).save(any());
     }
@@ -161,10 +160,9 @@ class AppointmentServiceHoldTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceGoneException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "missing"));
 
-        assertEquals(HttpStatus.GONE, ex.getStatusCode());
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -176,10 +174,9 @@ class AppointmentServiceHoldTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(InvalidDomainException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(slotHoldRepository, never()).delete(any());
         verify(appointmentRepository, never()).save(any());
     }

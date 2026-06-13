@@ -24,6 +24,8 @@ import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentPaymentServiceUpdatePaymentTest {
@@ -124,11 +126,10 @@ class AppointmentPaymentServiceUpdatePaymentTest {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
         AppointmentPaymentUpdateDTO dto = new AppointmentPaymentUpdateDTO(PaymentStatus.FULL_PAID, null, null);
 
-        org.springframework.web.server.ResponseStatusException ex = assertThrows(
-                org.springframework.web.server.ResponseStatusException.class,
+        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
                 () -> paymentService.updatePayment(99L, dto));
-        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, ex.getStatusCode());
-        assertEquals("Turno no encontrado: 99", ex.getReason());
+        assertTrue(ex.getMessage().contains("Turno no encontrado: 99"));
+
         verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
