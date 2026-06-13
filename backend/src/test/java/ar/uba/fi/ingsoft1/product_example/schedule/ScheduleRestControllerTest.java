@@ -12,7 +12,6 @@ import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest; // O el paquete autoconfigure correcto
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -24,7 +23,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -33,6 +31,7 @@ import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @WebMvcTest(controllers = ScheduleRestController.class)
 @Import({SecurityConfig.class, JwtService.class})
@@ -102,7 +101,7 @@ class ScheduleRestControllerTest {
     @Test
     void getScheduleReturns404WhenServiceNotFound() throws Exception {
         when(scheduleService.getSchedule(99L))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .thenThrow(new ResourceNotFoundException("Servicio no encontrado."));
 
         mockMvc.perform(get("/catalog-services/{serviceId}/schedules", 99L)
                         .with(jwtAdmin()))
@@ -112,7 +111,7 @@ class ScheduleRestControllerTest {
     @Test
     void getScheduleReturns403WhenForbidden() throws Exception {
         when(scheduleService.getSchedule(SERVICE_ID))
-                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+                .thenThrow(new ForbiddenException("Sin permisos."));
 
         mockMvc.perform(get("/catalog-services/{serviceId}/schedules", SERVICE_ID)
                         .with(jwtAdmin()))
@@ -168,7 +167,7 @@ class ScheduleRestControllerTest {
     @Test
     void updateScheduleReturns404WhenServiceNotFound() throws Exception {
         when(scheduleService.updateSchedule(eq(99L), any()))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .thenThrow(new ResourceNotFoundException("Servicio no encontrado."));
 
         mockMvc.perform(put("/catalog-services/{serviceId}/schedules", 99L)
                         .with(jwtAdmin())
@@ -180,7 +179,7 @@ class ScheduleRestControllerTest {
     @Test
     void updateScheduleReturns403WhenForbidden() throws Exception {
         when(scheduleService.updateSchedule(eq(SERVICE_ID), any()))
-                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+                .thenThrow(new ForbiddenException("Sin permisos."));
 
         mockMvc.perform(put("/catalog-services/{serviceId}/schedules", SERVICE_ID)
                         .with(jwtAdmin())
@@ -192,7 +191,7 @@ class ScheduleRestControllerTest {
     @Test
     void updateScheduleReturns400WhenInvalidTimeRange() throws Exception {
         when(scheduleService.updateSchedule(eq(SERVICE_ID), any()))
-                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio."));
+                .thenThrow(new InvalidDomainException("La hora de fin debe ser posterior a la de inicio."));
 
         List<ScheduleConfigDTO> invalidUpdates = List.of(
                 new ScheduleConfigDTO(1L, 1, true, LocalTime.of(18, 0), LocalTime.of(9, 0), 30, 0)

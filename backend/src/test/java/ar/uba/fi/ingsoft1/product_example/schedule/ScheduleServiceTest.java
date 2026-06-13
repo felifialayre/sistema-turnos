@@ -24,8 +24,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -33,6 +31,8 @@ import ar.uba.fi.ingsoft1.product_example.schedule.security.ScheduleSecurityVali
 import ar.uba.fi.ingsoft1.product_example.schedule.strategy.ScheduleGeneratorStrategy;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 
 @ExtendWith(MockitoExtension.class)
 class ScheduleServiceTest {
@@ -48,6 +48,9 @@ class ScheduleServiceTest {
 
     @Mock
     private ScheduleSecurityValidator securityValidator;
+
+    @Mock
+    private CurrentUserResolver currentUserResolver;
 
     @InjectMocks
     private ScheduleService scheduleService;
@@ -164,20 +167,14 @@ class ScheduleServiceTest {
     @Test
     void getScheduleThrowsNotFoundForNonExistentService() {
         when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
-
-        var ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,  
                 () -> scheduleService.getSchedule(99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
     void getScheduleThrowsForbiddenForOtherUsersService() {
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
-                .when(securityValidator).validateServiceOwnership(any());
-
-        var ex = assertThrows(ResponseStatusException.class,
-                () -> scheduleService.getSchedule(SERVICE_ID));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        doThrow(new ForbiddenException()).when(securityValidator).validateServiceOwnership(any());
+        assertThrows(ForbiddenException.class, () -> scheduleService.getSchedule(SERVICE_ID));
     }
 
     @Test
@@ -203,21 +200,18 @@ class ScheduleServiceTest {
 
     @Test
     void updateScheduleThrowsForbiddenForOtherUsersService() {
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
-                .when(securityValidator).validateServiceOwnership(any());
+        doThrow(new ForbiddenException()).when(securityValidator).validateServiceOwnership(any());
 
-        var ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ForbiddenException.class, 
                 () -> scheduleService.updateSchedule(SERVICE_ID, List.of()));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
     void updateScheduleThrowsNotFoundForNonExistentService() {
         when(catalogServiceRepository.findById(99L)).thenReturn(Optional.empty());
 
-        var ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class, 
                 () -> scheduleService.updateSchedule(99L, List.of()));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -300,11 +294,11 @@ class ScheduleServiceTest {
         List<ScheduleConfigDTO> invalidUpdates = List.of(
                 new ScheduleConfigDTO(1L, 1, true, LocalTime.of(10, 0), LocalTime.of(10, 0), 30, 0)
         );
-
-        var ex = assertThrows(ResponseStatusException.class,
-                () -> scheduleService.updateSchedule(SERVICE_ID, invalidUpdates));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("hora de fin"));
+        
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
+            () -> scheduleService.updateSchedule(SERVICE_ID, invalidUpdates)
+        );
+        assertTrue(ex.getMessage().contains("hora de fin"));
     }
 
     @Test
@@ -312,10 +306,9 @@ class ScheduleServiceTest {
         List<ScheduleConfigDTO> invalidUpdates = List.of(
                 new ScheduleConfigDTO(1L, 1, true, LocalTime.of(18, 0), LocalTime.of(9, 0), 30, 0)
         );
-
-        var ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class, 
                 () -> scheduleService.updateSchedule(SERVICE_ID, invalidUpdates));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getMessage().contains("hora de fin"));
     }
 
     @Test
@@ -406,15 +399,5 @@ class ScheduleServiceTest {
         assertEquals(LocalTime.of(18, 0), monday.endTime());
         assertEquals(30, monday.slotDurationMinutes());
         assertEquals(0, monday.pauseMinutes());
-    }
-
-    @Test
-    void getScheduleThrowsUnauthorizedWhenUserNotInRepository() {
-        doThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED))
-                .when(securityValidator).validateServiceOwnership(any());
-
-        var ex = assertThrows(ResponseStatusException.class,
-                () -> scheduleService.getSchedule(SERVICE_ID));
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 }

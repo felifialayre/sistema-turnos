@@ -28,6 +28,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,7 +61,7 @@ class PublicProviderControllerTest {
     @Test
     void getProvider_NotFoundReturns404() throws Exception {
         when(publicProviderService.getProviderDetails("noexiste"))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
+                .thenThrow(new ResourceNotFoundException("Prestador no encontrado."));
 
         mockMvc.perform(get("/public/providers/{slug}", "noexiste"))
                 .andExpect(status().isNotFound());
