@@ -9,11 +9,11 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository
 import ar.uba.fi.ingsoft1.product_example.employee.dto.*;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -45,7 +45,7 @@ public class EmployeeManagementService {
 
     public Employee getEmployeeEntity(Long id, User currentUser) {
         return employeeRepository.findByIdAndUserAndDeletedFalse(id, currentUser)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado."));
     }
 
     public List<EmployeeAssignedServiceDTO> getAssignedServices(User currentUser, Long id) {
@@ -69,7 +69,7 @@ public class EmployeeManagementService {
     public void deleteEmployee(User currentUser, Long id) {
         Employee employee = getEmployeeEntity(id, currentUser);
         if (Boolean.TRUE.equals(employee.getProviderProfile())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El perfil del prestador no se puede borrar.");
+            throw new InvalidDomainException("El perfil del prestador no se puede borrar.");
         }
         impactService.cancelFutureAppointments(currentUser, employee, "empleado eliminado");
         employee.setActive(false);
@@ -88,9 +88,9 @@ public class EmployeeManagementService {
         Set<CatalogService> services = new HashSet<>();
         for (Long serviceId : data.serviceIds()) {
             CatalogService service = catalogServiceRepository.findByIdAndUser(serviceId, currentUser)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Servicio inválido."));
+                    .orElseThrow(() -> new ResourceNotFoundException("Servicio inválido."));
             if (!Boolean.TRUE.equals(service.getActive())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solo se pueden asignar servicios activos.");
+                throw new InvalidDomainException("Solo se pueden asignar servicios activos.");
             }
             services.add(service);
         }
@@ -107,7 +107,7 @@ public class EmployeeManagementService {
         return employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(employee -> !Boolean.TRUE.equals(employee.getDeleted()))
                 .map(EmployeeDTO::new)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado."));
     }
 
     public EmployeeDTO activateProviderProfile(User currentUser) {
@@ -139,7 +139,7 @@ public class EmployeeManagementService {
     public EmployeeDTO deactivateProviderProfile(User currentUser) {
         Employee employee = employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)
                 .filter(e -> !Boolean.TRUE.equals(e.getDeleted()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("Prestador no encontrado."));
         employee.setActive(false);
         return new EmployeeDTO(employeeRepository.save(employee));
     }

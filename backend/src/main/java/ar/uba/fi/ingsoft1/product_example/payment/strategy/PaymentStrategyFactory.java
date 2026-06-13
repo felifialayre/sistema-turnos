@@ -2,10 +2,12 @@ package ar.uba.fi.ingsoft1.product_example.payment.strategy;
 
 import java.util.List;
 import java.util.Optional;
-import org.springframework.http.HttpStatus;
+
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
+
 import lombok.RequiredArgsConstructor;
+
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
 @Component
 @RequiredArgsConstructor
@@ -15,10 +17,7 @@ public class PaymentStrategyFactory {
 
     public PaymentStrategy getStrategy(String methodCode) {
         return findStrategy(methodCode)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Método de pago no soportado."
-                ));
+                .orElseThrow(() -> new InvalidDomainException("Método de pago no soportado."));
     }
 
     public Optional<PaymentStrategy> findStrategy(String methodCode) {

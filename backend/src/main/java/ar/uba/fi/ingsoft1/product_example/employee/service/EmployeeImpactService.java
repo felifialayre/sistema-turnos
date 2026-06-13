@@ -12,11 +12,12 @@ import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAvailabilityImpac
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDeletePreviewDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImpactDTO;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,7 +47,7 @@ public class EmployeeImpactService {
 
     public EmployeeServiceRemovalImpactDTO getServiceRemovalImpact(User currentUser, Employee employee, Long serviceId) {
         CatalogService service = catalogServiceRepository.findByIdAndUser(serviceId, currentUser)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado."));
         long count = appointmentRepository.countFutureAppointmentsForAssignment(
                 currentUser, employee, service, LocalDate.now(), LocalTime.now()
         );
