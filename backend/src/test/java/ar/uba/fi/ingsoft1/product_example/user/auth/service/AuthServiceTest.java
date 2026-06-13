@@ -8,9 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.*;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.UserLoginDTO;
@@ -19,6 +17,7 @@ import ar.uba.fi.ingsoft1.product_example.user.auth.token.RefreshTokenService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 class AuthServiceTest {
 
@@ -57,8 +56,7 @@ class AuthServiceTest {
         user.setEnabled(true);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-        assertThrows(ResponseStatusException.class,
-                () -> authService.loginUser(new UserLoginDTO(USERNAME, "wrong")));
+        assertThrows(UnauthorizedException.class, () -> authService.loginUser(new UserLoginDTO(USERNAME, "wrong")));
 
         assertEquals(1, user.getFailedAttempts());
     }
@@ -70,10 +68,9 @@ class AuthServiceTest {
         user.setFailedAttempts(4);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-        var ex = assertThrows(ResponseStatusException.class,
-                () -> authService.loginUser(new UserLoginDTO(USERNAME, "wrong")));
+        assertThrows(AccountLockedException.class,
+            () -> authService.loginUser(new UserLoginDTO(USERNAME, "wrong")));
 
-        assertEquals(HttpStatus.LOCKED, ex.getStatusCode());
         assertNotNull(user.getLockUntil());
     }
 
@@ -85,10 +82,7 @@ class AuthServiceTest {
         user.setLockUntil(LocalDateTime.now().plusMinutes(10));
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-        var ex = assertThrows(ResponseStatusException.class,
-                () -> authService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
-
-        assertEquals(HttpStatus.LOCKED, ex.getStatusCode());
+        assertThrows(AccountLockedException.class, () -> authService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
     }
 
     @Test
@@ -113,9 +107,6 @@ class AuthServiceTest {
         user.setEnabled(false);
         when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-        var ex = assertThrows(ResponseStatusException.class,
-                () -> authService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
-
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        assertThrows(ForbiddenException.class, () -> authService.loginUser(new UserLoginDTO(USERNAME, PASSWORD)));
     }
 }

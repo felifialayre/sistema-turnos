@@ -3,6 +3,7 @@ package ar.uba.fi.ingsoft1.product_example.user.core.controller;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.core.service.UserService;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.DuplicateResourceException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,7 +43,7 @@ class UserRestControllerTest {
     @Test
     void registrationWithDuplicateEmailReturns400() throws Exception {
         when(userService.createUser(any()))
-                .thenThrow(new ResponseStatusException(BAD_REQUEST, "El email ya se encuentra registrado."));
+                .thenThrow(new DuplicateResourceException("El email ya se encuentra registrado."));
 
         mockMvc.perform(post("/users")
                         .content("""
@@ -56,7 +56,7 @@ class UserRestControllerTest {
                             }
                             """)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
     }
 
     @Test

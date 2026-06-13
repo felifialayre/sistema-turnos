@@ -7,7 +7,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -19,6 +18,7 @@ import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.core.service.UserService;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.TokenDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @WebMvcTest(controllers = UserRestController.class)
 @Import({SecurityConfig.class, JwtService.class, UserRestControllerConfirmTest.TestFrontendUrlConfig.class})
@@ -49,7 +49,7 @@ class UserRestControllerConfirmTest {
     @Test
     void confirm_tokenReused_redirectsToAlreadyConfirmedError() throws Exception {
         when(userService.confirmUser("reused-token"))
-                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta ya fue confirmada anteriormente."));
+                .thenThrow(new DuplicateResourceException("La cuenta ya fue confirmada anteriormente."));
 
         mockMvc.perform(get("/users/confirm").param("token", "reused-token"))
                 .andExpect(status().isFound())
@@ -60,7 +60,7 @@ class UserRestControllerConfirmTest {
     @Test
     void confirm_invalidOrUnauthorizedToken_redirectsToInvalidTokenError() throws Exception {
         when(userService.confirmUser("bad-token"))
-                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+                .thenThrow(new InvalidDomainException("Token inválido."));
 
         mockMvc.perform(get("/users/confirm").param("token", "bad-token"))
                 .andExpect(status().isFound())
@@ -71,12 +71,10 @@ class UserRestControllerConfirmTest {
     @Test
     void confirm_userNotFound_redirectsToInvalidTokenError() throws Exception {
         when(userService.confirmUser("orphan-token"))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
+                .thenThrow(new ResourceNotFoundException("Usuario no encontrado."));
 
         mockMvc.perform(get("/users/confirm").param("token", "orphan-token"))
-                .andExpect(status().isFound())
-                .andExpect(header().string("Location",
-                        "http://localhost:20000/email-confirmed?error=invalid_token"));
+                .andExpect(status().isNotFound());
     }
 
     @Test

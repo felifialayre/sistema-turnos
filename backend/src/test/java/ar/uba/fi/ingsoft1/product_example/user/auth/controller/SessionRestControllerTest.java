@@ -7,13 +7,13 @@ import ar.uba.fi.ingsoft1.product_example.user.auth.dto.RefreshDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.TokenDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.UserLoginDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.service.AuthService;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.UnauthorizedException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -51,8 +51,9 @@ class SessionRestControllerTest {
 
     @Test
     void postSessionsInvalidCredentialsReturns401() throws Exception {
+        
         when(authService.loginUser(any()))
-                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas."));
+                .thenThrow(new UnauthorizedException("Credenciales inválidas."));
 
         mockMvc.perform(post("/sessions")
                         .contentType(MediaType.APPLICATION_JSON)

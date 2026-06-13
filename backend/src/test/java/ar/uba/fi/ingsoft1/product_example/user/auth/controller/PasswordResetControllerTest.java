@@ -5,13 +5,13 @@ import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.ForgotPasswordDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.dto.ResetPasswordDTO;
 import ar.uba.fi.ingsoft1.product_example.user.auth.service.PasswordResetService;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -55,8 +55,8 @@ class PasswordResetControllerTest {
 
     @Test
     void resetPasswordWithMalformedTokenReturns400() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token inválido o expirado."))
-                .when(passwordResetService).resetPassword(eq("INVALID"), anyString());
+        doThrow(new InvalidDomainException("Token inválido o expirado."))
+            .when(passwordResetService).resetPassword(eq("INVALID"), eq("nuevoPass123"));
 
         mockMvc.perform(post("/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
