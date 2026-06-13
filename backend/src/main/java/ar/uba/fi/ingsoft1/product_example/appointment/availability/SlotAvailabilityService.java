@@ -28,6 +28,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @Service
 @Transactional

@@ -53,7 +53,7 @@ public class PasswordResetService {
         }
 
         JwtUserDetails details = jwtService.extractVerifiedUserDetails(token)
-                .orElseThrow(() -> throw new InvalidDomainException("Token inválido o expirado."));
+                .orElseThrow(() -> new InvalidDomainException("Token inválido o expirado."));
 
         User user = userRepository.findByUsername(details.username())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado."));

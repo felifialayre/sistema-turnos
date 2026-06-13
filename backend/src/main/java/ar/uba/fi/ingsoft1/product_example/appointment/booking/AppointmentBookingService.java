@@ -37,7 +37,7 @@ import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
 import ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
-import ar.uba.fi.ingsoft1.product_example.shared.exception.DuplicateResourceException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @Service
 @Transactional
