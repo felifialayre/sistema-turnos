@@ -6,14 +6,13 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
@@ -72,11 +71,11 @@ public class UserService implements UserDetailsService {
 
     public Optional<TokenDTO> createUser(UserCreateDTO data) {
         if (userRepository.findByUsername(data.username()).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El email ya se encuentra registrado.");
+            throw new DuplicateResourceException("El email ya se encuentra registrado.");
         }
         var user = data.asUser(passwordEncoder::encode);
         if (data.role() == null) {
-           throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol inválido.");
+            throw new InvalidDomainException("Rol inválido.");
         }
 
         String token = UUID.randomUUID().toString().substring(0, 8);
@@ -103,13 +102,11 @@ public class UserService implements UserDetailsService {
 
     public TokenDTO confirmUser(String token) {
         JwtUserDetails details = jwtService.extractVerifiedUserDetails(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token inválido o expirado."));
-
+                .orElseThrow(() -> new InvalidDomainException("Token inválido o expirado."));
         User user = userRepository.findByUsername(details.username())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
-
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado."));
         if (user.getConfirmedAt() != null || user.isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta ya fue confirmada anteriormente.");
+            throw new DuplicateResourceException("La cuenta ya fue confirmada anteriormente.");
         }
 
         user.setEnabled(true);
@@ -135,12 +132,9 @@ public class UserService implements UserDetailsService {
 
     public void resendConfirmation(String email) {
         User user = userRepository.findByUsername(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No existe una cuenta con ese email."));
-
+                .orElseThrow(() -> new ResourceNotFoundException("No existe una cuenta con ese email."));
         if (user.isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "La cuenta ya fue confirmada. Podés iniciar sesión directamente.");
+            throw new DuplicateResourceException("La cuenta ya fue confirmada. Podés iniciar sesión directamente.");
         }
 
         String confirmationToken = jwtService.createConfirmationToken(

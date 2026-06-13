@@ -7,15 +7,15 @@ import javax.crypto.SecretKey;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+
+import ar.uba.fi.ingsoft1.product_example.shared.exception.UnauthorizedException;
 
 @Service
 public class JwtService {
@@ -75,7 +75,7 @@ public class JwtService {
                 return Optional.of(new JwtUserDetails(subject, UserRole.valueOf(role), category, name, telegramBotLink, publicBookingUrl));
             }
         } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            throw new UnauthorizedException();
         }
         return Optional.empty();
     }

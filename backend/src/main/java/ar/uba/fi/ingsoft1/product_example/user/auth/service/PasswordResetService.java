@@ -6,11 +6,10 @@ import ar.uba.fi.ingsoft1.product_example.notification.email.EmailService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
-import org.springframework.http.HttpStatus;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
@@ -50,21 +49,17 @@ public class PasswordResetService {
 
     public void resetPassword(String token, String newPassword) {
         if (newPassword == null || newPassword.length() < 8) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La contraseña debe tener al menos 8 caracteres.");
+            throw new InvalidDomainException("La contraseña debe tener al menos 8 caracteres.");
         }
 
         JwtUserDetails details = jwtService.extractVerifiedUserDetails(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Token inválido o expirado."));
+                .orElseThrow(() -> throw new InvalidDomainException("Token inválido o expirado."));
 
         User user = userRepository.findByUsername(details.username())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Usuario no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado."));
 
         if (passwordEncoder.matches(newPassword, user.getPassword())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La nueva contraseña no puede ser igual a la actual.");
+            throw new InvalidDomainException("La nueva contraseña no puede ser igual a la actual.");
         }
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setFailedAttempts(0);

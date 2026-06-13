@@ -9,18 +9,17 @@ import ar.uba.fi.ingsoft1.product_example.user.auth.token.RefreshToken;
 import ar.uba.fi.ingsoft1.product_example.user.auth.token.RefreshTokenService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
-@Transactional(noRollbackFor = ResponseStatusException.class)
+@Transactional(noRollbackFor = {UnauthorizedException.class, AccountLockedException.class, ForbiddenException.class})
 @RequiredArgsConstructor
 public class AuthService {
 
@@ -31,15 +30,14 @@ public class AuthService {
 
     public Optional<TokenDTO> loginUser(UserCredentials data) {
         User user = userRepository.findByUsername(data.username())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas."));
+                .orElseThrow(() -> new UnauthorizedException("Credenciales inválidas."));
 
         if (!user.isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Tu cuenta aún no ha sido confirmada. Revisá tu email.");
+            throw new ForbiddenException("Tu cuenta aún no ha sido confirmada. Revisá tu email.");
         }
 
         if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
-            throw new ResponseStatusException(HttpStatus.LOCKED, "Cuenta bloqueada. Intente de nuevo en 15 minutos.");
+            throw new AccountLockedException("Cuenta bloqueada. Intente de nuevo en 15 minutos.");
         }
 
         if (!passwordEncoder.matches(data.password(), user.getPassword())) {
@@ -49,17 +47,15 @@ public class AuthService {
             if (attempts >= 5) {
                 user.setLockUntil(LocalDateTime.now().plusMinutes(15));
                 userRepository.save(user);
-                throw new ResponseStatusException(HttpStatus.LOCKED, "Demasiados intentos. Cuenta bloqueada por 15 min.");
+                throw new AccountLockedException("Demasiados intentos. Cuenta bloqueada por 15 min.");
             }
 
             userRepository.save(user);
 
             if (data.password().length() < 8) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "La contraseña debe tener al menos 8 caracteres. Intento " + attempts + " de 5.");
+                throw new UnauthorizedException("La contraseña debe tener al menos 8 caracteres. Intento " + attempts + " de 5.");
             }
-
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clave incorrecta. Intento " + attempts + " de 5.");
+            throw new UnauthorizedException("Clave incorrecta. Intento " + attempts + " de 5.");
         }
 
         user.setFailedAttempts(0);
