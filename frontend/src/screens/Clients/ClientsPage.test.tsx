@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ClientsPage from "./ClientsPage";
 
-vi.mock("@/services/dataApi", () => ({
+vi.mock("@/services/clientsApi", () => ({
   clientsApi: {
     list: vi.fn(),
     cancellations: vi.fn(),
