@@ -14,9 +14,9 @@ function DetailItem({ label, value, accent }: { label: string; value: string; ac
 }
 
 export default function ConfirmationDetailsCardView({
-  provider, draft, service, total, deposit, payingDeposit, amountPaid,
+  provider, draft, service, total, payingDeposit, amountPaid,
   isCash, isPendingTransfer, pagoLabel,
-  receiptMethodLabel, receiptAccentLabel, receiptAccentColor,
+  receiptMethodLabel,
   receiptStatusLabel, receiptDateLabel,
   handleDownloadReceipt,
 }: UseConfirmationDetailsCardReturn) {
