@@ -65,7 +65,7 @@ class JwtAuthFilter extends OncePerRequestFilter {
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             });
-        } catch (ResponseStatusException ignored) {
+        } catch (RuntimeException ignored) {
             // Token inválido o expirado: se trata como anónimo.
             // AuthorizationFilter devolverá 401 si la ruta requiere autenticación.
         }

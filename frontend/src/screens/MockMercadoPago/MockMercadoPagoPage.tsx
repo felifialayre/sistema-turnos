@@ -73,16 +73,17 @@ export default function MockMercadoPagoPage() {
   const loadWallet = useCallback(async () => {
     setIsLoadingWallet(true);
     try {
-      const wallet = await paymentApi.getWallet();
+      const wallet = await paymentApi.getWallet(draft.clientEmail ?? undefined);
       setWalletBalance(wallet.balance);
       setWalletEmail(wallet.email);
     } catch (error) {
       console.error("Error al cargar la billetera", error);
-      setErrorModal({ title: "No pudimos cargar tu billetera", message: "Intentá nuevamente en unos segundos." });
+      const msg = error instanceof Error ? error.message : "Intentá nuevamente en unos segundos.";
+      setErrorModal({ title: "No pudimos cargar tu billetera", message: msg });
     } finally {
       setIsLoadingWallet(false);
     }
-  }, []);
+  }, [draft.clientEmail]);
 
   useEffect(() => {
     void loadWallet();
@@ -91,6 +92,11 @@ export default function MockMercadoPagoPage() {
   const saveAndFinishBooking = async () => {
     if (!provider?.slug || !draft.serviceId || !draft.date || !draft.time || !draft.clientName) {
       setErrorModal({ title: "Datos incompletos", message: "Faltan datos obligatorios para confirmar la reserva." });
+      return;
+    }
+
+    if (!draft.clientEmail && !draft.clientPhone) {
+      setErrorModal({ title: "Datos de contacto requeridos", message: "Ingresá tu email o teléfono en el paso anterior para confirmar tu reserva." });
       return;
     }
 
@@ -147,12 +153,13 @@ export default function MockMercadoPagoPage() {
   const topUpWallet = async (amount: number) => {
     setTopUpLoading(amount);
     try {
-      const wallet = await paymentApi.topUp(amount);
+      const wallet = await paymentApi.topUp(amount, draft.clientEmail ?? undefined);
       setWalletBalance(wallet.balance);
       setWalletEmail(wallet.email);
     } catch (error) {
       console.error("Error al recargar saldo", error);
-      setErrorModal({ title: "No pudimos recargar saldo", message: "Intentá nuevamente." });
+      const msg = error instanceof Error ? error.message : "Intentá nuevamente.";
+      setErrorModal({ title: "No pudimos recargar saldo", message: msg });
     } finally {
       setTopUpLoading(null);
     }

@@ -56,12 +56,13 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       throw new ApiError(response.status, "Sesión expirada. Iniciá sesión nuevamente para continuar.", data);
     }
 
+    const body = data as Record<string, unknown> | null;
     const message =
       typeof data === "string" && data.length > 0
         ? data
-        : (data && typeof data === "object" && "message" in (data as Record<string, unknown>)
-            ? String((data as Record<string, unknown>).message)
-            : null) ?? `Error ${response.status}`;
+        : (body && (body["message"] || body["error"]))
+            ? String(body["message"] ?? body["error"])
+            : `Error ${response.status}`;
 
     throw new ApiError(response.status, message, data);
   }

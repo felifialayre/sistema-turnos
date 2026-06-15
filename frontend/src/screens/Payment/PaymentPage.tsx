@@ -13,37 +13,19 @@ import {
 import { appointmentsApi } from "@/services/appointmentsApi";
 import { type MockCardCode, paymentApi } from "@/services/paymentApi";
 import { publicBookingApi } from "@/services/publicBookingApi";
-import { type SavedCard, cvvMatchesCard, deleteCard, getSavedCards, saveCard } from "@/services/savedCardsStorage";
+import { type SavedCard, deleteCard, getSavedCards, saveCard } from "@/services/savedCardsStorage";
+
+import {
+  paymentStrategies,
+  validateCardNumber,
+  validateCardName,
+  validateExpiry,
+  validateCvv,
+} from "./strategies";
+import type { StrategyActions, StrategyContext } from "./strategies";
 
 type PaymentMethod = "mp" | "transfer" | "card";
 type CardMode = "mock" | "saved" | "new";
-
-function validateCardNumber(v: string) {
-  if (!v) return "Requerido";
-  if (v.length !== 16) return "16 dígitos";
-  return null;
-}
-function validateCardName(v: string) {
-  if (!v.trim()) return "Requerido";
-  if (v.trim().length < 3) return "Nombre muy corto";
-  return null;
-}
-function validateExpiry(v: string) {
-  if (!v) return "Requerido";
-  if (!/^\d{2}\/\d{2}$/.test(v)) return "Formato MM/AA";
-  const [mm, yy] = v.split("/").map(Number);
-  if (mm < 1 || mm > 12) return "Mes inválido";
-  const now = new Date();
-  const expYear = 2000 + yy;
-  if (expYear < now.getFullYear() || (expYear === now.getFullYear() && mm < now.getMonth() + 1))
-    return "Tarjeta vencida";
-  return null;
-}
-function validateCvv(v: string) {
-  if (!v) return "Requerido";
-  if (v.length !== 3) return "3 dígitos";
-  return null;
-}
 
 const fieldBox = (err: boolean): React.CSSProperties => ({
   width: "100%",
@@ -203,7 +185,7 @@ export default function PaymentPage() {
   const [errorModal, setErrorModal] = useState<{ title: string; message: string } | null>(null);
   const [showSaveModal, setShowSaveModal] = useState(false);
 
-  // ── Comprobante de transferencia ──────────────────────────────────────────
+  // Transfer receipt
   const [transferReceipt, setTransferReceipt] = useState<File | null>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
 
@@ -219,7 +201,7 @@ export default function PaymentPage() {
   const [savedCvv, setSavedCvv] = useState("");
   const [savedCvvTouched, setSavedCvvTouched] = useState(false);
 
-  // ── Eliminar tarjeta guardada ───────────────────────────────────────────
+  // Delete saved card
   const handleDeleteCard = (id: string) => {
     deleteCard(id);
     const remaining = getSavedCards();
@@ -239,7 +221,7 @@ export default function PaymentPage() {
   const [cvv, setCvv] = useState("");
   const [touched, setTouched] = useState({ cardNumber: false, cardName: false, expiry: false, cvv: false });
 
-  // ── Countdown ─────────────────────────────────────────────────────────────
+  // Countdown 
   const handleExpire = useCallback(() => {
     const { holdToken } = readPublicBookingDraft();
     if (provider?.slug && holdToken) publicBookingApi.releaseHold(provider.slug, holdToken).catch(console.error);
@@ -254,7 +236,7 @@ export default function PaymentPage() {
     publicBookingApi.getHold(provider.slug, draft.holdToken).catch(() => handleExpire());
   }, [provider?.slug, draft.holdToken, handleExpire]);
 
-  // ── Derived values ────────────────────────────────────────────────────────
+  // Derived values 
   const providerName = provider?.name ?? "Prestador";
   const transferAlias = provider?.transferAlias ?? null;
   const totalPrice = service ? Number(service.price) : 0;
@@ -274,18 +256,18 @@ export default function PaymentPage() {
   const payingDeposit = service?.depositRequired === true && draft.payOption !== "full";
   const amountToPay = payingDeposit ? depositAmount : totalPrice;
 
-  // ── Expiry auto-slash ─────────────────────────────────────────────────────
+  // Expiry auto-slash 
   const handleExpiryChange = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 4);
     setExpiry(digits.length <= 2 ? digits : `${digits.slice(0, 2)}/${digits.slice(2)}`);
   };
 
-  // ── Card preview values ───────────────────────────────────────────────────
+  // Card preview values 
   const displayNumber = cardNumber ? cardNumber.replace(/(.{4})/g, "$1 ").trim() : "•••• •••• •••• ••••";
   const displayName = cardName || "TU NOMBRE";
   const displayExpiry = expiry || "MM/AA";
 
-  // ── New card validation ───────────────────────────────────────────────────
+  // New card validation 
   const errors = {
     cardNumber: validateCardNumber(cardNumber),
     cardName: validateCardName(cardName),
@@ -294,7 +276,7 @@ export default function PaymentPage() {
   };
   const hasNewCardErrors = Object.values(errors).some(Boolean);
 
-  // ── Helper para guardar metadatos locales y redirigir ─────────────────────
+  // Helper to save local metadata and redirect 
   const saveAndNavigate = (receiptParams: {
     id: string;
     status: "APPROVED" | "REJECTED_INSUFFICIENT_FUNDS" | "REJECTED_OTHER" | "REJECTED_CARD";
@@ -314,10 +296,15 @@ export default function PaymentPage() {
     navigate("/reserva/confirmada");
   };
 
-  // ── Confirm appointment helper ────────────────────────────────────────────
+  // Confirm appointment helper 
   const confirmAppointment = async (cardCodeOverride?: MockCardCode) => {
     if (!provider?.slug || !draft.serviceId || !draft.date || !draft.time || !draft.clientName) {
       setErrorModal({ title: "Datos incompletos", message: "Faltan datos obligatorios para confirmar la reserva." });
+      return null;
+    }
+
+    if (!draft.clientEmail && !draft.clientPhone) {
+      setErrorModal({ title: "Datos de contacto requeridos", message: "Ingresá tu email o teléfono en el paso anterior para confirmar tu reserva." });
       return null;
     }
 
@@ -354,139 +341,39 @@ export default function PaymentPage() {
     return payment;
   };
 
-  // ── Pay handler ───────────────────────────────────────────────────────────
+  // Pay handler 
   const handlePay = async () => {
-    if (method === "mp") {
-      navigate("/pago/mercado-pago");
-      return;
-    }
+    const strategyKey = method === "card" ? cardMode : method;
+    const strategy = paymentStrategies[strategyKey];
 
-    if (method === "transfer") {
-      if (!provider?.slug || !draft.serviceId || !draft.date || !draft.time || !draft.clientName) {
-        setErrorModal({ title: "Datos incompletos", message: "Faltan datos obligatorios para confirmar la reserva." });
-        return;
-      }
-      setIsSubmitting(true);
-      try {
-        const appointment = await publicBookingApi.createAppointment(provider.slug, {
-          catalogServiceId: draft.serviceId,
-          employeeId: draft.employeeId ?? null,
-          date: draft.date,
-          startTime: draft.time,
-          clientName: draft.clientName,
-          clientLastName: draft.clientLastName,
-          clientEmail: draft.clientEmail,
-          clientPhone: draft.clientPhone,
-          telegramChatId: draft.telegramChatId,
-          holdToken: draft.holdToken,
-          paymentStatus: "PENDING",
-          amountPaid: amountToPay,
-          paymentMethod: "TRANSFER",
-        });
+    const ctx: StrategyContext = {
+      provider,
+      draft,
+      amountToPay,
+      payingDeposit,
+      transferReceipt,
+      cardCode,
+      selectedSavedCard,
+      savedCvv,
+      newCardData: { number: cardNumber, name: cardName, expiry, cvv },
+      hasNewCardErrors,
+    };
 
-        if (transferReceipt && appointment?.id) {
-          try {
-            await appointmentsApi.uploadTransferReceipt(appointment.id, transferReceipt);
-          } catch (e) {
-            console.error("Error al subir comprobante", e);
-          }
-        }
+    const actions: StrategyActions = {
+      setSubmitting: setIsSubmitting,
+      showError: (title, message) => setErrorModal({ title, message }),
+      saveAndNavigate,
+      navigate,
+      markSavedCvvTouched: () => setSavedCvvTouched(true),
+      markAllCardFieldsTouched: () => setTouched({ cardNumber: true, cardName: true, expiry: true, cvv: true }),
+      setPendingNewCard,
+      showSaveModal: () => setShowSaveModal(true),
+      confirmAppointment,
+      createAppointment: (slug, payload) => publicBookingApi.createAppointment(slug, payload),
+      uploadReceipt: (id, file) => appointmentsApi.uploadTransferReceipt(id, file),
+    };
 
-        const txId = `TRF-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
-        saveAndNavigate({
-          id: txId,
-          status: "APPROVED",
-          message: "Reserva registrada. Queda PENDIENTE hasta que el prestador confirme la transferencia.",
-          method: "TRANSFER",
-        });
-      } catch {
-        setErrorModal({ title: "Error", message: "Hubo un error al registrar tu transferencia." });
-      } finally {
-        setIsSubmitting(false);
-      }
-      return;
-    }
-
-    // ── card methods ──
-    if (cardMode === "mock") {
-      setIsSubmitting(true);
-      try {
-        const paymentRes = await confirmAppointment(cardCode);
-        if (paymentRes) {
-          const generatedId =
-            paymentRes.externalId || `MOCK-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
-          saveAndNavigate({
-            id: generatedId,
-            status: "APPROVED",
-            message: paymentRes.message || "Pago aprobado vía Simulador de Tarjetas",
-            method: "CARD",
-            last4: "4242",
-          });
-        }
-      } catch {
-        setErrorModal({ title: "Error", message: "Hubo un error al procesar el pago. Intentá de nuevo." });
-      } finally {
-        setIsSubmitting(false);
-      }
-      return;
-    }
-
-    if (cardMode === "saved") {
-      if (!selectedSavedCard) return;
-      setSavedCvvTouched(true);
-      if (validateCvv(savedCvv)) return;
-
-      setIsSubmitting(true);
-      try {
-        const match = await cvvMatchesCard(selectedSavedCard, savedCvv);
-        if (!match) {
-          setErrorModal({
-            title: "CVV incorrecto",
-            message: `El CVV no coincide con la tarjeta terminada en ${selectedSavedCard.last4}.`,
-          });
-          setIsSubmitting(false);
-          return;
-        }
-        const paymentRes = await confirmAppointment();
-        if (paymentRes) {
-          const generatedId =
-            paymentRes.externalId || `CRD-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
-          saveAndNavigate({
-            id: generatedId,
-            status: "APPROVED",
-            message: "Pago con tarjeta de crédito guardada procesado exitosamente.",
-            method: "CARD",
-            last4: selectedSavedCard.last4,
-          });
-        }
-      } catch {
-        setErrorModal({ title: "Error", message: "Hubo un error al procesar el pago. Intentá de nuevo." });
-      } finally {
-        setIsSubmitting(false);
-      }
-      return;
-    }
-
-    if (cardMode === "new") {
-      setTouched({ cardNumber: true, cardName: true, expiry: true, cvv: true });
-      if (hasNewCardErrors) return;
-
-      setIsSubmitting(true);
-      try {
-        const paymentRes = await confirmAppointment();
-        if (!paymentRes) {
-          setIsSubmitting(false);
-          return;
-        }
-        setPendingNewCard({ number: cardNumber, name: cardName, expiry, cvv });
-        setShowSaveModal(true);
-        setIsSubmitting(false);
-      } catch {
-        setErrorModal({ title: "Error", message: "Hubo un error al procesar el pago. Intentá de nuevo." });
-        setIsSubmitting(false);
-      }
-      return;
-    }
+    await strategy.process(ctx, actions);
   };
 
   const handleSaveCard = async () => {
@@ -535,15 +422,8 @@ export default function PaymentPage() {
   const timeLabel = timeEnd ? `${timeStart} – ${timeEnd}` : timeStart;
   const employeeLabel = draft.employeeName ? `${draft.employeeName} · ${providerName}` : providerName;
 
-  const payBtnLabel = isSubmitting
-    ? "Procesando reserva..."
-    : method === "mp"
-      ? `Pagar $${amountToPay.toLocaleString("es-AR")} con Mercado Pago →`
-      : method === "transfer"
-        ? `Confirmar pago por transferencia →`
-        : cardMode === "mock"
-          ? `Pagar con tarjeta de prueba →`
-          : `Pagar $${amountToPay.toLocaleString("es-AR")} con tarjeta →`;
+  const activeStrategyKey = method === "card" ? cardMode : method;
+  const payBtnLabel = paymentStrategies[activeStrategyKey].getButtonLabel(amountToPay, isSubmitting);
 
   const optionBox = (active: boolean): React.CSSProperties => ({
     border: `1.5px solid ${active ? "var(--pt-teal)" : "var(--pt-gray-200)"}`,

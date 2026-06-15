@@ -116,9 +116,14 @@ class PaymentControllerTest {
     }
 
     @Test
-    void getWallet_withoutAuth_returns401() throws Exception {
-        mockMvc.perform(get("/payments/mock/wallet"))
-                .andExpect(status().isUnauthorized());
+    void getWallet_withPayerEmail_returnsWallet() throws Exception {
+        Wallet w = new Wallet("ana@mail.com", new BigDecimal("250"));
+        when(walletService.getOrCreateWallet("ana@mail.com")).thenReturn(w);
+
+        mockMvc.perform(get("/payments/mock/wallet").param("payerEmail", "ana@mail.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("ana@mail.com"))
+                .andExpect(jsonPath("$.balance").value(250));
     }
 
     @Test
@@ -133,13 +138,34 @@ class PaymentControllerTest {
     }
 
     @Test
-    void postTopUp_withoutAuth_returns401() throws Exception {
+    void getWallet_withoutAuthOrEmail_returns400() throws Exception {
+        mockMvc.perform(get("/payments/mock/wallet"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void postTopUp_withPayerEmail_returnsUpdatedWallet() throws Exception {
+        Wallet w = new Wallet("ana@mail.com", new BigDecimal("500"));
+        when(walletService.topUp("ana@mail.com", new BigDecimal("500"))).thenReturn(w);
+
+        mockMvc.perform(post("/payments/mock/wallet/topup")
+                        .param("payerEmail", "ana@mail.com")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"amount": 500}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balance").value(500));
+    }
+
+    @Test
+    void postTopUp_withoutAuthOrEmail_returns400() throws Exception {
         mockMvc.perform(post("/payments/mock/wallet/topup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                             {"amount": 500}
                             """))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isBadRequest());
     }
 
     @Test

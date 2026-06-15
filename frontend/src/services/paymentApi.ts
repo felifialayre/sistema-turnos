@@ -32,7 +32,13 @@ export const paymentApi = {
     });
   },
 
-  getWallet: async (): Promise<WalletInfo> => api.get(`/payments/mock/wallet`),
+  getWallet: async (payerEmail?: string): Promise<WalletInfo> => {
+    const qs = payerEmail ? `?payerEmail=${encodeURIComponent(payerEmail)}` : "";
+    return api.get(`/payments/mock/wallet${qs}`);
+  },
 
-  topUp: async (amount: number): Promise<WalletInfo> => api.post(`/payments/mock/wallet/topup`, { amount }),
+  topUp: async (amount: number, payerEmail?: string): Promise<WalletInfo> => {
+    const qs = payerEmail ? `?payerEmail=${encodeURIComponent(payerEmail)}` : "";
+    return api.post(`/payments/mock/wallet/topup${qs}`, { amount });
+  },
 };
