@@ -136,6 +136,27 @@ public class NotificationService {
                         serviceName, date, startTime, amount));
         }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void notifyAppointmentBooked(AppointmentNotificationContext ctx, String paymentMethodLabel) {
+        userRepository.findById(ctx.providerId()).ifPresent(provider -> {
+            String amount = ctx.amount() != null ? "$" + ctx.amount().toPlainString() : "";
+            String paymentInfo = paymentMethodLabel != null && !paymentMethodLabel.isBlank()
+                    ? " y pagó" + (amount.isBlank() ? "" : " " + amount) + " por " + paymentMethodLabel
+                    : "";
+            String body = String.format(
+                    "%s reservó %s el %s a las %s%s.",
+                    buildFullName(ctx.clientName(), ctx.clientLastName()),
+                    resolveServiceName(ctx.serviceName()),
+                    ctx.date().format(DATE_FORMAT),
+                    ctx.startTime().format(TIME_FORMAT),
+                    paymentInfo
+            );
+            notificationRepository.save(
+                    notificationFactory.create(provider, "Nueva reserva confirmada", body, TYPE_TURNO)
+            );
+        });
+    }
+
     @Transactional
     public void markReceiptUploaded(Long appointmentId) {
         notificationRepository

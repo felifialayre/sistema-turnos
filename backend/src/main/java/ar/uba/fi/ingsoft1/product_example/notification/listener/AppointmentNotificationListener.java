@@ -7,6 +7,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBlockedDayEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBookedEvent;
 import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByClientEvent;
@@ -33,14 +34,46 @@ public class AppointmentNotificationListener {
     @EventListener
     public void onAppointmentBooked(AppointmentBookedEvent event) {
         Appointment a = event.getAppointment();
+
+        if (a.getProvider() != null && !Boolean.TRUE.equals(a.getCreatedManually())) {
+            String serviceName = a.getCatalogService() != null ? a.getCatalogService().getName() : null;
+            try {
+                notificationService.notifyAppointmentBooked(
+                        new AppointmentNotificationContext(
+                                a.getProvider().getId(),
+                                a.getId(),
+                                a.getClientName(),
+                                a.getClientLastName(),
+                                serviceName,
+                                a.getDate(),
+                                a.getStartTime(),
+                                a.getAmountPaid()
+                        ),
+                        resolvePaymentLabel(a.getPaymentMethod())
+                );
+            } catch (Exception e) {
+                System.err.println("Error notificando reserva confirmada: " + e.getMessage());
+            }
+        }
+
         if (a.getClientTelegramChatId() != null) {
             try {
                 telegramNotificationService.sendAppointmentConfirmation(
                         a.getClientTelegramChatId(), a, frontendUrl + "/mis-turnos");
             } catch (Exception e) {
-                System.err.println("Error TG confirmaci贸n turno: " + e.getMessage());
+                System.err.println("Error TG confirmación turno: " + e.getMessage());
             }
         }
+    }
+
+    private static String resolvePaymentLabel(PaymentMethod method) {
+        if (method == null) return null;
+        return switch (method) {
+            case CARD -> "TARJETA";
+            case MERCADO_PAGO -> "MERCADO PAGO";
+            case CASH -> "EFECTIVO";
+            default -> null;
+        };
     }
 
     @EventListener
