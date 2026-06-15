@@ -68,7 +68,16 @@ export default function NotificationsView({
                 <div className="d-flex justify-content-between gap-3">
                   <div className="fw-semibold">{n.title}</div>
                   <small style={{ color: "var(--gray-400)", whiteSpace: "nowrap" }}>
-                    {new Date(n.date).toLocaleString("es-AR")}
+                    {new Date(n.date).toLocaleString("es-AR", {
+                      timeZone: "America/Argentina/Buenos_Aires",
+                      hour12: false,
+                      year: "numeric",
+                      month: "2-digit",
+                      day: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                    })}
                   </small>
                 </div>
                 <div style={{ fontSize: 14, color: "var(--gray-600)" }}>{n.body}</div>

@@ -16,6 +16,7 @@ services:
       POSTGRES_DB: products
       POSTGRES_PASSWORD: "${DB_APP_PASSWORD}"
       TZ: "America/Argentina/Buenos_Aires"
+      PGTZ: "America/Argentina/Buenos_Aires"
     volumes:
       - "${VOLUME_DIR}/data:/var/lib/postgresql/data"
     ports:
@@ -35,6 +36,8 @@ services:
       db:
         condition: service_healthy
     environment:
+      TZ: "America/Argentina/Buenos_Aires"
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=America/Argentina/Buenos_Aires"
       SERVER_SERVLET_CONTEXT_PATH: /api
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: "${DB_APP_PASSWORD}"
@@ -50,6 +53,7 @@ services:
       backend:
         condition: service_started
     environment:
+      TZ: "America/Argentina/Buenos_Aires"
       BACKEND_EXTERNAL_URL: "${EXTERNAL_URL}/api"
 
   adminer:
