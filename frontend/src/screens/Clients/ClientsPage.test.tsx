@@ -10,7 +10,7 @@ vi.mock("@/services/dataApi", () => ({
   },
 }));
 
-import { clientsApi } from "@/services/dataApi";
+import { clientsApi } from "@/services/clientsApi";
 
 const mockList = clientsApi.list as ReturnType<typeof vi.fn>;
 const mockCancellations = clientsApi.cancellations as ReturnType<typeof vi.fn>;

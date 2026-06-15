@@ -5,7 +5,7 @@ import RejectTransferModal from "@/components/Notifications/RejectTransferModal"
 import Pagination from "@/components/Pagination/Pagination";
 import { ApiError } from "@/services/apiClient";
 import { appointmentsApi } from "@/services/appointmentsApi";
-import { notificationsApi } from "@/services/dataApi";
+import { notificationsApi } from "@/services/notificationsApi";
 import { type PageResponse } from "@/services/pagination";
 import type { AppNotification } from "@/services/types";
 

@@ -2,7 +2,7 @@
 import React, { Dispatch, useCallback, useContext, useState } from "react";
 
 import { AuthResponse, AuthResponseSchema } from "@/models/Login";
-import { useRefresh } from "@/services/UserServices";
+import { useRefresh } from "@/services/usersApi";
 import { UserRole } from "@/models/enums";
 
 const TOKEN_STORAGE_KEY = "tokens";

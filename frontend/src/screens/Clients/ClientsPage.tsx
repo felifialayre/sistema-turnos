@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { clientsApi, type ClientCancellationHistory } from "@/services/dataApi";
+import { clientsApi, type ClientCancellationHistory } from "@/services/clientsApi";
 import { type PageResponse } from "@/services/pagination";
 import type { Client } from "@/services/types";
 import Pagination from "@/components/Pagination/Pagination";
