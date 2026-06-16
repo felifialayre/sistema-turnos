@@ -4,6 +4,8 @@ Sistema web de gestión de turnos para prestadores de servicios (barberías, pel
 
 > 🌐 **App en producción:** https://grupo-12.tp1.ingsoft1.fiuba.ar
 
+> 📁 **Documentación completa del proyecto:** [Carpeta de Google Drive](https://drive.google.com/drive/folders/1_cKxPnBTa7Bw2NPaIU8oFJlr3U8uwPZO?usp=drive_link)
+
 La aplicación está deployada y accesible en ese link. Las instrucciones de abajo son para levantarla localmente (desarrollo) o correr los tests.
 
 **Funcionalidades principales:**
@@ -92,6 +94,12 @@ mvn spring-boot:run
 ```
 
 ## 3. Links útiles
+
+**Documentación del Proyecto** (Garantías, minutas, reportes y sprints):
+
+| Recurso | Enlace |
+| :--- | :--- |
+| 📂 **Repositorio de Documentación (Google Drive)** | [Acceder a la carpeta pública](https://drive.google.com/drive/folders/1_cKxPnBTa7Bw2NPaIU8oFJlr3U8uwPZO?usp=drive_link) *(Requiere iniciar sesión con la cuenta institucional de FIUBA)* |
 
 **Producción** (app deployada):
 
