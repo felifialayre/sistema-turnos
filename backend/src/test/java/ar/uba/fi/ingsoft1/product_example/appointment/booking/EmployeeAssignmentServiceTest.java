@@ -161,10 +161,6 @@ class EmployeeAssignmentServiceTest {
         assertSame(employee, resolved);
     }
 
-    // ---------------------------------------------------------------------
-    // Balanceo de carga y filtros por candidato (la rama que faltaba cubrir).
-    // ---------------------------------------------------------------------
-
     private Appointment apptFor(Employee emp) {
         Appointment a = new Appointment();
         a.setEmployee(emp);
@@ -190,7 +186,6 @@ class EmployeeAssignmentServiceTest {
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(emp1, emp2));
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp2)).thenReturn(false);
-        // emp1 ya tiene 2 turnos esa semana, emp2 ninguno -> debe ganar emp2.
         when(appointmentRepository.findByProviderAndDateBetween(eq(provider), any(), any()))
                 .thenReturn(List.of(apptFor(emp1), apptFor(emp1)));
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of(apptFor(emp1)));
@@ -211,7 +206,7 @@ class EmployeeAssignmentServiceTest {
     @Test
     void autoAssignEmployee_skipsCandidateWhoseConfigIsForAnotherDay() {
         stubAvailableEmployee();
-        int otherDay = date.getDayOfWeek().getValue() % 7 + 1; // siempre distinto al día de 'date'
+        int otherDay = date.getDayOfWeek().getValue() % 7 + 1; 
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee)).thenReturn(List.of(
                 new EmployeeAvailabilityConfig(1L, employee, otherDay, true, LocalTime.of(9, 0), LocalTime.of(18, 0), false, null, null)));
 
@@ -228,7 +223,6 @@ class EmployeeAssignmentServiceTest {
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(employee)).thenReturn(List.of(
                 new EmployeeAvailabilityConfig(1L, employee, dow, true, LocalTime.of(10, 0), LocalTime.of(12, 0), false, null, null)));
 
-        // Slot 09:00 cae antes de la ventana 10:00-12:00 del empleado.
         Employee assigned = employeeAssignmentService.autoAssignEmployee(
                 provider, service, date, LocalTime.of(9, 0), LocalTime.of(9, 30));
 

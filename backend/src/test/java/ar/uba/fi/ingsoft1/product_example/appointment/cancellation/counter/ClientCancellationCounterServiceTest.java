@@ -112,8 +112,6 @@ class ClientCancellationCounterServiceTest {
 
     @Test
     void increment_unknownCancelledBy_treatedAsProvider() {
-        // El service incrementa byClient solo cuando es "CLIENT"; cualquier otro valor
-        // (incluido SYSTEM o un valor inesperado) cae en byProvider.
         ClientCancellationCounter existing = new ClientCancellationCounter(provider, "juan@test.com");
         when(counterRepository.findByProviderAndClientEmail(provider, "juan@test.com"))
                 .thenReturn(Optional.of(existing));

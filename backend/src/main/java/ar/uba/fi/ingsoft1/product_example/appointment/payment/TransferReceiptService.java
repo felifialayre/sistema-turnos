@@ -69,7 +69,7 @@ public class TransferReceiptService {
             String filename = "receipt_" + appointmentId + "_" + UUID.randomUUID() + ext;
             Path dest = dir.resolve(filename);
 
-            // Borrar archivo anterior si existe
+            // Delete previous file if it exists
             if (a.getTransferReceiptPath() != null) {
                 try { Files.deleteIfExists(Paths.get(a.getTransferReceiptPath())); } catch (Exception ignored) {}
             }

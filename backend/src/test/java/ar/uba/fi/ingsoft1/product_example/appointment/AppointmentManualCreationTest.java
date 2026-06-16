@@ -101,7 +101,6 @@ public class AppointmentManualCreationTest {
         mockProvider = new User();
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
-        // Jornada del local full-week para que estos tests no entren en el control nuevo.
         mockProvider.setDiasAtencion("1,2,3,4,5,6,7");
         mockProvider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","

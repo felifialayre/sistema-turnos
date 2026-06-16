@@ -10,7 +10,6 @@ function formatARS(value: string | null | undefined): string {
 export default function CancellationPolicyNotice({ appointment }: { appointment: Appointment }) {
   const pagoNada = !appointment.paymentStatus || appointment.paymentStatus === "NONE";
   if (pagoNada) {
-    // Si no pagó nada, no hay reembolso ni mensaje de política.
     return null;
   }
 

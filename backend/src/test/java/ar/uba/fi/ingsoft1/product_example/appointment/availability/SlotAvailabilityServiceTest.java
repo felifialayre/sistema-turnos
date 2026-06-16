@@ -73,7 +73,6 @@ class SlotAvailabilityServiceTest {
     void setUp() {
         provider = new User("prestador@test.com", "pass", UserRole.ADMIN);
         provider.setId(1L);
-        // Jornada del local full-week para que estos tests no entren en el control de horario del local.
         provider.setDiasAtencion("1,2,3,4,5,6,7");
         provider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
@@ -81,7 +80,6 @@ class SlotAvailabilityServiceTest {
 
         lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
 
-        // El mock de SlotHoldService usa la lógica real sobre el repositorio, para conservar la semántica de holds.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
             User p = inv.getArgument(0);
             LocalDate d = inv.getArgument(1);
@@ -408,11 +406,6 @@ class SlotAvailabilityServiceTest {
         assertTrue(slots.contains("10:00"), "The client's own held slot stays selectable when going back");
     }
 
-    // ---------------------------------------------------------------------
-    // Rama de autoasignación (sin empleado puntual, varios candidatos):
-    // era el bloque grande de getAvailableSlotsInternal sin cobertura.
-    // ---------------------------------------------------------------------
-
     private Employee buildCandidate(long id, CatalogService svc) {
         Employee e = new Employee();
         e.setId(id);
@@ -446,7 +439,6 @@ class SlotAvailabilityServiceTest {
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1))
                 .thenReturn(List.of(availFor(emp1, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
-        // emp2 sólo se consulta si emp1 no estuviera libre (cortocircuito del anyMatch).
         lenient().when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp2))
                 .thenReturn(List.of(availFor(emp2, dow, LocalTime.of(9, 0), LocalTime.of(12, 0))));
 
@@ -468,7 +460,6 @@ class SlotAvailabilityServiceTest {
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployee(provider, date, emp1)).thenReturn(false);
         when(blockRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
         when(appointmentRepository.findByProviderAndDate(provider, date)).thenReturn(List.of());
-        // Disponible 10:00-12:00 con descanso 11:00-11:30.
         when(availabilityRepository.findByEmployeeOrderByDayOfWeekAsc(emp1)).thenReturn(List.of(
                 new EmployeeAvailabilityConfig(null, emp1, dow, true, LocalTime.of(10, 0), LocalTime.of(12, 0),
                         true, LocalTime.of(11, 0), LocalTime.of(11, 30))));
@@ -529,7 +520,7 @@ class SlotAvailabilityServiceTest {
         other.setName("Otro");
         other.setActive(true);
         other.setDeleted(false);
-        other.setAssignedServices(new HashSet<>()); // no asignado al servicio
+        other.setAssignedServices(new HashSet<>()); // not assigned to the service
 
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, date)).thenReturn(false);
         when(employeeRepository.findByUserAndActiveAndDeletedFalse(provider, true)).thenReturn(List.of(other));

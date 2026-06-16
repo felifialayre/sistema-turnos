@@ -16,6 +16,9 @@ import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -29,7 +32,7 @@ class TelegramNotificationServiceTest {
     @InjectMocks
     private TelegramNotificationService notificationService;
 
-    // ==================== TESTS: Confirmación de Turno ====================
+    // ==================== TESTS: Appointment Confirmation  ====================
 
     @Test
     void sendAppointmentConfirmationSendsCorrectMessage() {
@@ -68,7 +71,7 @@ class TelegramNotificationServiceTest {
         ));
     }
 
-    // ==================== TESTS: Cancelación de Turno ====================
+    // ==================== TESTS: Appointment Cancelation ====================
 
     @Test
     void sendCancellationNoticeSendsCorrectMessage() {
@@ -97,7 +100,7 @@ class TelegramNotificationServiceTest {
         verify(apiClient, never()).sendMessage(any(), anyString());
     }
 
-    // ==================== TESTS: Transferencias (Pendiente, Confirmada, Rechazada) ====================
+    // ==================== TESTS: Transfers (Pending, Confirmed, Rejected)  ====================
 
     @Test
     void sendTransferPendingNoticeIncludesServiceDateTimeAndLink() {

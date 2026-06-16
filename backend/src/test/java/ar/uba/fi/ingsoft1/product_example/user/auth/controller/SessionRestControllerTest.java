@@ -32,7 +32,7 @@ class SessionRestControllerTest {
 
     @Autowired private MockMvc mockMvc;
     
-    // CAMBIO CLAVE: Ahora depende de AuthService
+    // KEY CHANGE: Now depends on AuthService
     @MockitoBean private AuthService authService; 
     private final ObjectMapper json = new ObjectMapper();
 

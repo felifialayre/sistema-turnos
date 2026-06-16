@@ -150,7 +150,7 @@ class AppointmentServiceValidationTest {
                 null, null, null, null, null, null);
     }
 
-    // --- validaciones de createAppointmentForProvider ----------------------
+    // --- validation tests for createAppointmentForProvider ----------------------
 
     @Test
     void create_pastDate_throws400() {
@@ -340,7 +340,7 @@ class AppointmentServiceValidationTest {
                 () -> bookingService.createAppointmentForProvider(provider, basicDto(7L, date, LocalTime.of(9, 0)), false));
     }
 
-    // --- pago / transferencia en la creación -------------------------------
+    // --- payment/transfer upon creation -------------------------------
 
     @Test
     void create_withTransfer_setsPendingStatusZeroAmountAndNotifies() {
@@ -399,7 +399,7 @@ class AppointmentServiceValidationTest {
         assertEquals(PaymentMethod.CASH, saved.getPaymentMethod());
     }
 
-    // --- getById / cancel / rejectTransfer / evento ------------------------
+    // --- getById / cancel / rejectTransfer / event ------------------------
 
     @Test
     void getById_notFound_throws404() {

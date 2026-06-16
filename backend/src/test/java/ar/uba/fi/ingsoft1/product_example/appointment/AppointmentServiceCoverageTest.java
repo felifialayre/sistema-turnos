@@ -87,7 +87,6 @@ public class AppointmentServiceCoverageTest {
     void setUp() {
         provider = new User("prestador@test.com", "pass", UserRole.ADMIN);
         provider.setId(1L);
-        // Jornada del local full-week para que estos tests no entren en el control nuevo.
         provider.setDiasAtencion("1,2,3,4,5,6,7");
         provider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","

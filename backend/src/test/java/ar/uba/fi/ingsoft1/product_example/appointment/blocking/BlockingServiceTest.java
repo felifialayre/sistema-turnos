@@ -170,8 +170,8 @@ class BlockingServiceTest {
         BlockResultDTO result = blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, null), true);
 
         assertEquals(3, result.cancelled());
-        assertEquals(2, result.notified()); // los 2 con chatId → evento publicado → notificado
-        assertEquals(1, result.failed());   // sin chatId
+        assertEquals(2, result.notified()); // Both with chatId → published event → notified
+        assertEquals(1, result.failed());   // without chatId
         verify(eventPublisher, times(2)).publishEvent(any(AppointmentBlockedDayEvent.class));
         verify(appointmentRepository, times(3)).save(any());
     }
@@ -303,14 +303,13 @@ class BlockingServiceTest {
         forOther.setEmployee(other);
         when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(forEmp, forOther));
 
-        // Bloqueo redundante del mismo destinatario: debe borrarse antes de crear el nuevo.
         Block redundant = new Block(provider, emp, futureDate, null, null, "viejo");
         when(blockRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(redundant));
 
         BlockResultDTO result = blockingService.createBlock(
                 new BlockCreateDTO(futureDate, null, null, "baja", 7L), true);
 
-        assertEquals(1, result.cancelled()); // sólo el turno de Ana (emp 7), no el de Bob
+        assertEquals(1, result.cancelled());
         verify(appointmentRepository, times(1)).save(any());
         verify(blockRepository).deleteAll(any());
         verify(blockRepository).save(any(Block.class));
@@ -339,7 +338,6 @@ class BlockingServiceTest {
 
     @Test
     void createTimeRangeBlock_missingTimes_throws400() {
-        // startTime null pero endTime no => no es día completo => entra al rango y reclama ambos tiempos.
         BlockCreateDTO dto = new BlockCreateDTO(futureDate, null, LocalTime.of(14, 0), "x", null);
 
         InvalidDomainException ex = assertThrows(InvalidDomainException.class,  

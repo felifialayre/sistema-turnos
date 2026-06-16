@@ -72,10 +72,10 @@ public class SlotAvailabilityService {
     public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date,
             Long employeeId, String excludeHoldToken) {
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Servicio no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
-            throw new ResourceNotFoundException("Servicio no encontrado.");
+            throw new ResourceNotFoundException("Service not found.");
         }
 
         return getAvailableSlotsInternal(provider, service, date, employeeId, excludeHoldToken);
@@ -85,10 +85,10 @@ public class SlotAvailabilityService {
         User provider = currentUserResolver.getCurrentUser();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Servicio no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
-            throw new ForbiddenException("Solo podés consultar tus propios servicios.");
+            throw new ForbiddenException("You can only query your own services.");
         }
 
         return getAvailableSlotsInternal(provider, service, date, employeeId, null);
@@ -111,7 +111,7 @@ public class SlotAvailabilityService {
 
         int duration = service.getDurationMinutes();
 
-        // Filtro de jornada del local: si está cerrado o sin configurar, no hay slots.
+        // Filter local schedule: if it is closed or not configured, there are no slots.
         Optional<LocalScheduleService.TimeWindow> localWindowOpt = localScheduleService.computeLocalWindow(provider, date);
         if (localWindowOpt.isEmpty())
             return List.of();

@@ -133,7 +133,6 @@ class LocalScheduleServiceTest {
     void getOpenDays_diaListadoSinPerDiaNiGeneral_seExcluye() {
         provider.setDiasAtencion("1,2");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
-        // El 2 está listado pero no tiene per-día ni general -> excluido.
         assertEquals(Set.of(1), service.getOpenDays(provider));
         assertTrue(service.hasAnyHoursConfigured(provider));
     }

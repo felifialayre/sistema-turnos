@@ -45,7 +45,7 @@ class ClientControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Configuramos MockMvc de forma "standalone" sin requerir autoconfiguración de Spring Boot
+        // We configured MockMvc in a "standalone" manner without requiring Spring Boot autoconfiguration
         mockMvc = MockMvcBuilders.standaloneSetup(clientController).build();
     }
 

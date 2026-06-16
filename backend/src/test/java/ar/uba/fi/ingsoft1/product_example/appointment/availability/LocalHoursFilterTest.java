@@ -65,8 +65,6 @@ class LocalHoursFilterTest {
     @Mock private SlotHoldService slotHoldService;
     @Mock private CurrentUserResolver currentUserResolver;
 
-    // LocalScheduleService va como Spy: usa la lógica real, no un mock,
-    // así los tests de acá ejercitan la cascada completa (Appointment → Local).
     @Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -74,8 +72,6 @@ class LocalHoursFilterTest {
     @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
-    // Apuntamos siempre al próximo LUNES/SÁBADO en el futuro: con fechas hardcoded los tests
-    // empezaban a romperse cuando la fecha pasaba (el service rechaza turnos en el pasado con 400).
     private static final LocalDate LUNES =
             LocalDate.now().with(java.time.DayOfWeek.MONDAY).plusWeeks(2);
     private static final LocalDate SABADO = LUNES.plusDays(5);
@@ -97,7 +93,6 @@ class LocalHoursFilterTest {
                 .thenReturn(Optional.of(provider));
         lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
 
-        // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
             User pArg = inv.getArgument(0);
             LocalDate dateArg = inv.getArgument(1);
@@ -119,7 +114,7 @@ class LocalHoursFilterTest {
         });
     }
 
-    // ---------- Integración con createAppointmentForProvider ----------
+    // ---------- Integration with createAppointmentForProvider ----------
 
     private AppointmentCreateDTO buildCreateDto(LocalTime startTime) {
         return new AppointmentCreateDTO(
@@ -177,7 +172,7 @@ class LocalHoursFilterTest {
                 "esperaba mensaje sin-configurar, fue: " + ex.getMessage());
         }
 
-    // ---------- Integración con getAvailableSlotsForProvider ----------
+    // ---------- Integration with getAvailableSlotsForProvider ----------
 
     private ScheduleConfig buildSchedule(CatalogService svc, int dayOfWeek, LocalTime start, LocalTime end) {
         return new ScheduleConfig(null, svc, dayOfWeek, true, start, end, 60, 0);
@@ -202,7 +197,7 @@ class LocalHoursFilterTest {
 
     @Test
     void getAvailableSlots_diaCerradoEnElLocal_devuelveListaVacia() {
-        provider.setDiasAtencion("1,2,3,4,5"); // sin sábado
+        provider.setDiasAtencion("1,2,3,4,5"); // without sábado
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
 
         CatalogService svc = buildService();

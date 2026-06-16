@@ -57,8 +57,8 @@ class EmployeeManagementServiceTest {
     void setUp() {
         currentUser = new User("prestador@test.com", "pass", UserRole.ADMIN);
         currentUser.setId(1L);
-        // La mayoría de los métodos persiste y reusa el resultado; devolvemos el mismo objeto
-        // y, como hace la DB, le asignamos un id si todavía no lo tiene (EmployeeDTO.id es long).
+        // Most methods persist and reuse the result; we return the same object and, as the DB does, 
+        // we assign it an id if it doesn't already have one.
         lenient().when(employeeRepository.save(any())).thenAnswer(inv -> {
             Employee e = inv.getArgument(0);
             if (e.getId() == null) {
@@ -216,7 +216,7 @@ class EmployeeManagementServiceTest {
 
         EmployeeDTO dto = service.activateProviderProfile(currentUser);
 
-        // currentUser.getNombre() es null => se deriva del username (parte antes de la @).
+        // currentUser.getNombre() is null => it is derived from the username (part before the @).
         assertEquals("prestador", dto.name());
         assertTrue(dto.providerProfile());
         verify(availabilityService, times(1)).getOrCreateConfigs(any());
