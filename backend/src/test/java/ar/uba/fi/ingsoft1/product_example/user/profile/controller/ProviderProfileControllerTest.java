@@ -40,7 +40,6 @@ class ProviderProfileControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Se corrige el paso de argumentos al DTO
         profileDTO = new ProviderProfileDTO(
             "Pedro G", "prestador@test.com", "Peluquería", 
             "Mi Local", "09:00", "18:00", List.of(1, 2, 3, 4, 5), null, null, null
@@ -83,7 +82,6 @@ class ProviderProfileControllerTest {
 
     @Test
     void putProfileUpdatesData() throws Exception {
-        // Se corrige el paso de argumentos al DTO
         ProviderProfileDTO updatedProfile = new ProviderProfileDTO(
             "Pedro G", "prestador@test.com", "Peluquería", 
             "Local Nuevo", "10:00", "20:00", List.of(1, 2, 3, 4, 5), null, null, null

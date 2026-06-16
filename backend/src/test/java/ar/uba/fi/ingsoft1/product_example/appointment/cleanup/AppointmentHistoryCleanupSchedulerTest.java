@@ -67,7 +67,7 @@ class AppointmentHistoryCleanupSchedulerTest {
         when(appointmentRepository.deleteCompletedOlderThan(any())).thenReturn(5);
         when(appointmentRepository.deleteCancelledOlderThan(any(), any())).thenReturn(3);
 
-        // No exception when both repos return >0 (cubre ambas ramas de log)
+        // No exception when both repos return >0 (
         scheduler.deleteOldAppointmentsHistory();
 
         assertTrue(true);

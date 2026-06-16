@@ -24,8 +24,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceCreatedEvent;
@@ -40,6 +38,8 @@ import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeManagementServiceTest {
@@ -57,8 +57,8 @@ class EmployeeManagementServiceTest {
     void setUp() {
         currentUser = new User("prestador@test.com", "pass", UserRole.ADMIN);
         currentUser.setId(1L);
-        // La mayoría de los métodos persiste y reusa el resultado; devolvemos el mismo objeto
-        // y, como hace la DB, le asignamos un id si todavía no lo tiene (EmployeeDTO.id es long).
+        // Most methods persist and reuse the result; we return the same object and, as the DB does, 
+        // we assign it an id if it doesn't already have one.
         lenient().when(employeeRepository.save(any())).thenAnswer(inv -> {
             Employee e = inv.getArgument(0);
             if (e.getId() == null) {
@@ -116,9 +116,8 @@ class EmployeeManagementServiceTest {
         profile.setProviderProfile(true);
         when(employeeRepository.findByIdAndUserAndDeletedFalse(3L, currentUser)).thenReturn(Optional.of(profile));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.deleteEmployee(currentUser, 3L));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class, () -> service.deleteEmployee(currentUser, 3L));
+
         verify(impactService, never()).cancelFutureAppointments(any(), any(), any());
     }
 
@@ -141,9 +140,7 @@ class EmployeeManagementServiceTest {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(5L, currentUser)).thenReturn(Optional.of(employee));
         when(catalogServiceRepository.findByIdAndUser(99L, currentUser)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.replaceAssignedServices(currentUser, 5L, new EmployeeServiceAssignmentDTO(List.of(99L))));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> service.replaceAssignedServices(currentUser, 5L, new EmployeeServiceAssignmentDTO(List.of(99L))));
     }
 
     @Test
@@ -152,9 +149,7 @@ class EmployeeManagementServiceTest {
         when(employeeRepository.findByIdAndUserAndDeletedFalse(5L, currentUser)).thenReturn(Optional.of(employee));
         when(catalogServiceRepository.findByIdAndUser(8L, currentUser)).thenReturn(Optional.of(buildService(8L, "Inactivo", false)));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.replaceAssignedServices(currentUser, 5L, new EmployeeServiceAssignmentDTO(List.of(8L))));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class, () -> service.replaceAssignedServices(currentUser, 5L, new EmployeeServiceAssignmentDTO(List.of(8L))));
     }
 
     @Test
@@ -186,10 +181,7 @@ class EmployeeManagementServiceTest {
     @Test
     void getProviderProfile_notFound_throws404() {
         when(employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)).thenReturn(Optional.empty());
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.getProviderProfile(currentUser));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> service.getProviderProfile(currentUser));
     }
 
     @Test
@@ -198,8 +190,7 @@ class EmployeeManagementServiceTest {
         profile.setProviderProfile(true);
         profile.setDeleted(true);
         when(employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)).thenReturn(Optional.of(profile));
-
-        assertThrows(ResponseStatusException.class, () -> service.getProviderProfile(currentUser));
+        assertThrows(ResourceNotFoundException.class, () -> service.getProviderProfile(currentUser));        
     }
 
     @Test
@@ -225,7 +216,7 @@ class EmployeeManagementServiceTest {
 
         EmployeeDTO dto = service.activateProviderProfile(currentUser);
 
-        // currentUser.getNombre() es null => se deriva del username (parte antes de la @).
+        // currentUser.getNombre() is null => it is derived from the username (part before the @).
         assertEquals("prestador", dto.name());
         assertTrue(dto.providerProfile());
         verify(availabilityService, times(1)).getOrCreateConfigs(any());
@@ -247,9 +238,7 @@ class EmployeeManagementServiceTest {
     void deactivateProviderProfile_notFound_throws404() {
         when(employeeRepository.findFirstByUserAndProviderProfileTrueOrderByIdAsc(currentUser)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.deactivateProviderProfile(currentUser));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> service.deactivateProviderProfile(currentUser));
     }
 
     @Test

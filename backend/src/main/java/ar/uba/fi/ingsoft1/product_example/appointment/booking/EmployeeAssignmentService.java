@@ -8,10 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.context.annotation.Lazy;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -23,6 +21,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityCo
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.DuplicateResourceException;
 
 @Service
 @Transactional
@@ -54,7 +53,7 @@ public class EmployeeAssignmentService {
         LocalTime endTime = startTime.plusMinutes(service.getDurationMinutes());
         Employee employee = autoAssignEmployee(provider, service, date, startTime, endTime);
         if (employee == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario seleccionado ya no está disponible.");
+            throw new DuplicateResourceException("El horario seleccionado ya no está disponible.");
         }
         return employee;
     }

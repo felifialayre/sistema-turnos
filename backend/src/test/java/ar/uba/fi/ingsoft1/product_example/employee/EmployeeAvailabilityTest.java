@@ -17,7 +17,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -28,6 +27,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
 import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAvailabilityConfigDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -108,11 +108,10 @@ public class EmployeeAvailabilityTest {
                 null, 1, true, LocalTime.of(15, 0), LocalTime.of(10, 0), false, null, null
         );
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
-                availabilityServiceDirect.updateAvailability(mockEmployee, List.of(update));
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> {
+            availabilityServiceDirect.updateAvailability(mockEmployee, List.of(update));
         });
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("posterior a la de inicio"));
+        assertTrue(exception.getMessage().contains("posterior a la de inicio"));
     }
 }

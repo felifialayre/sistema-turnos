@@ -8,6 +8,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBooking
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentService;
 import ar.uba.fi.ingsoft1.product_example.appointment.payment.AppointmentPaymentUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.payment.TransferReceiptService;
 import ar.uba.fi.ingsoft1.product_example.appointment.query.AppointmentQueryService;
 
 import java.time.LocalDate;
@@ -25,7 +26,6 @@ import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -36,7 +36,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -44,6 +43,7 @@ import ar.uba.fi.ingsoft1.product_example.config.security.JwtService;
 import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.config.security.SecurityConfig;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @WebMvcTest(controllers = AppointmentRestController.class)
 @Import({SecurityConfig.class, JwtService.class})
@@ -64,6 +64,8 @@ class AppointmentRestControllerTest {
     private BlockingService blockingService;
     @MockitoBean
     private SlotAvailabilityService slotAvailabilityService;
+    @MockitoBean
+    private TransferReceiptService transferReceiptService;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test
@@ -320,7 +322,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void deleteNonExistentAppointmentReturns404() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND))
+        doThrow(new ResourceNotFoundException("Appointment not found: 999"))
                 .when(appointmentCancellationService).cancelAppointment(99L, false);
 
         mockMvc.perform(delete("/appointments/{id}", 99L))
@@ -348,7 +350,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void confirmTransferOnAnotherProvidersAppointmentReturns403() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+        doThrow(new ForbiddenException())
                 .when(appointmentPaymentService).confirmTransfer(7L);
 
         mockMvc.perform(post("/appointments/7/confirm-transfer"))
@@ -404,7 +406,7 @@ class AppointmentRestControllerTest {
                 5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
                 LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", "Gómez",
                 "ana@mail.com", null, null, false, false, null, null, false, null, null,
-                "FULL_PAID", "1500", "0", "TRANSFER", null, null, null
+                PaymentStatus.FULL_PAID, "1500", "0", PaymentMethod.TRANSFER, null, null, null
         );
         when(appointmentPaymentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
                 .thenReturn(updated);
@@ -434,7 +436,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updatePaymentOnNonExistentAppointmentReturns404() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Appointment not found: 999"))
+        doThrow(new ResourceNotFoundException("Appointment not found: 999"))
                 .when(appointmentPaymentService).updatePayment(eq(999L), any(AppointmentPaymentUpdateDTO.class));
 
         mockMvc.perform(patch("/appointments/999/payment")
@@ -452,7 +454,7 @@ class AppointmentRestControllerTest {
                 5L, 10L, "Corte", null, null, LocalDate.of(2026, 6, 10),
                 LocalTime.of(14, 0), LocalTime.of(14, 30), "Ana", null,
                 "ana@mail.com", null, null, false, false, null, null, false, null, null,
-                "NONE", "0", null, null, null, null, null
+                PaymentStatus.NONE, "0", null, null, null, null, null
         );
         when(appointmentPaymentService.updatePayment(eq(5L), any(AppointmentPaymentUpdateDTO.class)))
                 .thenReturn(unchanged);
@@ -466,7 +468,7 @@ class AppointmentRestControllerTest {
     @Test
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void rejectTransferOnNonPendingReturns409() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "El turno no está pendiente por transferencia."))
+        doThrow(new ResourceInUseException("El turno no está pendiente por transferencia."))
                 .when(appointmentPaymentService).rejectTransfer(eq(7L), org.mockito.ArgumentMatchers.anyString());
 
         mockMvc.perform(post("/appointments/7/reject-transfer")

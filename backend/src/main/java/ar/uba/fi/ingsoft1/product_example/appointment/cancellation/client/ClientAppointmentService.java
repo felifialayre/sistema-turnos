@@ -1,25 +1,26 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.cancellation.client;
+
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByClientEvent;
+import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.context.ApplicationEventPublisher;
 
-import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.notification.dto.AppointmentNotificationContext;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
-import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -31,7 +32,7 @@ public class ClientAppointmentService {
     private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private final AppointmentRepository appointmentRepository;
-    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ClientCancellationCounterService cancellationCounterService;
     private final RefundCalculator refundCalculator;
 
@@ -56,13 +57,12 @@ public class ClientAppointmentService {
     public void cancelAppointment(Long id) {
         String email = getCurrentEmail();
         Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-
+                .orElseThrow(() -> new ResourceNotFoundException("Turno no encontrado."));
         if (!email.equalsIgnoreCase(appointment.getClientEmail())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ForbiddenException();
         }
         if (Boolean.TRUE.equals(appointment.getCancelled())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El turno ya está cancelado.");
+            throw new ResourceInUseException("El turno ya está cancelado.");
         }
 
         ZonedDateTime nowZoned = ZonedDateTime.now(ZONE);
@@ -70,49 +70,27 @@ public class ClientAppointmentService {
                 .atTime(appointment.getStartTime())
                 .atZone(ZONE);
         if (!appointmentStart.isAfter(nowZoned)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "No podés cancelar un turno que ya empezó.");
+            throw new ResourceInUseException("No podés cancelar un turno que ya empezó.");
         }
         if (appointmentStart.minusHours(CANCEL_MIN_HOURS).isBefore(nowZoned)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Solo podés cancelar hasta " + CANCEL_MIN_HOURS + " horas antes del turno.");
+            throw new ResourceInUseException("Solo podés cancelar hasta " + CANCEL_MIN_HOURS + " horas antes del turno.");
         }
 
         LocalDateTime cancelMoment = LocalDateTime.now();
         appointment.setCancelled(true);
         appointment.setCancellationReason("Cancelado por el cliente");
         appointment.setCancelledAt(cancelMoment);
-        appointment.setCancelledBy("CLIENT");
+        appointment.setCancelledBy(CancellationActor.CLIENT);
         appointment.setRefundAmount(refundCalculator.calculate(appointment, cancelMoment));
         appointmentRepository.save(appointment);
 
         cancellationCounterService.increment(
                 appointment.getProvider(),
                 appointment.getClientEmail(),
-                "CLIENT"
+                CancellationActor.CLIENT
         );
 
-        notifyProvider(appointment);
-    }
-
-    private void notifyProvider(Appointment appointment) {
-        try {
-            Long providerId = appointment.getProvider() != null ? appointment.getProvider().getId() : null;
-            if (providerId == null) return;
-            String serviceName = appointment.getCatalogService() != null
-                    ? appointment.getCatalogService().getName()
-                    : null;
-            notificationService.notifyAppointmentCancelledByClient(
-                providerId,
-                appointment.getClientName(),
-                appointment.getClientLastName(),
-                serviceName,
-                appointment.getDate(),
-                appointment.getStartTime()
-            );
-        } catch (Exception e) {
-            System.err.println("Error al notificar la cancelación al prestador: " + e.getMessage());
-        }
+        eventPublisher.publishEvent(new AppointmentCancelledByClientEvent(appointment));
     }
 
     private String getCurrentEmail() {
@@ -120,6 +98,6 @@ public class ClientAppointmentService {
         if (principal instanceof JwtUserDetails jwtUser) {
             return jwtUser.username();
         }
-        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        throw new UnauthorizedException();
     }
 }

@@ -23,8 +23,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -37,6 +35,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImp
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeImpactServiceTest {
@@ -75,7 +74,7 @@ class EmployeeImpactServiceTest {
 
     @Test
     void getAvailabilityImpact_filtersAppointmentsOutsideProposedAvailability() {
-        // Cinco días consecutivos => cinco días de la semana distintos, sin colisión en el mapa.
+        // Five consecutive days => five different days of the week, with no map collision.
         Appointment inside = appointmentOn(LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(10, 30));
         Appointment noConfig = appointmentOn(LocalDate.now().plusDays(2), LocalTime.of(10, 0), LocalTime.of(10, 30));
         Appointment inactive = appointmentOn(LocalDate.now().plusDays(3), LocalTime.of(10, 0), LocalTime.of(10, 30));
@@ -84,7 +83,7 @@ class EmployeeImpactServiceTest {
 
         Map<Integer, EmployeeAvailabilityConfigDTO> proposed = new HashMap<>();
         proposed.put(inside.getDate().getDayOfWeek().getValue(), config(0, true, LocalTime.of(9, 0), LocalTime.of(17, 0)));
-        // 'noConfig' no se agrega al mapa -> rama config == null
+        // 'noConfig' is not added to the map -> config branch == null
         proposed.put(inactive.getDate().getDayOfWeek().getValue(), config(0, false, LocalTime.of(9, 0), LocalTime.of(17, 0)));
         proposed.put(beforeStart.getDate().getDayOfWeek().getValue(), config(0, true, LocalTime.of(11, 0), LocalTime.of(17, 0)));
         proposed.put(afterEnd.getDate().getDayOfWeek().getValue(), config(0, true, LocalTime.of(9, 0), LocalTime.of(10, 0)));
@@ -115,9 +114,8 @@ class EmployeeImpactServiceTest {
     void getServiceRemovalImpact_serviceNotFound_throws404() {
         when(catalogServiceRepository.findByIdAndUser(99L, currentUser)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> employeeImpactService.getServiceRemovalImpact(currentUser, employee, 99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test

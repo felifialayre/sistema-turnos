@@ -79,7 +79,7 @@ class PublicBookingServiceTest {
         when(securityUtil.getAuthenticatedUserEmailIfClient()).thenReturn(null);
         when(providerLookupService.findBySlug("juan")).thenReturn(provider);
 
-        // holdToken nulo en el parámetro => debe usar el del DTO ("TOKEN"), y el DTO no se modifica.
+        // If holdToken is null in the parameter, you must use the one from the DTO ("TOKEN"), and the DTO is not modified.
         publicBookingService.createAppointment("juan", inputDto, null);
 
         verify(appointmentBookingService).createPublicAppointment(eq(provider), eq(inputDto), eq("TOKEN"));

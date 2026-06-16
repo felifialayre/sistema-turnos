@@ -6,13 +6,12 @@ import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceCreatedEve
 import ar.uba.fi.ingsoft1.product_example.catalog.event.CatalogServiceDeletedEvent;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -26,7 +25,7 @@ public class CatalogCommandService {
 
     public CatalogServiceDTO createService(User currentUser, CatalogServiceCreateDTO data) {
         if (catalogServiceRepository.existsByNameIgnoreCaseAndUser(data.name(), currentUser)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un servicio con ese nombre");
+            throw new DuplicateResourceException("Ya existe un servicio con ese nombre");
         }
 
         CatalogService newService = new CatalogService(data.name(), data.durationMinutes(), data.price(), currentUser);
@@ -53,11 +52,11 @@ public class CatalogCommandService {
                 .map(service -> {
                     if (update.name() != null && !update.name().equalsIgnoreCase(service.getName())) {
                         if (catalogServiceRepository.existsByNameIgnoreCaseAndUser(update.name(), currentUser)) {
-                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un servicio con ese nombre");
+                            throw new DuplicateResourceException("Ya existe un servicio con ese nombre");
                         }
                     }
                     if (Boolean.TRUE.equals(update.depositRequired()) && update.depositPercentage() == null && service.getDepositPercentage() == null) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El porcentaje de seña es obligatorio");
+                        throw new InvalidDomainException("El porcentaje de seña es obligatorio");
                     }
                     return update.applyTo(service);
                 })
@@ -67,7 +66,7 @@ public class CatalogCommandService {
 
     public void deleteService(User currentUser, Long id) {
         CatalogService service = catalogServiceRepository.findByIdAndUser(id, currentUser)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ResourceNotFoundException("El servicio con ID " + id + " no fue encontrado."));
 
         eventPublisher.publishEvent(new CatalogServiceDeletedEvent(service, currentUser));
 
@@ -75,7 +74,7 @@ public class CatalogCommandService {
             catalogServiceRepository.delete(service);
             catalogServiceRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, 
+            throw new ResourceInUseException(
                 "No se puede eliminar este servicio porque ya tiene turnos asociados. Te recomendamos desactivarlo.");
         }
     }

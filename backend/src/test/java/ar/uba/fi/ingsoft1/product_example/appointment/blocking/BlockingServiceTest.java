@@ -1,10 +1,5 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.blocking;
 
-import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -32,13 +27,17 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.context.ApplicationEventPublisher;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
+import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBlockedDayEvent;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class BlockingServiceTest {
@@ -49,7 +48,7 @@ class BlockingServiceTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private AppointmentRepository appointmentRepository;
     @Mock private ClientCancellationCounterService cancellationCounterService;
-    @Mock private TelegramNotificationService telegramNotificationService;
+    @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private CurrentUserResolver currentUserResolver;
 
     @InjectMocks
@@ -147,53 +146,50 @@ class BlockingServiceTest {
     void createFullDayBlockShouldFailIfDateIsNotInTheFuture() {
         LocalDate pastDate = ZonedDateTime.now(ZONE).toLocalDate().minusDays(1);
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, 
                 () -> blockingService.createBlock(new BlockCreateDTO(pastDate, null, null, null, null), true));
+        assertTrue(exception.getMessage().contains("fechas pasadas"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("fechas pasadas"));
         verify(appointmentRepository, never()).save(any());
     }
 
     @Test
-    void createFullDayBlockShouldNotifyClientsWithTelegramAndCountResults() {
+    void createFullDayBlockShouldPublishEventForClientsWithTelegramAndCountResults() {
         Appointment withTelegram = appointment(null, null, false);
         withTelegram.setDate(futureDate);
         withTelegram.setClientTelegramChatId(111L);
-        Appointment telegramFails = appointment(null, null, false);
-        telegramFails.setDate(futureDate);
-        telegramFails.setClientTelegramChatId(222L);
+        Appointment alsoWithTelegram = appointment(null, null, false);
+        alsoWithTelegram.setDate(futureDate);
+        alsoWithTelegram.setClientTelegramChatId(222L);
         Appointment withoutTelegram = appointment(null, null, false);
         withoutTelegram.setDate(futureDate);
 
         when(appointmentRepository.findByProviderAndDate(provider, futureDate))
-                .thenReturn(List.of(withTelegram, telegramFails, withoutTelegram));
-        when(telegramNotificationService.sendCancellationNotice(eq(111L), any(), any())).thenReturn(true);
-        when(telegramNotificationService.sendCancellationNotice(eq(222L), any(), any())).thenReturn(false);
+                .thenReturn(List.of(withTelegram, alsoWithTelegram, withoutTelegram));
 
         BlockResultDTO result = blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, null), true);
 
         assertEquals(3, result.cancelled());
-        assertEquals(1, result.notified());
-        assertEquals(2, result.failed());
+        assertEquals(2, result.notified()); // Both with chatId → published event → notified
+        assertEquals(1, result.failed());   // without chatId
+        verify(eventPublisher, times(2)).publishEvent(any(AppointmentBlockedDayEvent.class));
         verify(appointmentRepository, times(3)).save(any());
     }
 
     @Test
-    void createFullDayBlockShouldKeepCancellingEvenIfNotificationThrows() {
+    void createFullDayBlockPublishesEventEvenWhenNotifyClientIsTrue() {
         Appointment appt = appointment(null, null, false);
         appt.setDate(futureDate);
         appt.setClientTelegramChatId(111L);
 
         when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(appt));
-        when(telegramNotificationService.sendCancellationNotice(eq(111L), any(), any()))
-                .thenThrow(new RuntimeException("telegram down"));
 
         BlockResultDTO result = blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, null), true);
 
         assertEquals(1, result.cancelled());
-        assertEquals(0, result.notified());
-        assertEquals(1, result.failed());
+        assertEquals(1, result.notified());
+        assertEquals(0, result.failed());
+        verify(eventPublisher).publishEvent(any(AppointmentBlockedDayEvent.class));
         verify(appointmentRepository).save(appointmentCaptor.capture());
         assertTrue(appointmentCaptor.getValue().getCancelled());
         verify(blockRepository).save(any(Block.class));
@@ -207,7 +203,7 @@ class BlockingServiceTest {
         assertEquals(0, result.notified());
         assertEquals(0, result.failed());
         verify(appointmentRepository, never()).save(any());
-        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
         verify(blockRepository).save(any(Block.class));
     }
 
@@ -277,10 +273,8 @@ class BlockingServiceTest {
     @Test
     void deleteBlock_nonExistentReturns404() {
         when(blockRepository.findById(99L)).thenReturn(Optional.empty());
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class, 
                 () -> blockingService.deleteBlock(99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -291,9 +285,9 @@ class BlockingServiceTest {
         b.setId(44L);
         when(blockRepository.findById(44L)).thenReturn(Optional.of(b));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ForbiddenException.class,  
                 () -> blockingService.deleteBlock(44L));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+
         verify(blockRepository, never()).delete(any());
     }
 
@@ -309,14 +303,13 @@ class BlockingServiceTest {
         forOther.setEmployee(other);
         when(appointmentRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(forEmp, forOther));
 
-        // Bloqueo redundante del mismo destinatario: debe borrarse antes de crear el nuevo.
         Block redundant = new Block(provider, emp, futureDate, null, null, "viejo");
         when(blockRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(redundant));
 
         BlockResultDTO result = blockingService.createBlock(
                 new BlockCreateDTO(futureDate, null, null, "baja", 7L), true);
 
-        assertEquals(1, result.cancelled()); // sólo el turno de Ana (emp 7), no el de Bob
+        assertEquals(1, result.cancelled());
         verify(appointmentRepository, times(1)).save(any());
         verify(blockRepository).deleteAll(any());
         verify(blockRepository).save(any(Block.class));
@@ -326,9 +319,8 @@ class BlockingServiceTest {
     void createBlock_employeeNotFound_throws404() {
         when(employeeRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,  
                 () -> blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, 99L), false));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -339,21 +331,18 @@ class BlockingServiceTest {
         emp.setId(7L);
         emp.setUser(other);
         when(employeeRepository.findById(7L)).thenReturn(Optional.of(emp));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        
+        assertThrows(ForbiddenException.class,  
                 () -> blockingService.createBlock(new BlockCreateDTO(futureDate, null, null, null, 7L), false));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
     void createTimeRangeBlock_missingTimes_throws400() {
-        // startTime null pero endTime no => no es día completo => entra al rango y reclama ambos tiempos.
         BlockCreateDTO dto = new BlockCreateDTO(futureDate, null, LocalTime.of(14, 0), "x", null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,  
                 () -> blockingService.createBlock(dto, false));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("obligatorias"));
+        assertTrue(ex.getMessage().contains("obligatorias"));
     }
 
     private Appointment appointment(String clientName, LocalTime start, boolean cancelled) {

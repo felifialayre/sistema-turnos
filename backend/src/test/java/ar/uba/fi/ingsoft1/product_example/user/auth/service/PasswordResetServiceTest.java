@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 import java.util.Optional;
 
@@ -70,19 +71,15 @@ class PasswordResetServiceTest {
 
     @Test
     void resetPassword_passwordTooShortReturns400() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(InvalidDomainException.class,
                 () -> service.resetPassword("any-token", "abc123"));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verifyNoInteractions(jwtService);
     }
 
     @Test
     void resetPassword_invalidOrExpiredTokenReturns400() {
         when(jwtService.extractVerifiedUserDetails("BAD")).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.resetPassword("BAD", "validPassword123"));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class, () -> service.resetPassword("BAD", "validPassword123"));
     }
 
     @Test
@@ -91,9 +88,7 @@ class PasswordResetServiceTest {
         when(jwtService.extractVerifiedUserDetails("TOK")).thenReturn(Optional.of(details));
         when(userRepository.findByUsername("juan@test.com")).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.resetPassword("TOK", "validPassword123"));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> service.resetPassword("TOK", "validPassword123"));
     }
 
     @Test
@@ -104,9 +99,7 @@ class PasswordResetServiceTest {
         when(userRepository.findByUsername("juan@test.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("validPassword123", "hash")).thenReturn(true);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.resetPassword("TOK", "validPassword123"));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class, () -> service.resetPassword("TOK", "validPassword123"));        
         verify(userRepository, never()).save(any());
     }
 

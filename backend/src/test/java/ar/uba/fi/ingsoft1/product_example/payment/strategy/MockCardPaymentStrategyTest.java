@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
+import ar.uba.fi.ingsoft1.product_example.payment.PaymentResultStatus;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.PaymentResult;
 
 class MockCardPaymentStrategyTest {
@@ -29,19 +30,19 @@ class MockCardPaymentStrategyTest {
     @Test
     void process_approvesAproCard() {
         PaymentResult r = strategy.process(BigDecimal.TEN, null, "APRO");
-        assertEquals("APPROVED", r.status());
+        assertEquals(PaymentResultStatus.APPROVED, r.status());
     }
 
     @Test
     void process_rejectsOtheCard() {
         PaymentResult r = strategy.process(BigDecimal.TEN, null, "OTHE");
-        assertEquals("REJECTED_OTHER", r.status());
+        assertEquals(PaymentResultStatus.REJECTED_OTHER, r.status());
     }
 
     @Test
     void process_rejectsFundCardForInsufficientFunds() {
         PaymentResult r = strategy.process(BigDecimal.TEN, null, "FUND");
-        assertEquals("REJECTED_INSUFFICIENT_FUNDS", r.status());
+        assertEquals(PaymentResultStatus.REJECTED_INSUFFICIENT_FUNDS, r.status());
     }
 
     @Test

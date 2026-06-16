@@ -1,4 +1,6 @@
 import { api } from "@/services/apiClient";
+import { type PaymentMethod, type PaymentStatus } from "@/models/enums";
+import { API_URL, LS_ACCESS, LS_CLIENT_ACCESS } from "@/config"; // ya está importado arriba
 
 export interface Appointment {
   id: number;
@@ -21,7 +23,7 @@ export interface Appointment {
   depositRequired: boolean;
   depositAmount: string | null;
   depositRefundable: boolean | null;
-  paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  paymentStatus: PaymentStatus;
   amountPaid: string | null;
   amountRemaining: string | null;
   paymentMethod: string | null;
@@ -41,9 +43,9 @@ export interface AppointmentCreatePayload {
   clientPhone?: string;
   internalNote?: string;
   telegramChatId?: number;
-  paymentStatus?: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+  paymentStatus?: PaymentStatus;
   amountPaid?: number;
-  paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+  paymentMethod?: PaymentMethod;
 }
 
 export interface BlockDayPreview {
@@ -125,9 +127,9 @@ export const appointmentsApi = {
   updatePayment: (
     id: number,
     data: {
-      paymentStatus: "NONE" | "DEPOSIT_PAID" | "FULL_PAID" | "PENDING";
+      paymentStatus: PaymentStatus;
       amountPaid?: string | number;
-      paymentMethod?: "MERCADO_PAGO" | "CARD" | "TRANSFER" | "CASH";
+      paymentMethod?: PaymentMethod;
     },
   ) => api.patch<Appointment>(`/appointments/${id}/payment`, data),
 
@@ -139,5 +141,32 @@ export const appointmentsApi = {
 
   rejectTransfer: (id: number, reason?: string) =>
     api.post<Appointment>(`/appointments/${id}/reject-transfer`, { reason: reason ?? "" }),
+
+  uploadTransferReceipt: (id: number, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const token = localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
+    return fetch(`${API_URL}/appointments/${id}/transfer-receipt`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+  },
+
+  downloadTransferReceipt: async (id: number): Promise<Blob> => {
+    const token = localStorage.getItem(LS_ACCESS) ?? localStorage.getItem(LS_CLIENT_ACCESS);
+
+    const response = await fetch(`${API_URL}/appointments/${id}/transfer-receipt`, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      throw new Error("No se pudo descargar el comprobante de transferencia");
+    }
+    return response.blob();
+  },
+
+  getTransferReceiptUrl: (id: number) =>
+    `${API_URL}/appointments/${id}/transfer-receipt`,
 
 };

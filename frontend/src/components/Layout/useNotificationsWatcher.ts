@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { notificationsApi } from "@/services/dataApi";
+import { notificationsApi } from "@/services/notificationsApi";
 
 const POLL_INTERVAL_MS = 15000;
 

@@ -6,11 +6,12 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityCo
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAvailabilityConfigDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.factory.EmployeeAvailabilityFactory;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -63,14 +64,14 @@ public class EmployeeAvailabilityService {
 
     private void validateAvailabilityUpdate(EmployeeAvailabilityConfigDTO update) {
         if (update.dayOfWeek() == null || update.dayOfWeek() < 1 || update.dayOfWeek() > 7) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El día debe estar entre 1 y 7.");
+            throw new InvalidDomainException("El día debe estar entre 1 y 7.");
         }
         if (Boolean.TRUE.equals(update.active())) {
             if (update.startTime() == null || update.endTime() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El horario activo debe tener inicio y fin.");
+                throw new InvalidDomainException("El horario activo debe tener inicio y fin.");
             }
             if (!update.endTime().isAfter(update.startTime())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
+                throw new InvalidDomainException("La hora de fin debe ser posterior a la de inicio.");
             }
         }
     }

@@ -1,14 +1,4 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.Block;
-import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -26,39 +16,43 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.util.ReflectionTestUtils;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.blocking.BlockRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.AppointmentBookingService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentBookedEvent;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByProviderEvent;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
-import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
-import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.EmployeeAvailabilityConfig;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeAvailabilityConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
-import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentTelegramNotificationTest {
@@ -72,6 +66,7 @@ class AppointmentTelegramNotificationTest {
     @Mock private EmployeeAvailabilityConfigRepository availabilityRepository;
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private TelegramNotificationService telegramNotificationService;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @Mock private ClientCancellationCounterService cancellationCounterService;
 
@@ -96,7 +91,6 @@ class AppointmentTelegramNotificationTest {
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
         mockProvider.setPublicBookingUrl("http://localhost:5173/reservar/prestador");
-        // Jornada del local full-week para que estos tests no entren en el control nuevo.
         mockProvider.setDiasAtencion("1,2,3,4,5,6,7");
         mockProvider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
@@ -120,8 +114,6 @@ class AppointmentTelegramNotificationTest {
         mockEmployee.setAssignedServices(new HashSet<>(List.of(mockService)));
 
         futureDate = LocalDate.now().plusDays(5);
-
-        ReflectionTestUtils.setField(bookingService, "frontendUrl", "http://localhost:5173");
 
         JwtUserDetails jwtUser = new JwtUserDetails("prestador@test.com", UserRole.ADMIN, "Peluqueria", "Prestador");
         Authentication authentication = mock(Authentication.class);
@@ -159,15 +151,13 @@ class AppointmentTelegramNotificationTest {
 
         bookingService.createAppointment(dto);
 
-        verify(telegramNotificationService).sendAppointmentConfirmation(
-                eq(123456789L),
-                any(Appointment.class),
-                contains("/mis-turnos")
-        );
+        verify(eventPublisher).publishEvent(org.mockito.ArgumentMatchers.argThat(
+                e -> e instanceof AppointmentBookedEvent &&
+                     Long.valueOf(123456789L).equals(((AppointmentBookedEvent) e).getAppointment().getClientTelegramChatId())));
     }
 
     @Test
-    void createAppointmentDoesNotSendTelegramWhenChatIdIsNull() {
+    void createAppointmentPublishesBookedEventEvenWhenChatIdIsNull() {
         setupValidAppointmentCreation();
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
@@ -191,7 +181,7 @@ class AppointmentTelegramNotificationTest {
 
         bookingService.createAppointment(dto);
 
-        verify(telegramNotificationService, never()).sendAppointmentConfirmation(any(), any(), any());
+        verify(eventPublisher).publishEvent(any(AppointmentBookedEvent.class));
     }
 
     @Test
@@ -225,11 +215,8 @@ class AppointmentTelegramNotificationTest {
     }
 
     @Test
-    void createAppointmentSucceedsEvenIfTelegramFails() {
+    void createAppointmentSucceedsAndPublishesEvent() {
         setupValidAppointmentCreation();
-
-        doThrow(new RuntimeException("Telegram API Error"))
-                .when(telegramNotificationService).sendAppointmentConfirmation(anyLong(), any(), any());
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 mockService.getId(),
@@ -252,10 +239,11 @@ class AppointmentTelegramNotificationTest {
 
         assertDoesNotThrow(() -> bookingService.createAppointment(dto));
         verify(appointmentRepository).save(any(Appointment.class));
+        verify(eventPublisher).publishEvent(any(AppointmentBookedEvent.class));
     }
 
     @Test
-    void createPublicAppointmentSendsTelegramConfirmation() {
+    void createPublicAppointmentPublishesBookedEvent() {
         setupValidAppointmentCreation();
 
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
@@ -279,15 +267,13 @@ class AppointmentTelegramNotificationTest {
 
         bookingService.createAppointmentForProvider(mockProvider, dto);
 
-        verify(telegramNotificationService).sendAppointmentConfirmation(
-                eq(555666777L),
-                any(Appointment.class),
-                anyString()
-        );
+        verify(eventPublisher).publishEvent(org.mockito.ArgumentMatchers.argThat(
+                e -> e instanceof AppointmentBookedEvent &&
+                     Long.valueOf(555666777L).equals(((AppointmentBookedEvent) e).getAppointment().getClientTelegramChatId())));
     }
 
     @Test
-    void cancelAppointmentNotifiesClientViaTelegram() {
+    void cancelAppointmentPublishesEventWhenClientHasTelegramAndNotifyIsTrue() {
         Appointment appointment = new Appointment();
         appointment.setId(10L);
         appointment.setProvider(mockProvider);
@@ -297,17 +283,15 @@ class AppointmentTelegramNotificationTest {
         appointment.setClientTelegramChatId(111222333L);
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(appointment));
-        when(telegramNotificationService.sendCancellationNotice(eq(111222333L), eq(appointment), anyString()))
-                .thenReturn(true);
 
         boolean notified = appointmentService.cancelAppointment(10L, true);
 
         assertTrue(notified);
-        verify(telegramNotificationService).sendCancellationNotice(eq(111222333L), eq(appointment), anyString());
+        verify(eventPublisher).publishEvent(any(AppointmentCancelledByProviderEvent.class));
     }
 
     @Test
-    void cancelAppointmentDoesNotNotifyWhenNotifyClientIsFalse() {
+    void cancelAppointmentDoesNotPublishEventWhenNotifyClientIsFalse() {
         Appointment appointment = new Appointment();
         appointment.setId(10L);
         appointment.setProvider(mockProvider);
@@ -321,11 +305,11 @@ class AppointmentTelegramNotificationTest {
         boolean notified = appointmentService.cancelAppointment(10L, false);
 
         assertFalse(notified);
-        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any(AppointmentCancelledByProviderEvent.class));
     }
 
     @Test
-    void cancelAppointmentDoesNotNotifyWhenNoTelegramChatId() {
+    void cancelAppointmentReturnsFalseWhenNoTelegramChatId() {
         Appointment appointment = new Appointment();
         appointment.setId(10L);
         appointment.setProvider(mockProvider);
@@ -339,34 +323,11 @@ class AppointmentTelegramNotificationTest {
         boolean notified = appointmentService.cancelAppointment(10L, true);
 
         assertFalse(notified);
-        verify(telegramNotificationService, never()).sendCancellationNotice(any(), any(), any());
-    }
-
-    @Test
-    void cancelAppointmentReturnsFalseWhenTelegramFails() {
-        Appointment appointment = new Appointment();
-        appointment.setId(10L);
-        appointment.setProvider(mockProvider);
-        appointment.setDate(futureDate);
-        appointment.setStartTime(LocalTime.of(14, 0));
-        appointment.setCancelled(false);
-        appointment.setClientTelegramChatId(111222333L);
-
-        when(appointmentRepository.findById(10L)).thenReturn(Optional.of(appointment));
-        doThrow(new RuntimeException("Telegram down"))
-                .when(telegramNotificationService).sendCancellationNotice(anyLong(), any(), any());
-
-        boolean notified = appointmentService.cancelAppointment(10L, true);
-
-        assertFalse(notified);
-        // Appointment should still be cancelled
         verify(appointmentRepository).save(any(Appointment.class));
     }
 
     @Test
-    void cancelAppointmentPassesProviderBookingUrl() {
-        mockProvider.setPublicBookingUrl("http://example.com/reservar/test-provider");
-
+    void cancelAppointmentPublishesEventWithCorrectAppointment() {
         Appointment appointment = new Appointment();
         appointment.setId(10L);
         appointment.setProvider(mockProvider);
@@ -376,16 +337,16 @@ class AppointmentTelegramNotificationTest {
         appointment.setClientTelegramChatId(111222333L);
 
         when(appointmentRepository.findById(10L)).thenReturn(Optional.of(appointment));
-        when(telegramNotificationService.sendCancellationNotice(anyLong(), any(), anyString()))
-                .thenReturn(true);
 
         appointmentService.cancelAppointment(10L, true);
 
-        verify(telegramNotificationService).sendCancellationNotice(
-                anyLong(),
-                any(),
-                eq("http://example.com/reservar/test-provider")
+        verify(eventPublisher).publishEvent(
+            org.mockito.ArgumentMatchers.argThat(e ->
+                e instanceof AppointmentCancelledByProviderEvent &&
+                Long.valueOf(111222333L).equals(((AppointmentCancelledByProviderEvent) e).getAppointment().getClientTelegramChatId())
+            )
         );
+        verify(appointmentRepository).save(any(Appointment.class));
     }
 
     private void setupValidAppointmentCreation() {

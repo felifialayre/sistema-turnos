@@ -29,9 +29,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import ar.uba.fi.ingsoft1.product_example.shared.exception.UnauthorizedException;
 import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationFactory;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
@@ -214,12 +214,10 @@ class NotificationServiceTest {
 
     @Test
     void listForCurrentUserThrowsUnauthorizedWhenUserNotFound() {
-        when(currentUserResolver.getCurrentUser()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        when(currentUserResolver.getCurrentUser()).thenThrow(new UnauthorizedException("No autorizado"));
 
         assertThatThrownBy(() -> notificationService.listForCurrentUser(new NotificationSearchDTO(0, 10, Optional.empty())))
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
-                .isEqualTo(HttpStatus.UNAUTHORIZED);
+                .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
@@ -273,12 +271,10 @@ class NotificationServiceTest {
 
     @Test
     void markAllReadThrowsUnauthorizedWhenUserNotFound() {
-        when(currentUserResolver.getCurrentUser()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        when(currentUserResolver.getCurrentUser()).thenThrow(new UnauthorizedException("No autorizado"));
 
         assertThatThrownBy(() -> notificationService.markAllRead())
-                .isInstanceOf(ResponseStatusException.class)
-                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
-                .isEqualTo(HttpStatus.UNAUTHORIZED);
+                .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test

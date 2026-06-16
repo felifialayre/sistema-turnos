@@ -6,13 +6,14 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.profile.dto.ProviderProfileDTO;
 import ar.uba.fi.ingsoft1.product_example.user.profile.dto.ProviderProfileUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.UnauthorizedException;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -59,13 +60,12 @@ class ProviderProfileServiceTest {
 
     @Test
     void getProfile_ThrowsUnauthorizedIfNoPrincipal() {
+        
         when(currentUserResolver.getCurrentUser())
-                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> providerProfileService.getProfile());
-
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+                .thenThrow(new UnauthorizedException());
+        
+        UnauthorizedException ex = assertThrows(UnauthorizedException.class,
+            () -> providerProfileService.getProfile());
     }
 
     @Test

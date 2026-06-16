@@ -9,10 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.context.annotation.Lazy;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
@@ -30,6 +28,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @Service
 @Transactional
@@ -73,10 +72,10 @@ public class SlotAvailabilityService {
     public List<String> getAvailableSlotsForProvider(User provider, Long catalogServiceId, LocalDate date,
             Long employeeId, String excludeHoldToken) {
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado.");
+            throw new ResourceNotFoundException("Service not found.");
         }
 
         return getAvailableSlotsInternal(provider, service, date, employeeId, excludeHoldToken);
@@ -86,10 +85,10 @@ public class SlotAvailabilityService {
         User provider = currentUserResolver.getCurrentUser();
 
         CatalogService service = catalogServiceRepository.findById(catalogServiceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found."));
 
         if (!service.getUser().getId().equals(provider.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo podés consultar tus propios servicios.");
+            throw new ForbiddenException("You can only query your own services.");
         }
 
         return getAvailableSlotsInternal(provider, service, date, employeeId, null);
@@ -112,7 +111,7 @@ public class SlotAvailabilityService {
 
         int duration = service.getDurationMinutes();
 
-        // Filtro de jornada del local: si está cerrado o sin configurar, no hay slots.
+        // Filter local schedule: if it is closed or not configured, there are no slots.
         Optional<LocalScheduleService.TimeWindow> localWindowOpt = localScheduleService.computeLocalWindow(provider, date);
         if (localWindowOpt.isEmpty())
             return List.of();
@@ -121,10 +120,10 @@ public class SlotAvailabilityService {
 
         if (employeeId != null) {
             Employee employee = employeeRepository.findById(employeeId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
+                    .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado."));
 
             if (!employee.getUser().getId().equals(provider.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El empleado no pertenece a tu cuenta.");
+                throw new ForbiddenException("El empleado no pertenece a tu cuenta.");
             }
             if (!Boolean.TRUE.equals(employee.getActive()) || Boolean.TRUE.equals(employee.getDeleted())) {
                 return List.of();

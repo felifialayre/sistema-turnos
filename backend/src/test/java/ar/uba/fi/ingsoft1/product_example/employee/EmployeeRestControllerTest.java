@@ -12,16 +12,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeCreateDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeSearchDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeUpdateDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 import ar.uba.fi.ingsoft1.product_example.shared.PageResponse;
 
@@ -109,7 +108,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void getAbsentEmployeeByIdReturns404() throws Exception {
         when(managementService.getEmployeeEntity(eq(99L), any(User.class)))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .thenThrow(new ResourceNotFoundException("Empleado no encontrado."));
 
         mockMvc.perform(get("/employees/99").contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
@@ -255,7 +254,7 @@ class EmployeeRestControllerTest {
     @WithMockUser(roles = {UserRole.Fields.ADMIN})
     void updateAbsentEmployeeReturns404() throws Exception {
         when(managementService.updateEmployee(any(User.class), eq(99L), any(EmployeeUpdateDTO.class)))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .thenThrow(new ResourceNotFoundException("Empleado no encontrado."));
 
         mockMvc.perform(patch("/employees/99")
                         .content("{\"active\":false}")

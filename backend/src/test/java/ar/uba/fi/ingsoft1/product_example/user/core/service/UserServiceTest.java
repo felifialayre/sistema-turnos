@@ -18,7 +18,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,6 +33,7 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.payment.repository.WalletRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 class UserServiceTest {
 
@@ -101,8 +101,8 @@ class UserServiceTest {
     @Test
     void registrationWithDuplicateEmailThrowsBadRequest() {
         var dto = new UserCreateDTO(USERNAME, PASSWORD, DISPLAY_NAME, null, CATEGORY, UserRole.USER);
-        var ex = assertThrows(ResponseStatusException.class, () -> userService.createUser(dto));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+
+        assertThrows(DuplicateResourceException.class, () -> userService.createUser(dto));
     }
 
     @Test
@@ -159,9 +159,8 @@ class UserServiceTest {
         JwtService jwt = (JwtService) ReflectionTestUtils.getField(userService, "jwtService");
         String token = jwt.createToken(new JwtUserDetails("nuevo@mail.com", UserRole.USER, "Cliente", "Juan"));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> userService.confirmUser(token));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertThrows(DuplicateResourceException.class, () -> userService.confirmUser(token));
+
         verify(userRepository, never()).save(any(User.class));
     }
 }

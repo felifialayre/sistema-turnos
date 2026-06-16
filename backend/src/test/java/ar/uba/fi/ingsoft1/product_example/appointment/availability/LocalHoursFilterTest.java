@@ -31,11 +31,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -48,11 +46,9 @@ import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotifica
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
-/**
- * Tests de integración del filtro de horario del local con AppointmentService.
- * Los tests unitarios del helper en sí viven en {@link LocalScheduleServiceTest}.
- */
 @ExtendWith(MockitoExtension.class)
 class LocalHoursFilterTest {
 
@@ -69,8 +65,6 @@ class LocalHoursFilterTest {
     @Mock private SlotHoldService slotHoldService;
     @Mock private CurrentUserResolver currentUserResolver;
 
-    // LocalScheduleService va como Spy: usa la lógica real, no un mock,
-    // así los tests de acá ejercitan la cascada completa (Appointment → Local).
     @Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @Spy private RefundCalculator refundCalculator = new RefundCalculator();
 
@@ -78,8 +72,6 @@ class LocalHoursFilterTest {
     @InjectMocks private SlotAvailabilityService slotAvailabilityService;
 
     private User provider;
-    // Apuntamos siempre al próximo LUNES/SÁBADO en el futuro: con fechas hardcoded los tests
-    // empezaban a romperse cuando la fecha pasaba (el service rechaza turnos en el pasado con 400).
     private static final LocalDate LUNES =
             LocalDate.now().with(java.time.DayOfWeek.MONDAY).plusWeeks(2);
     private static final LocalDate SABADO = LUNES.plusDays(5);
@@ -101,7 +93,6 @@ class LocalHoursFilterTest {
                 .thenReturn(Optional.of(provider));
         lenient().when(currentUserResolver.getCurrentUser()).thenReturn(provider);
 
-        // Delega en la lógica real de SlotHoldService para mantener semántica de holds activos y filtros.
         lenient().when(slotHoldService.findActiveHolds(any(), any(), any())).thenAnswer(inv -> {
             User pArg = inv.getArgument(0);
             LocalDate dateArg = inv.getArgument(1);
@@ -123,7 +114,7 @@ class LocalHoursFilterTest {
         });
     }
 
-    // ---------- Integración con createAppointmentForProvider ----------
+    // ---------- Integration with createAppointmentForProvider ----------
 
     private AppointmentCreateDTO buildCreateDto(LocalTime startTime) {
         return new AppointmentCreateDTO(
@@ -152,8 +143,8 @@ class LocalHoursFilterTest {
         return svc;
     }
 
-    @Test
-    void createAppointment_fueraDeJornadaLocal_lanza400() {
+        @Test
+        void createAppointment_fueraDeJornadaLocal_lanza400() {
         provider.setDiasAtencion("1");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
 
@@ -162,28 +153,26 @@ class LocalHoursFilterTest {
 
         AppointmentCreateDTO dto = buildCreateDto(LocalTime.of(19, 0));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
                 () -> appointmentService.createAppointmentForProvider(provider, dto, true));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason() != null && ex.getReason().contains("fuera de la jornada"),
-                "esperaba mensaje fuera-jornada, fue: " + ex.getReason());
-    }
+        assertTrue(ex.getMessage() != null && ex.getMessage().contains("fuera de la jornada"),
+                "esperaba mensaje fuera-jornada, fue: " + ex.getMessage());
+        }
 
-    @Test
-    void createAppointment_prestadorSinJornadaConfigurada_lanza400() {
+        @Test
+        void createAppointment_prestadorSinJornadaConfigurada_lanza400() {
         CatalogService svc = buildService();
         lenient().when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(svc));
 
         AppointmentCreateDTO dto = buildCreateDto(LocalTime.of(10, 0));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
                 () -> appointmentService.createAppointmentForProvider(provider, dto, true));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason() != null && ex.getReason().contains("no configuró"),
-                "esperaba mensaje sin-configurar, fue: " + ex.getReason());
-    }
+        assertTrue(ex.getMessage() != null && ex.getMessage().contains("no configuró"),
+                "esperaba mensaje sin-configurar, fue: " + ex.getMessage());
+        }
 
-    // ---------- Integración con getAvailableSlotsForProvider ----------
+    // ---------- Integration with getAvailableSlotsForProvider ----------
 
     private ScheduleConfig buildSchedule(CatalogService svc, int dayOfWeek, LocalTime start, LocalTime end) {
         return new ScheduleConfig(null, svc, dayOfWeek, true, start, end, 60, 0);
@@ -208,7 +197,7 @@ class LocalHoursFilterTest {
 
     @Test
     void getAvailableSlots_diaCerradoEnElLocal_devuelveListaVacia() {
-        provider.setDiasAtencion("1,2,3,4,5"); // sin sábado
+        provider.setDiasAtencion("1,2,3,4,5"); // without sábado
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
 
         CatalogService svc = buildService();

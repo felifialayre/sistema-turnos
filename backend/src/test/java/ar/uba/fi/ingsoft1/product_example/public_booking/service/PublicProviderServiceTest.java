@@ -26,9 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import ar.uba.fi.ingsoft1.product_example.public_booking.dto.PublicProviderDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class PublicProviderServiceTest {
@@ -107,9 +106,7 @@ class PublicProviderServiceTest {
         foreign.setUser(other);
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(foreign));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> publicProviderService.getActiveDays("juan", 10L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> publicProviderService.getActiveDays("juan", 10L));
     }
 
     @Test

@@ -5,6 +5,7 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Component
 public class NotificationFactory {
@@ -16,7 +17,7 @@ public class NotificationFactory {
         n.setBody(body);
         n.setType(type);
         n.setRead(false);
-        n.setCreatedAt(LocalDateTime.now());
+        n.setCreatedAt(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
         n.setActionRequired(false);
         return n;
     }

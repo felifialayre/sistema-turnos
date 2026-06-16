@@ -1,10 +1,11 @@
 import { api } from "@/services/apiClient";
+import type { MockCardCode, PaymentResultStatus } from "@/models/enums";
 
-export type MockCardCode = "APRO" | "OTHE" | "FUND" | "WALLET";
+export type { MockCardCode };
 
 export interface MockPaymentResponse {
   externalId: string;
-  status: "APPROVED" | "REJECTED_INSUFFICIENT_FUNDS" | "REJECTED_OTHER" | "REJECTED_CARD";
+  status: PaymentResultStatus;
   amount: number;
   simulatedCard: MockCardCode;
   walletBalanceAfter: number;
@@ -31,7 +32,13 @@ export const paymentApi = {
     });
   },
 
-  getWallet: async (): Promise<WalletInfo> => api.get(`/payments/mock/wallet`),
+  getWallet: async (payerEmail?: string): Promise<WalletInfo> => {
+    const qs = payerEmail ? `?payerEmail=${encodeURIComponent(payerEmail)}` : "";
+    return api.get(`/payments/mock/wallet${qs}`);
+  },
 
-  topUp: async (amount: number): Promise<WalletInfo> => api.post(`/payments/mock/wallet/topup`, { amount }),
+  topUp: async (amount: number, payerEmail?: string): Promise<WalletInfo> => {
+    const qs = payerEmail ? `?payerEmail=${encodeURIComponent(payerEmail)}` : "";
+    return api.post(`/payments/mock/wallet/topup${qs}`, { amount });
+  },
 };

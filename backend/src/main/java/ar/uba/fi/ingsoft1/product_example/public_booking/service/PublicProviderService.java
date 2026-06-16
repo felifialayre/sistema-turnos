@@ -7,13 +7,15 @@ import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepos
 import ar.uba.fi.ingsoft1.product_example.public_booking.dto.PublicProviderDTO;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Arrays;
 import java.util.List;
@@ -36,7 +38,7 @@ public class PublicProviderService {
         User provider = providerLookupService.findBySlug(slug);
         CatalogService service = catalogServiceRepository.findById(serviceId)
                 .filter(s -> s.getUser().getId().equals(provider.getId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Service not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Servicio no encontrado."));
 
         Set<Integer> localOpenDays = localScheduleService.getOpenDays(provider);
 

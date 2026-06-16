@@ -32,11 +32,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -51,6 +49,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentManualCreationTest {
@@ -77,6 +76,10 @@ public class AppointmentManualCreationTest {
 
     @Mock
     private CurrentUserResolver currentUserResolver;
+    @Mock
+    private ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory paymentStrategyFactory;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
@@ -98,7 +101,6 @@ public class AppointmentManualCreationTest {
         mockProvider = new User();
         mockProvider.setId(1L);
         mockProvider.setUsername("prestador@test.com");
-        // Jornada del local full-week para que estos tests no entren en el control nuevo.
         mockProvider.setDiasAtencion("1,2,3,4,5,6,7");
         mockProvider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
@@ -187,12 +189,10 @@ public class AppointmentManualCreationTest {
                 "Juan Perez", null, null, null, "Nota", null, null, null, null, null
         );
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> {
             appointmentService.createAppointment(dto);
         });
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("email o un teléfono"));
+        assertTrue(exception.getMessage().contains("email o un teléfono"));
     }
 
     @Test
@@ -211,12 +211,10 @@ public class AppointmentManualCreationTest {
                 "Juan Perez", null, "juan@mail.com", null, null, null, null, null, null, null
         );
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        DuplicateResourceException exception = assertThrows(DuplicateResourceException.class, () -> { 
             appointmentService.createAppointment(dto);
         });
-
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("ocupado"));
+        assertTrue(exception.getMessage().contains("ocupado"));
     }
 
     @Test
@@ -235,13 +233,10 @@ public class AppointmentManualCreationTest {
                 10L, 100L, futureDate, validTime, 
                 "Juan Perez", null, "juan@mail.com", null, null, null, null, null, null, null
         );
-
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> { 
             appointmentService.createAppointment(dto);
         });
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("disponibilidad del empleado"));
+        assertTrue(exception.getMessage().contains("disponibilidad del empleado"));
     }
 
     @Test
@@ -255,12 +250,11 @@ public class AppointmentManualCreationTest {
                 "Juan Perez", null, "juan@mail.com", null, null, null, null, null, null, null
         );
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> { 
             appointmentService.createAppointment(dto);
         });
+        assertTrue(exception.getMessage().contains("horario de atención"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("horario de atención"));
         verify(employeeRepository, never()).findById(any());
         verify(appointmentRepository, never()).save(any());
     }
@@ -274,12 +268,10 @@ public class AppointmentManualCreationTest {
                 "Juan Perez", null, "juan@mail.com", null, null, null, null, null, null, null
         );
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> { 
             appointmentService.createAppointment(dto);
         });
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("en el pasado"));
+        assertTrue(exception.getMessage().contains("en el pasado"));
         
         verify(catalogServiceRepository, never()).findById(any());
         verify(appointmentRepository, never()).save(any());

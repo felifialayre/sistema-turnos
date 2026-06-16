@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -111,14 +113,17 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void sendsHttpErrorWhenJwtServiceThrowsResponseStatusException() throws ServletException, IOException {
+    void treatsExpiredTokenAsAnonymousAndContinuesFilterChain() throws ServletException, IOException {
         when(request.getHeader("Authorization")).thenReturn("Bearer expired-token");
         when(jwtService.extractVerifiedUserDetails("expired-token"))
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         filter.doFilterInternal(request, response, filterChain);
 
-        verify(response).sendError(HttpStatus.UNAUTHORIZED.value());
-        verify(filterChain, never()).doFilter(any(), any());
+        // Invalid/expired token is treated as anonymous: the filter continues without sending an error.
+        // AuthorizationFilter returns 401 if the route requires authentication.
+        verify(filterChain).doFilter(request, response);
+        verify(response, never()).sendError(HttpStatus.UNAUTHORIZED.value());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

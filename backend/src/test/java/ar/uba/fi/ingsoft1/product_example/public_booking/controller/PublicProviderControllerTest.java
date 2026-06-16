@@ -13,7 +13,7 @@ import ar.uba.fi.ingsoft1.product_example.public_booking.service.PublicProviderS
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest; // Import restaurado a la versión de tu proyecto
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +28,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,7 +61,7 @@ class PublicProviderControllerTest {
     @Test
     void getProvider_NotFoundReturns404() throws Exception {
         when(publicProviderService.getProviderDetails("noexiste"))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador no encontrado."));
+                .thenThrow(new ResourceNotFoundException("Prestador no encontrado."));
 
         mockMvc.perform(get("/public/providers/{slug}", "noexiste"))
                 .andExpect(status().isNotFound());

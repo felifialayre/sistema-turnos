@@ -5,10 +5,10 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
+import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
-import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
-import ar.uba.fi.ingsoft1.product_example.notification.dto.NotificationDTO;
 
 class NotificationDTOTest {
 
@@ -143,8 +143,8 @@ class NotificationDTOTest {
     void recordEquality() {
         LocalDateTime time = LocalDateTime.of(2026, 5, 26, 10, 0, 0);
 
-        NotificationDTO dto1 = new NotificationDTO("1", "Title", "Body", time, false, "turno", null, false);
-        NotificationDTO dto2 = new NotificationDTO("1", "Title", "Body", time, false, "turno", null, false);
+        NotificationDTO dto1 = new NotificationDTO("1", "Title", "Body", time, false, "turno", null, false, false);
+        NotificationDTO dto2 = new NotificationDTO("1", "Title", "Body", time, false, "turno", null, false, false);
 
         assertThat(dto1).isEqualTo(dto2);
         assertThat(dto1.hashCode()).isEqualTo(dto2.hashCode());
@@ -154,8 +154,8 @@ class NotificationDTOTest {
     void recordInequality() {
         LocalDateTime time = LocalDateTime.of(2026, 5, 26, 10, 0, 0);
 
-        NotificationDTO dto1 = new NotificationDTO("1", "Title", "Body", time, false, "turno", null, false);
-        NotificationDTO dto2 = new NotificationDTO("2", "Title", "Body", time, false, "turno", null, false);
+        NotificationDTO dto1 = new NotificationDTO("1", "Title", "Body", time, false, "turno", null, false, false);
+        NotificationDTO dto2 = new NotificationDTO("2", "Title", "Body", time, false, "turno", null, false, false);
 
         assertThat(dto1).isNotEqualTo(dto2);
     }
@@ -163,7 +163,7 @@ class NotificationDTOTest {
     @Test
     void recordAccessors() {
         LocalDateTime time = LocalDateTime.of(2026, 5, 26, 10, 0, 0);
-        NotificationDTO dto = new NotificationDTO("42", "My Title", "My Body", time, true, "reserva", null, false);
+        NotificationDTO dto = new NotificationDTO("42", "My Title", "My Body", time, true, "reserva", null, false, false);
 
         assertThat(dto.id()).isEqualTo("42");
         assertThat(dto.title()).isEqualTo("My Title");

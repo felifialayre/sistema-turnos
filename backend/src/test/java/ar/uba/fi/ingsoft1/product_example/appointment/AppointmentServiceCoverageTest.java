@@ -29,11 +29,9 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -48,6 +46,8 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentServiceCoverageTest {
@@ -68,6 +68,8 @@ public class AppointmentServiceCoverageTest {
 
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
+    @Mock private ar.uba.fi.ingsoft1.product_example.payment.strategy.PaymentStrategyFactory paymentStrategyFactory;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @org.mockito.Spy private LocalScheduleService localScheduleService = new LocalScheduleService();
     @org.mockito.Spy private RefundCalculator refundCalculator = new RefundCalculator();
@@ -85,7 +87,6 @@ public class AppointmentServiceCoverageTest {
     void setUp() {
         provider = new User("prestador@test.com", "pass", UserRole.ADMIN);
         provider.setId(1L);
-        // Jornada del local full-week para que estos tests no entren en el control nuevo.
         provider.setDiasAtencion("1,2,3,4,5,6,7");
         provider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
@@ -149,10 +150,9 @@ public class AppointmentServiceCoverageTest {
         when(employeeAssignmentService.autoAssignEmployee(any(), any(), any(), any(), any())).thenReturn(null);
         when(employeeAssignmentService.hasActiveEmployees(provider)).thenReturn(true);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
             () -> bookingService.createAppointment(dto));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("ningún empleado disponible"));
+        assertTrue(ex.getMessage().contains("ningún empleado disponible"));
     }
 
     @Test
@@ -166,10 +166,9 @@ public class AppointmentServiceCoverageTest {
         ScheduleConfig sc = new ScheduleConfig(1L, mockService, futureDate.getDayOfWeek().getValue(), true, LocalTime.of(9,0), LocalTime.of(18,0), 30, 0);
         when(scheduleConfigRepository.findByCatalogServiceOrderByDayOfWeekAsc(mockService)).thenReturn(List.of(sc));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, 
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
             () -> bookingService.createAppointment(dto));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("horario de atención"));
+        assertTrue(ex.getMessage().contains("horario de atención"));
     }
 
     @Test

@@ -1,18 +1,19 @@
 package ar.uba.fi.ingsoft1.product_example.appointment.booking;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.SlotAvailabilityService;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,13 +38,13 @@ public class SlotHoldService {
     public SlotHoldDTO createHold(User provider, SlotHoldCreateDTO dto) {
         CatalogService service = catalogServiceRepository.findById(dto.catalogServiceId())
                 .filter(s -> s.getUser().getId().equals(provider.getId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Servicio no encontrado."));
 
         boolean stillAvailable = slotAvailabilityService
                 .getAvailableSlotsForProvider(provider, dto.catalogServiceId(), dto.date(), dto.employeeId())
                 .contains(dto.startTime().toString());
         if (!stillAvailable) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario seleccionado ya no está disponible.");
+            throw new DuplicateResourceException("El horario seleccionado ya no está disponible.");
         }
 
         Employee employee = dto.employeeId() != null
@@ -61,11 +62,10 @@ public class SlotHoldService {
 
     public SlotHoldDTO getActiveHold(String token) {
         SlotHold hold = slotHoldRepository.findByToken(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE,
-                        "La reserva temporal no existe o ya venció."));
+                .orElseThrow(() -> new ResourceGoneException("Tu reserva temporal venció. Elegí otro horario."));
         if (!hold.isActive(LocalDateTime.now())) {
             slotHoldRepository.delete(hold);
-            throw new ResponseStatusException(HttpStatus.GONE, "Tu reserva temporal venció. Elegí otro horario.");
+            throw new ResourceGoneException("Tu reserva temporal venció. Elegí otro horario.");
         }
         return SlotHoldDTO.from(hold);
     }
@@ -82,7 +82,7 @@ public class SlotHoldService {
     private Employee ownedEmployee(User provider, Long employeeId) {
         return employeeRepository.findById(employeeId)
                 .filter(e -> e.getUser().getId().equals(provider.getId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empleado no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado."));
     }
 
     public List<SlotHold> findActiveHolds(User provider, LocalDate date, String excludeHoldToken) {

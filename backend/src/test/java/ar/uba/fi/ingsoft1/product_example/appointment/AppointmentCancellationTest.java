@@ -1,11 +1,4 @@
 package ar.uba.fi.ingsoft1.product_example.appointment;
-import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
-import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
-import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
-import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Optional;
@@ -20,29 +13,32 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.server.ResponseStatusException;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.availability.LocalScheduleService;
+import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.AppointmentCancellationService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationCounterService;
+import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.AppointmentCancelledByProviderEvent;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
+import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
-import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 public class AppointmentCancellationTest {
@@ -57,8 +53,7 @@ public class AppointmentCancellationTest {
     private SlotHoldRepository slotHoldRepository;
 
     @Mock
-    private TelegramNotificationService telegramNotificationService;
-
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private ClientCancellationCounterService cancellationCounterService;
@@ -131,13 +126,11 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(20L)).thenReturn(Optional.of(pastAppointment));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> {
             appointmentService.cancelAppointment(20L, false);
         });
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("cancelar un turno pasado"));
-        
+        assertTrue(exception.getMessage().contains("cancelar un turno pasado"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -152,13 +145,11 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(30L)).thenReturn(Optional.of(cancelledAppointment));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        ResourceInUseException exception = assertThrows(ResourceInUseException.class, () -> {
             appointmentService.cancelAppointment(30L, false);
         });
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("ya está cancelado"));
-        
+        assertTrue(exception.getMessage().contains("ya está cancelado"));
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -173,40 +164,35 @@ public class AppointmentCancellationTest {
 
         when(appointmentRepository.findById(40L)).thenReturn(Optional.of(otherProviderAppointment));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        ForbiddenException exception = assertThrows(ForbiddenException.class, () -> {
             appointmentService.cancelAppointment(40L, false);
         });
 
-        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("cancelar tus propios"));
-        
+        assertTrue(exception.getMessage().contains("cancelar tus propios"));
         verify(appointmentRepository, never()).save(any());
     }
 
     @Test
-    void cancelAndNotifyClientSuccessfully() {
+    void cancelAndNotifyClientPublishesEvent() {
         Appointment appointment = new Appointment();
         appointment.setId(50L);
         appointment.setProvider(mockProvider);
         appointment.setDate(LocalDate.now().plusDays(1));
         appointment.setStartTime(LocalTime.of(10, 0));
         appointment.setCancelled(false);
-
-        appointment.setClientTelegramChatId(123456789L); 
+        appointment.setClientTelegramChatId(123456789L);
 
         when(appointmentRepository.findById(50L)).thenReturn(Optional.of(appointment));
-        when(telegramNotificationService.sendCancellationNotice(eq(123456789L), eq(appointment), any())).thenReturn(true);
 
         boolean notified = appointmentService.cancelAppointment(50L, true);
 
-        // We verified that it was canceled, the message was sent, and the method returned true
         assertTrue(notified);
-        verify(telegramNotificationService).sendCancellationNotice(eq(123456789L), eq(appointment), any());
+        verify(eventPublisher).publishEvent(any(AppointmentCancelledByProviderEvent.class));
         verify(appointmentRepository).save(any(Appointment.class));
     }
 
     @Test
-    void cancelAndNotifyFailsButCancellationSucceeds() {
+    void cancelWithNotifyClientFalseDoesNotPublishEvent() {
         Appointment appointment = new Appointment();
         appointment.setId(60L);
         appointment.setProvider(mockProvider);
@@ -216,16 +202,11 @@ public class AppointmentCancellationTest {
         appointment.setClientTelegramChatId(123456789L);
 
         when(appointmentRepository.findById(60L)).thenReturn(Optional.of(appointment));
-        
-        // We simulate that Telegram goes down or gives an error when sending the message
-        doThrow(new RuntimeException("Telegram API Error"))
-            .when(telegramNotificationService).sendCancellationNotice(anyLong(), any(), any());
 
-        // We execute by passing true to the checkbox
-        boolean notified = appointmentService.cancelAppointment(60L, true);
+        boolean notified = appointmentService.cancelAppointment(60L, false);
 
-        // It must return false (not notified), BUT the save must have been executed anyway
         assertFalse(notified);
+        verify(eventPublisher, never()).publishEvent(any());
         verify(appointmentRepository).save(any(Appointment.class));
     }
 

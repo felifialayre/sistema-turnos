@@ -64,7 +64,6 @@ describe("CancellationPolicyNotice", () => {
     });
     render(<CancellationPolicyNotice appointment={appt} />);
     expect(screen.getByText("Reembolso parcial")).toBeInTheDocument();
-    // El monto reembolsado y el retenido deben aparecer.
     expect(screen.getByText(/7\.000,00/)).toBeInTheDocument();
     expect(screen.getByText(/3\.000,00/)).toBeInTheDocument();
     expect(screen.getByText(/seña/i)).toBeInTheDocument();

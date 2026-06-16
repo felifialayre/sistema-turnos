@@ -16,7 +16,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -30,6 +29,7 @@ import ar.uba.fi.ingsoft1.product_example.employee.service.EmployeeImpactService
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeAssignedServiceDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceAssignmentDTO;
 import ar.uba.fi.ingsoft1.product_example.employee.dto.EmployeeServiceRemovalImpactDTO;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -118,12 +118,11 @@ public class EmployeeServiceAssignmentTest {
 
         EmployeeServiceAssignmentDTO assignmentDto = new EmployeeServiceAssignmentDTO(List.of(200L));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, () -> {
             employeeService.replaceAssignedServices(mockUser, 10L, assignmentDto);
         });
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("Solo se pueden asignar servicios activos"));
+        assertTrue(exception.getMessage().contains("Solo se pueden asignar servicios activos"));
     }
 
     @Test

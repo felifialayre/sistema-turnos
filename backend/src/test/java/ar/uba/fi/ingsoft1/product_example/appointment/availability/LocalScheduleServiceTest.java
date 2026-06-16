@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-
+import ar.uba.fi.ingsoft1.product_example.shared.exception.InvalidDomainException;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 
 class LocalScheduleServiceTest {
@@ -80,29 +80,28 @@ class LocalScheduleServiceTest {
 
     @Test
     void validate_localSinConfigurar_lanza400ConMensajeEspecifico() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
                 () -> service.validateSlotWithinLocalHours(provider, LUNES, LocalTime.of(10, 0), 60));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason() != null && ex.getReason().contains("no configuró"),
-                "esperaba mensaje de sin-configurar, fue: " + ex.getReason());
+        assertTrue(ex.getMessage() != null && ex.getMessage().contains("no configuró"),
+                "esperaba mensaje de sin-configurar, fue: " + ex.getMessage());
     }
 
     @Test
     void validate_diaCerrado_lanza400ConMensajeFueraDeJornada() {
         provider.setDiasAtencion("1,2,3,4,5");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        InvalidDomainException ex = assertThrows(InvalidDomainException.class,
                 () -> service.validateSlotWithinLocalHours(provider, SABADO, LocalTime.of(10, 0), 60));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason() != null && ex.getReason().contains("fuera de la jornada"),
-                "esperaba mensaje fuera-jornada, fue: " + ex.getReason());
+        assertTrue(ex.getMessage() != null && ex.getMessage().contains("fuera de la jornada"),
+                "esperaba mensaje fuera-jornada, fue: " + ex.getMessage());
     }
 
     @Test
-    void validate_slotDentroDeVentana_noLanza() {
+    void validate_slotTerminaPasadoElCierre_lanza400() {
         provider.setDiasAtencion("1");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
-        assertDoesNotThrow(() -> service.validateSlotWithinLocalHours(provider, LUNES, LocalTime.of(10, 0), 60));
+        assertThrows(InvalidDomainException.class,
+                () -> service.validateSlotWithinLocalHours(provider, LUNES, LocalTime.of(17, 30), 60));
     }
 
     @Test
@@ -110,15 +109,6 @@ class LocalScheduleServiceTest {
         provider.setDiasAtencion("1");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
         assertDoesNotThrow(() -> service.validateSlotWithinLocalHours(provider, LUNES, LocalTime.of(17, 0), 60));
-    }
-
-    @Test
-    void validate_slotTerminaPasadoElCierre_lanza400() {
-        provider.setDiasAtencion("1");
-        provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.validateSlotWithinLocalHours(provider, LUNES, LocalTime.of(17, 30), 60));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
     // ---------- getOpenDays + hasAnyHoursConfigured ----------
@@ -143,7 +133,6 @@ class LocalScheduleServiceTest {
     void getOpenDays_diaListadoSinPerDiaNiGeneral_seExcluye() {
         provider.setDiasAtencion("1,2");
         provider.setHorariosPorDia("{\"1\":\"09:00-18:00\"}");
-        // El 2 está listado pero no tiene per-día ni general -> excluido.
         assertEquals(Set.of(1), service.getOpenDays(provider));
         assertTrue(service.hasAnyHoursConfigured(provider));
     }

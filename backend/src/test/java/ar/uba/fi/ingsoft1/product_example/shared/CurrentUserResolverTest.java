@@ -13,7 +13,6 @@ import org.mockito.Mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,6 +22,8 @@ import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.UnauthorizedException;
+
 
 @ExtendWith(MockitoExtension.class)
 class CurrentUserResolverTest {
@@ -67,17 +68,14 @@ class CurrentUserResolverTest {
         setPrincipal(new JwtUserDetails("desconocido@test.com", UserRole.ADMIN, "X", "X"));
         lenient().when(userRepository.findByUsername("desconocido@test.com")).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> resolver.getCurrentUser());
+        assertThrows(UnauthorizedException.class, () -> resolver.getCurrentUser());
 
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 
     @Test
     void getThrowsWhenNoAuthenticationInContext() {
         SecurityContextHolder.clearContext();
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> resolver.getCurrentUser());
-
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        assertThrows(UnauthorizedException.class, () -> resolver.getCurrentUser());
     }
 }

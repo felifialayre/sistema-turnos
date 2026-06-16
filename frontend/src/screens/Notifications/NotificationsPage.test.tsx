@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import NotificationsPage from "./NotificationsPage";
 
-vi.mock("@/services/dataApi", () => ({
+vi.mock("@/services/notificationsApi", () => ({
   notificationsApi: {
     list: vi.fn(),
     markAllRead: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock("@/services/appointmentsApi", () => ({
 
 import { appointmentsApi } from "@/services/appointmentsApi";
 import { ApiError } from "@/services/apiClient";
-import { notificationsApi } from "@/services/dataApi";
+import { notificationsApi } from "@/services/notificationsApi";
 
 const mockList = notificationsApi.list as ReturnType<typeof vi.fn>;
 const mockMarkAllRead = notificationsApi.markAllRead as ReturnType<typeof vi.fn>;

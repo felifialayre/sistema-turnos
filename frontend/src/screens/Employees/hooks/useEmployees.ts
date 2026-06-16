@@ -106,7 +106,7 @@ export function useEmployees(page: number, pageSize: number) {
 
   const requestToggle = async (employee: Employee) => {
     if (!employee.active) {
-      // Si está inactivo, lo activamos directamente
+      // If it's inactive, we'll activate it directly.
       setError(null);
       setLoading(true);
       try {
@@ -120,7 +120,7 @@ export function useEmployees(page: number, pageSize: number) {
       return;
     }
 
-    // Si está activo, revisamos el impacto de desactivarlo
+    // If it's active, we'll check the impact of deactivating it
     setToggleTarget(employee);
     setCheckingToggle(true);
     setError(null);

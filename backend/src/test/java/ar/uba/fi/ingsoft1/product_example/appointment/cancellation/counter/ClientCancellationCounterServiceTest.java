@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,7 +40,7 @@ class ClientCancellationCounterServiceTest {
         when(counterRepository.findByProviderAndClientEmail(provider, "juan@test.com"))
                 .thenReturn(Optional.empty());
 
-        service.increment(provider, "juan@test.com", "CLIENT");
+        service.increment(provider, "juan@test.com", CancellationActor.CLIENT);
 
         ArgumentCaptor<ClientCancellationCounter> captor =
                 ArgumentCaptor.forClass(ClientCancellationCounter.class);
@@ -58,7 +59,7 @@ class ClientCancellationCounterServiceTest {
         when(counterRepository.findByProviderAndClientEmail(provider, "juan@test.com"))
                 .thenReturn(Optional.of(existing));
 
-        service.increment(provider, "juan@test.com", "CLIENT");
+        service.increment(provider, "juan@test.com", CancellationActor.CLIENT);
 
         assertEquals(4, existing.getByClient());
         assertEquals(1, existing.getByProvider());
@@ -73,7 +74,7 @@ class ClientCancellationCounterServiceTest {
         when(counterRepository.findByProviderAndClientEmail(provider, "juan@test.com"))
                 .thenReturn(Optional.of(existing));
 
-        service.increment(provider, "juan@test.com", "PROVIDER");
+        service.increment(provider, "juan@test.com", CancellationActor.PROVIDER);
 
         assertEquals(2, existing.getByClient());
         assertEquals(3, existing.getByProvider());
@@ -81,7 +82,7 @@ class ClientCancellationCounterServiceTest {
 
     @Test
     void increment_nullEmail_isNoOp() {
-        service.increment(provider, null, "CLIENT");
+        service.increment(provider, null, CancellationActor.CLIENT);
 
         verify(counterRepository, never()).findByProviderAndClientEmail(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -90,7 +91,7 @@ class ClientCancellationCounterServiceTest {
 
     @Test
     void increment_blankEmail_isNoOp() {
-        service.increment(provider, "   ", "CLIENT");
+        service.increment(provider, "   ", CancellationActor.CLIENT);
 
         verify(counterRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
@@ -100,7 +101,7 @@ class ClientCancellationCounterServiceTest {
         when(counterRepository.findByProviderAndClientEmail(provider, "juan@test.com"))
                 .thenReturn(Optional.empty());
 
-        service.increment(provider, "  JUAN@TEST.COM  ", "CLIENT");
+        service.increment(provider, "  JUAN@TEST.COM  ", CancellationActor.CLIENT);
 
         verify(counterRepository).findByProviderAndClientEmail(provider, "juan@test.com");
         ArgumentCaptor<ClientCancellationCounter> captor =
@@ -111,13 +112,11 @@ class ClientCancellationCounterServiceTest {
 
     @Test
     void increment_unknownCancelledBy_treatedAsProvider() {
-        // El service incrementa byClient solo cuando es "CLIENT"; cualquier otro valor
-        // (incluido SYSTEM o un valor inesperado) cae en byProvider.
         ClientCancellationCounter existing = new ClientCancellationCounter(provider, "juan@test.com");
         when(counterRepository.findByProviderAndClientEmail(provider, "juan@test.com"))
                 .thenReturn(Optional.of(existing));
 
-        service.increment(provider, "juan@test.com", "SYSTEM");
+        service.increment(provider, "juan@test.com", CancellationActor.SYSTEM);
 
         assertEquals(0, existing.getByClient());
         assertEquals(1, existing.getByProvider());

@@ -1,5 +1,6 @@
 package ar.uba.fi.ingsoft1.product_example.client.controller;
 
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.ClientCancellationHistoryDTO;
 import ar.uba.fi.ingsoft1.product_example.client.dto.ClientSummaryDTO;
@@ -44,7 +45,7 @@ class ClientControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Configuramos MockMvc de forma "standalone" sin requerir autoconfiguración de Spring Boot
+        // We configured MockMvc in a "standalone" manner without requiring Spring Boot autoconfiguration
         mockMvc = MockMvcBuilders.standaloneSetup(clientController).build();
     }
 
@@ -100,7 +101,7 @@ class ClientControllerTest {
                 LocalTime.of(10, 0),
                 LocalTime.of(10, 30),
                 "Corte",
-                "CLIENT",
+                CancellationActor.CLIENT,
                 "Se me complicó",
                 LocalDateTime.of(2026, 5, 19, 18, 0));
                 

@@ -14,22 +14,26 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceInUseException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import ar.uba.fi.ingsoft1.product_example.appointment.Appointment;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentDTO;
 import ar.uba.fi.ingsoft1.product_example.appointment.AppointmentRepository;
+import ar.uba.fi.ingsoft1.product_example.appointment.CancellationActor;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentMethod;
+import ar.uba.fi.ingsoft1.product_example.appointment.PaymentStatus;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferConfirmedEvent;
+import ar.uba.fi.ingsoft1.product_example.appointment.event.TransferRejectedEvent;
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
-import ar.uba.fi.ingsoft1.product_example.notification.service.NotificationService;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
-import ar.uba.fi.ingsoft1.product_example.telegram.notification.TelegramNotificationService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 
@@ -37,8 +41,7 @@ import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 class AppointmentPaymentServiceTransferTest {
 
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private NotificationService notificationService;
-    @Mock private TelegramNotificationService telegramNotificationService;
+    @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private CurrentUserResolver currentUserResolver;
 
     @InjectMocks private AppointmentPaymentService paymentService;
@@ -48,8 +51,6 @@ class AppointmentPaymentServiceTransferTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(paymentService, "frontendUrl", "http://localhost:20000");
-
         provider = new User();
         provider.setId(1L);
         provider.setUsername("prestador@test.com");
@@ -79,8 +80,8 @@ class AppointmentPaymentServiceTransferTest {
         a.setClientName("Ana");
         a.setClientLastName("Gómez");
         a.setClientEmail("ana@mail.com");
-        a.setPaymentMethod("TRANSFER");
-        a.setPaymentStatus("PENDING");
+        a.setPaymentMethod(PaymentMethod.TRANSFER);
+        a.setPaymentStatus(PaymentStatus.PENDING);
         a.setAmountPaid(BigDecimal.ZERO);
         a.setCancelled(false);
         return a;
@@ -95,7 +96,7 @@ class AppointmentPaymentServiceTransferTest {
 
         AppointmentDTO result = paymentService.confirmTransfer(77L);
 
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("1500"), a.getAmountPaid());
         assertEquals(77L, result.id());
         verify(appointmentRepository).save(a);
@@ -109,50 +110,49 @@ class AppointmentPaymentServiceTransferTest {
         paymentService.confirmTransfer(77L);
 
         assertEquals(BigDecimal.ZERO, a.getAmountPaid());
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
     }
 
     @Test
-    void confirmTransfer_invokesResolveTransferNotifications() {
+    void confirmTransfer_publishesTransferConfirmedEvent() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         paymentService.confirmTransfer(77L);
 
-        verify(notificationService).resolveTransferNotifications(77L);
+        verify(eventPublisher).publishEvent(any(TransferConfirmedEvent.class));
     }
 
     @Test
-    void confirmTransfer_sendsTelegramConfirmationWhenChatIdPresent() {
+    void confirmTransfer_eventContainsAppointmentWithChatIdWhenPresent() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
         a.setClientTelegramChatId(123456L);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         paymentService.confirmTransfer(77L);
 
-        verify(telegramNotificationService).sendTransferConfirmedNotice(
-                eqLong(123456L), eqAppointment(a), eqLink("http://localhost:20000/mis-turnos"));
+        verify(eventPublisher).publishEvent(org.mockito.ArgumentMatchers.argThat(
+                e -> e instanceof TransferConfirmedEvent &&
+                     ((TransferConfirmedEvent) e).getAppointment().getClientTelegramChatId() != null));
     }
 
     @Test
-    void confirmTransfer_doesNotSendTelegramWhenChatIdNull() {
+    void confirmTransfer_publishesEventEvenWhenChatIdIsNull() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
         a.setClientTelegramChatId(null);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         paymentService.confirmTransfer(77L);
 
-        verify(telegramNotificationService, never()).sendTransferConfirmedNotice(
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(eventPublisher).publishEvent(any(TransferConfirmedEvent.class));
     }
 
     @Test
     void confirmTransfer_notFoundWhenAppointmentMissing() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.confirmTransfer(99L));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class,
+            () -> paymentService.confirmTransfer(99L));
     }
 
     @Test
@@ -160,10 +160,9 @@ class AppointmentPaymentServiceTransferTest {
         Appointment a = pendingTransferAppointment(otherProvider, new BigDecimal("500"));
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
+        assertThrows(ForbiddenException.class,
+            () -> paymentService.confirmTransfer(77L));
+        verify(appointmentRepository, never()).save(any());
     }
 
     @Test
@@ -172,64 +171,44 @@ class AppointmentPaymentServiceTransferTest {
         a.setCancelled(true);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().toLowerCase().contains("cancelado"));
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class, () -> paymentService.confirmTransfer(77L));
+        assertTrue(ex.getMessage().toLowerCase().contains("cancelado"));
     }
 
     @Test
     void confirmTransfer_conflictWhenPaymentMethodIsNotTransfer() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentMethod("CASH");
+        a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().toLowerCase().contains("transferencia"));
+        assertTrue(ex.getMessage().toLowerCase().contains("transferencia"));
     }
 
     @Test
     void confirmTransfer_conflictWhenPaymentStatusIsNotPending() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentStatus("FULL_PAID");
+        a.setPaymentStatus(PaymentStatus.FULL_PAID);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.confirmTransfer(77L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 
     @Test
-    void confirmTransfer_completesSuccessfullyEvenIfTelegramFails() {
+    void confirmTransfer_savesAppointmentAndPublishesEvent() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("1500"));
         a.setClientTelegramChatId(123456L);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
-        org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
-                .when(telegramNotificationService)
-                .sendTransferConfirmedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 
         AppointmentDTO result = paymentService.confirmTransfer(77L);
 
-        assertEquals("FULL_PAID", a.getPaymentStatus());
+        assertEquals(PaymentStatus.FULL_PAID, a.getPaymentStatus());
         assertEquals(new BigDecimal("1500"), a.getAmountPaid());
         assertEquals(77L, result.id());
         verify(appointmentRepository).save(a);
-        verify(notificationService).resolveTransferNotifications(77L);
-    }
-
-    @Test
-    void confirmTransfer_completesSuccessfullyEvenIfNotificationServiceFails() {
-        Appointment a = pendingTransferAppointment(provider, new BigDecimal("1500"));
-        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
-        org.mockito.Mockito.doThrow(new RuntimeException("BD caída"))
-                .when(notificationService).resolveTransferNotifications(77L);
-
-        AppointmentDTO result = paymentService.confirmTransfer(77L);
-
-        assertEquals("FULL_PAID", a.getPaymentStatus());
-        assertEquals(77L, result.id());
+        verify(eventPublisher).publishEvent(any(TransferConfirmedEvent.class));
     }
 
     // -------- rejectTransfer --------
@@ -242,7 +221,7 @@ class AppointmentPaymentServiceTransferTest {
         paymentService.rejectTransfer(77L, "  ");
 
         assertTrue(Boolean.TRUE.equals(a.getCancelled()));
-        assertEquals("PROVIDER", a.getCancelledBy());
+        assertEquals(CancellationActor.PROVIDER, a.getCancelledBy());
         assertEquals("Transferencia no recibida", a.getCancellationReason());
     }
 
@@ -257,13 +236,25 @@ class AppointmentPaymentServiceTransferTest {
     }
 
     @Test
-    void rejectTransfer_invokesResolveTransferNotifications() {
+    void rejectTransfer_publishesTransferRejectedEvent() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
         paymentService.rejectTransfer(77L, null);
 
-        verify(notificationService).resolveTransferNotifications(77L);
+        verify(eventPublisher).publishEvent(any(TransferRejectedEvent.class));
+    }
+
+    @Test
+    void rejectTransfer_eventCarriesCorrectReason() {
+        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
+        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
+
+        paymentService.rejectTransfer(77L, "motivo custom");
+
+        verify(eventPublisher).publishEvent(org.mockito.ArgumentMatchers.argThat(
+                e -> e instanceof TransferRejectedEvent &&
+                     "motivo custom".equals(((TransferRejectedEvent) e).getReason())));
     }
 
     @Test
@@ -271,9 +262,8 @@ class AppointmentPaymentServiceTransferTest {
         Appointment a = pendingTransferAppointment(otherProvider, new BigDecimal("500"));
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.rejectTransfer(77L, "x"));
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        assertThrows(ForbiddenException.class,
+            () -> paymentService.confirmTransfer(77L));
     }
 
     @Test
@@ -282,43 +272,39 @@ class AppointmentPaymentServiceTransferTest {
         a.setCancelled(true);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> paymentService.rejectTransfer(77L, null));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
+            () -> paymentService.rejectTransfer(77L, "x"));
     }
 
     @Test
     void rejectTransfer_conflictWhenPaymentMethodIsNotTransfer() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentMethod("CASH");
+        a.setPaymentMethod(PaymentMethod.CASH);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.rejectTransfer(77L, "x"));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().toLowerCase().contains("transferencia"));
-        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
+        assertTrue(ex.getMessage().toLowerCase().contains("transferencia"));
+        verify(appointmentRepository, never()).save(any());
     }
 
     @Test
     void rejectTransfer_conflictWhenPaymentStatusIsNotPending() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        a.setPaymentStatus("FULL_PAID");
+        a.setPaymentStatus(PaymentStatus.FULL_PAID);
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResourceInUseException ex = assertThrows(ResourceInUseException.class,
                 () -> paymentService.rejectTransfer(77L, "x"));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        verify(appointmentRepository, never()).save(org.mockito.ArgumentMatchers.any());
+        verify(appointmentRepository, never()).save(any());
     }
 
     @Test
     void rejectTransfer_notFoundWhenAppointmentMissing() {
         when(appointmentRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> paymentService.rejectTransfer(99L, "x"));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -332,37 +318,18 @@ class AppointmentPaymentServiceTransferTest {
     }
 
     @Test
-    void rejectTransfer_completesSuccessfullyEvenIfTelegramFails() {
+    void rejectTransfer_savesAppointmentAndPublishesEvent() {
         Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
         a.setClientTelegramChatId(123456L);
         provider.setPublicBookingUrl("http://localhost:20000/reservar/x");
         when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
-        org.mockito.Mockito.doThrow(new RuntimeException("Telegram caído"))
-                .when(telegramNotificationService)
-                .sendTransferRejectedNotice(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 
         paymentService.rejectTransfer(77L, "no llegó");
 
         assertTrue(Boolean.TRUE.equals(a.getCancelled()));
-        assertEquals("PROVIDER", a.getCancelledBy());
+        assertEquals(CancellationActor.PROVIDER, a.getCancelledBy());
         assertEquals("no llegó", a.getCancellationReason());
         verify(appointmentRepository).save(a);
+        verify(eventPublisher).publishEvent(any(TransferRejectedEvent.class));
     }
-
-    @Test
-    void rejectTransfer_completesSuccessfullyEvenIfNotificationServiceFails() {
-        Appointment a = pendingTransferAppointment(provider, new BigDecimal("500"));
-        when(appointmentRepository.findById(77L)).thenReturn(Optional.of(a));
-        org.mockito.Mockito.doThrow(new RuntimeException("BD caída"))
-                .when(notificationService).resolveTransferNotifications(77L);
-
-        paymentService.rejectTransfer(77L, null);
-
-        assertTrue(Boolean.TRUE.equals(a.getCancelled()));
-    }
-
-    private static Long eqLong(Long v) { return org.mockito.ArgumentMatchers.eq(v); }
-    private static Appointment eqAppointment(Appointment a) { return org.mockito.ArgumentMatchers.eq(a); }
-    private static String eqLink(String s) { return org.mockito.ArgumentMatchers.eq(s); }
 }

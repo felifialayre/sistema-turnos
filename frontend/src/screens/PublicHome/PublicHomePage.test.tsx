@@ -77,7 +77,7 @@ describe("PublicHomePage — filtro de horario del local", () => {
 
     expect(screen.queryByText(/no configuró/i)).not.toBeInTheDocument();
 
-    // Cuando bookingReady=true se renderiza un <Link>, no un <button> deshabilitado.
+    // When bookingReady=true, a <Link> is rendered, not a disabled <button>.
     const link = screen.getByRole("link", { name: /reservar/i });
     expect(link).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /reservar/i })).not.toBeInTheDocument();

@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ClientsPage from "./ClientsPage";
 
-vi.mock("@/services/dataApi", () => ({
+vi.mock("@/services/clientsApi", () => ({
   clientsApi: {
     list: vi.fn(),
     cancellations: vi.fn(),
   },
 }));
 
-import { clientsApi } from "@/services/dataApi";
+import { clientsApi } from "@/services/clientsApi";
 
 const mockList = clientsApi.list as ReturnType<typeof vi.fn>;
 const mockCancellations = clientsApi.cancellations as ReturnType<typeof vi.fn>;

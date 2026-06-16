@@ -5,9 +5,9 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
+import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
-import ar.uba.fi.ingsoft1.product_example.notification.entity.Notification;
 
 class NotificationTest {
 
@@ -30,7 +30,7 @@ class NotificationTest {
         LocalDateTime createdAt = LocalDateTime.of(2026, 5, 26, 14, 30, 0);
 
         Notification notification = new Notification(
-                1L, provider, "Title", "Body", "turno", true, createdAt, null, false
+                1L, provider, "Title", "Body", "turno", true, createdAt, null, false, false
         );
 
         assertThat(notification.getId()).isEqualTo(1L);
@@ -138,8 +138,8 @@ class NotificationTest {
         User provider = createProvider();
         LocalDateTime time = LocalDateTime.of(2026, 5, 26, 10, 0, 0);
 
-        Notification n1 = new Notification(1L, provider, "Title", "Body", "turno", false, time, null, false);
-        Notification n2 = new Notification(1L, provider, "Title", "Body", "turno", false, time, null, false);
+        Notification n1 = new Notification(1L, provider, "Title", "Body", "turno", false, time, null, false, false);
+        Notification n2 = new Notification(1L, provider, "Title", "Body", "turno", false, time, null, false, false);
 
         assertThat(n1).isEqualTo(n2);
         assertThat(n1.hashCode()).isEqualTo(n2.hashCode());
@@ -150,8 +150,8 @@ class NotificationTest {
         User provider = createProvider();
         LocalDateTime time = LocalDateTime.now();
 
-        Notification n1 = new Notification(1L, provider, "Title", "Body", "turno", false, time, null, false);
-        Notification n2 = new Notification(2L, provider, "Title", "Body", "turno", false, time, null, false);
+        Notification n1 = new Notification(1L, provider, "Title", "Body", "turno", false, time, null, false, false);
+        Notification n2 = new Notification(2L, provider, "Title", "Body", "turno", false, time, null, false, false);
 
         assertThat(n1).isNotEqualTo(n2);
     }

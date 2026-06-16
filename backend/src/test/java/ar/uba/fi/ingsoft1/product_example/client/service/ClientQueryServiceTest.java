@@ -28,8 +28,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.UnauthorizedException;
 
 @ExtendWith(MockitoExtension.class)
 public class ClientQueryServiceTest {
@@ -244,10 +243,9 @@ public class ClientQueryServiceTest {
 
     @Test
     void userNotFoundInRepositoryReturns401() {
-        when(currentUserResolver.getCurrentUser()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        when(currentUserResolver.getCurrentUser()).thenThrow(new UnauthorizedException());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(UnauthorizedException.class, 
                 () -> clientQueryService.getClients(new ClientSearchDTO(0, 1000, Optional.empty())));
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 }

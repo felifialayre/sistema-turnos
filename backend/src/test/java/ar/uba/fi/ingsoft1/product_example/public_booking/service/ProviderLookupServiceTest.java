@@ -11,12 +11,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class ProviderLookupServiceTest {
@@ -38,8 +37,6 @@ class ProviderLookupServiceTest {
     void findBySlug_noMatch_throws404() {
         when(userRepository.findBySlug(UserRole.ADMIN, "fantasma")).thenReturn(List.of());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> providerLookupService.findBySlug("fantasma"));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> providerLookupService.findBySlug("fantasma"));
     }
 }

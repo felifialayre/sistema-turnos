@@ -23,15 +23,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class SlotHoldServiceTest {
@@ -120,10 +119,9 @@ class SlotHoldServiceTest {
         when(slotAvailabilityService.getAvailableSlotsForProvider(provider, 10L, date, null))
                 .thenReturn(List.of("11:00"));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(DuplicateResourceException.class, 
                 () -> slotHoldService.createHold(provider, dto));
 
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(slotHoldRepository, never()).save(any());
     }
 
@@ -144,10 +142,9 @@ class SlotHoldServiceTest {
         hold.setExpiresAt(LocalDateTime.now().minusMinutes(1));
         when(slotHoldRepository.findByToken("tok")).thenReturn(Optional.of(hold));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceGoneException.class, 
                 () -> slotHoldService.getActiveHold("tok"));
 
-        assertEquals(HttpStatus.GONE, ex.getStatusCode());
         verify(slotHoldRepository).delete(hold);
     }
 
@@ -173,9 +170,8 @@ class SlotHoldServiceTest {
         SlotHoldCreateDTO dto = new SlotHoldCreateDTO(10L, null, date, LocalTime.of(10, 0));
         when(catalogServiceRepository.findById(10L)).thenReturn(Optional.of(service));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceNotFoundException.class,  
                 () -> slotHoldService.createHold(provider, dto));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -190,18 +186,15 @@ class SlotHoldServiceTest {
                 .thenReturn(List.of("09:00"));
         when(employeeRepository.findById(100L)).thenReturn(Optional.of(foreignEmployee));
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> slotHoldService.createHold(provider, dto));
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertThrows(ResourceNotFoundException.class, () -> slotHoldService.createHold(provider, dto));
     }
 
     @Test
     void getActiveHold_tokenDoesNotExistReturns410() {
         when(slotHoldRepository.findByToken("missing")).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceGoneException.class, 
                 () -> slotHoldService.getActiveHold("missing"));
-        assertEquals(HttpStatus.GONE, ex.getStatusCode());
     }
 
     @Test

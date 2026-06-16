@@ -3,20 +3,22 @@ package ar.uba.fi.ingsoft1.product_example.payment.controller;
 import java.math.BigDecimal;
 import java.util.Map;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 import ar.uba.fi.ingsoft1.product_example.config.security.JwtUserDetails;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentRequestDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.MockPaymentResponseDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.dto.WalletDTO;
 import ar.uba.fi.ingsoft1.product_example.payment.service.PaymentService;
 import ar.uba.fi.ingsoft1.product_example.payment.service.WalletService;
+
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -32,29 +34,29 @@ public class PaymentController {
     public ResponseEntity<MockPaymentResponseDTO> charge(@Valid @RequestBody MockPaymentRequestDTO body,
                                                          @RequestParam(required = false) String payerEmail) {
         String email = payerEmail != null && !payerEmail.isBlank() ? payerEmail : currentEmailOrNull();
-        if (email == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta payerEmail.");
+        if (email == null) throw new InvalidDomainException("Falta payerEmail.");
         return ResponseEntity.ok(paymentService.processPayment(email, body));
     }
 
     @GetMapping("/wallet")
-    public WalletDTO myWallet() {
-        String email = currentEmail();
-        return WalletDTO.from(walletService.getOrCreateWallet(email));
+    public WalletDTO myWallet(@RequestParam(required = false) String payerEmail) {
+        return WalletDTO.from(walletService.getOrCreateWallet(resolveEmail(payerEmail)));
     }
 
     @PostMapping("/wallet/topup")
-    public WalletDTO topUp(@RequestBody Map<String, BigDecimal> body) {
+    public WalletDTO topUp(@RequestBody Map<String, BigDecimal> body,
+                           @RequestParam(required = false) String payerEmail) {
         BigDecimal amount = body.get("amount");
         if (amount == null || amount.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "amount > 0 requerido.");
+            throw new InvalidDomainException("amount > 0 requerido.");
         }
-        return WalletDTO.from(walletService.topUp(currentEmail(), amount));
+        return WalletDTO.from(walletService.topUp(resolveEmail(payerEmail), amount));
     }
 
-    private String currentEmail() {
-        String e = currentEmailOrNull();
-        if (e == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        return e;
+    private String resolveEmail(String payerEmail) {
+        String email = payerEmail != null && !payerEmail.isBlank() ? payerEmail : currentEmailOrNull();
+        if (email == null) throw new InvalidDomainException("Falta payerEmail.");
+        return email;
     }
 
     private String currentEmailOrNull() {

@@ -8,6 +8,7 @@ import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHold;
 import ar.uba.fi.ingsoft1.product_example.appointment.booking.SlotHoldRepository;
 import ar.uba.fi.ingsoft1.product_example.appointment.cancellation.counter.RefundCalculator;
 import ar.uba.fi.ingsoft1.product_example.shared.CurrentUserResolver;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -29,8 +30,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
@@ -43,6 +42,7 @@ import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfig;
 import ar.uba.fi.ingsoft1.product_example.schedule.ScheduleConfigRepository;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.repository.UserRepository;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentServiceHoldTest {
@@ -57,6 +57,7 @@ class AppointmentServiceHoldTest {
     @Mock private SlotHoldRepository slotHoldRepository;
     @Mock private EmployeeAssignmentService employeeAssignmentService;
     @Mock private CurrentUserResolver currentUserResolver;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private AppointmentBookingService appointmentService;
 
@@ -72,15 +73,14 @@ class AppointmentServiceHoldTest {
                 appointmentRepository, blockRepository,
                 catalogServiceRepository, scheduleConfigRepository,
                 employeeRepository, availabilityRepository, slotHoldRepository,
-                new LocalScheduleService(), null, null, employeeAssignmentService,
-                currentUserResolver);
+                new LocalScheduleService(), employeeAssignmentService,
+                currentUserResolver, null, eventPublisher);
 
         date = LocalDate.now().plusDays(3);
         dayOfWeek = date.getDayOfWeek().getValue();
 
         provider = new User();
         provider.setId(1L);
-        // Jornada del local full-week para que estos tests no entren en el control nuevo.
         provider.setDiasAtencion("1,2,3,4,5,6,7");
         provider.setHorariosPorDia(
                 "{\"1\":\"00:00-23:59\",\"2\":\"00:00-23:59\",\"3\":\"00:00-23:59\","
@@ -144,10 +144,10 @@ class AppointmentServiceHoldTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+
+        ResourceGoneException ex = assertThrows(ResourceGoneException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
 
-        assertEquals(HttpStatus.GONE, ex.getStatusCode());
         verify(slotHoldRepository).delete(expired);
         verify(appointmentRepository, never()).save(any());
     }
@@ -159,10 +159,9 @@ class AppointmentServiceHoldTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(ResourceGoneException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "missing"));
 
-        assertEquals(HttpStatus.GONE, ex.getStatusCode());
         verify(appointmentRepository, never()).save(any());
     }
 
@@ -174,10 +173,9 @@ class AppointmentServiceHoldTest {
         AppointmentCreateDTO dto = new AppointmentCreateDTO(
                 10L, 100L, date, LocalTime.of(10, 0), "Ana", null, "ana@mail.com", null, null, null, null, null, null, null);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        assertThrows(InvalidDomainException.class,
                 () -> appointmentService.createPublicAppointment(provider, dto, "tok"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(slotHoldRepository, never()).delete(any());
         verify(appointmentRepository, never()).save(any());
     }

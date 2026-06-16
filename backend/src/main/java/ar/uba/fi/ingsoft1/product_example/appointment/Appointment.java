@@ -10,6 +10,8 @@ import ar.uba.fi.ingsoft1.product_example.employee.entity.Employee;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -79,26 +81,32 @@ public class Appointment {
     @Column
     private LocalDateTime cancelledAt;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String cancelledBy;
+    private CancellationActor cancelledBy;
 
     @Column
     private Long clientTelegramChatId;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private String paymentStatus = "NONE";
+    private PaymentStatus paymentStatus = PaymentStatus.NONE;
 
     @Column(precision = 12, scale = 2)
     private BigDecimal amountPaid;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 30)
-    private String paymentMethod;
+    private PaymentMethod paymentMethod;
 
     @Column(length = 64)
     private String mpPaymentId;
 
     @Column(precision = 12, scale = 2)
     private BigDecimal refundAmount;
+
+    @Column(length = 500)
+    private String transferReceiptPath;
 
     public Appointment(CatalogService catalogService, User provider, Employee employee,
                        LocalDate date, LocalTime startTime, LocalTime endTime,
@@ -117,6 +125,6 @@ public class Appointment {
         this.internalNote = internalNote;
         this.createdManually = createdManually;
         this.cancelled = false;
-        this.paymentStatus = "NONE";
+        this.paymentStatus = PaymentStatus.NONE;
     }
 }

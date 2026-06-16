@@ -4,11 +4,12 @@ import ar.uba.fi.ingsoft1.product_example.catalog.entity.CatalogService;
 import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepository;
 import ar.uba.fi.ingsoft1.product_example.schedule.security.ScheduleSecurityValidator;
 import ar.uba.fi.ingsoft1.product_example.schedule.strategy.ScheduleGeneratorStrategy;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -76,7 +77,7 @@ public class ScheduleService {
 
     private CatalogService fetchServiceAndValidateOwnership(Long serviceId) {
         CatalogService service = catalogServiceRepository.findById(serviceId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Servicio no encontrado."));
         securityValidator.validateServiceOwnership(service);
         return service;
     }
@@ -85,7 +86,7 @@ public class ScheduleService {
         for (ScheduleConfigDTO update : updates) {
             if (Boolean.TRUE.equals(update.active())) {
                 if (update.endTime().compareTo(update.startTime()) <= 0) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de fin debe ser posterior a la de inicio.");
+                    throw new InvalidDomainException("La hora de fin debe ser posterior a la de inicio.");
                 }
             }
         }

@@ -9,16 +9,18 @@ import ar.uba.fi.ingsoft1.product_example.catalog.repository.CatalogServiceRepos
 import ar.uba.fi.ingsoft1.product_example.catalog.service.CatalogCommandService;
 import ar.uba.fi.ingsoft1.product_example.user.entity.User;
 import ar.uba.fi.ingsoft1.product_example.user.entity.UserRole;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -73,8 +75,7 @@ class CatalogCommandServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser("Corte", adminUser)).thenReturn(true);
         var dto = new CatalogServiceCreateDTO("Corte", 30, new BigDecimal("1200"), null, null, null, null);
 
-        var ex = assertThrows(ResponseStatusException.class, () -> commandService.createService(adminUser, dto));
-        assertEquals(409, ex.getStatusCode().value());
+        assertThrows(DuplicateResourceException.class, () -> commandService.createService(adminUser, dto));
     }
 
     @Test
@@ -82,8 +83,7 @@ class CatalogCommandServiceTest {
         when(catalogServiceRepository.existsByNameIgnoreCaseAndUser("corte", adminUser)).thenReturn(true);
         var dto = new CatalogServiceCreateDTO("corte", 30, new BigDecimal("1200"), null, null, null, null);
 
-        var ex = assertThrows(ResponseStatusException.class, () -> commandService.createService(adminUser, dto));
-        assertEquals(409, ex.getStatusCode().value());
+        assertThrows(DuplicateResourceException.class, () -> commandService.createService(adminUser, dto));
     }
 
     @Test
@@ -201,8 +201,7 @@ class CatalogCommandServiceTest {
         when(catalogServiceRepository.findByIdAndUser(10L, adminUser)).thenReturn(Optional.of(existingService));
         var updateDTO = new CatalogServiceUpdateDTO(null, null, null, null, true, null, false, null);
 
-        var ex = assertThrows(ResponseStatusException.class, () -> commandService.updateService(adminUser, 10L, updateDTO));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertThrows(InvalidDomainException.class, () -> commandService.updateService(adminUser, 10L, updateDTO));
     }
 
     @Test
@@ -235,15 +234,13 @@ class CatalogCommandServiceTest {
         when(catalogServiceRepository.findByIdAndUser(10L, adminUser)).thenReturn(Optional.of(existingService));
         doThrow(new DataIntegrityViolationException("fk violation")).when(catalogServiceRepository).delete(existingService);
 
-        var ex = assertThrows(ResponseStatusException.class, () -> commandService.deleteService(adminUser, 10L));
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertThrows(ResourceInUseException.class, () -> commandService.deleteService(adminUser, 10L));
     }
 
     @Test
     void deleteServiceThrowsNotFoundWhenNotOwned() {
         when(catalogServiceRepository.findByIdAndUser(10L, adminUser)).thenReturn(Optional.empty());
 
-        var ex = assertThrows(ResponseStatusException.class, () -> commandService.deleteService(adminUser, 10L));
-        assertEquals(404, ex.getStatusCode().value());
+        assertThrows(ResourceNotFoundException.class, () -> commandService.deleteService(adminUser, 10L));
     }
 }

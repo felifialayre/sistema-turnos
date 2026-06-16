@@ -12,8 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import ar.uba.fi.ingsoft1.product_example.employee.repository.EmployeeRepository;
 
@@ -30,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import ar.uba.fi.ingsoft1.product_example.shared.exception.*;
 
 @ExtendWith(MockitoExtension.class)
 class BlockingServiceTimeRangeTest {
@@ -77,11 +76,9 @@ class BlockingServiceTimeRangeTest {
     void createTimeRangeBlockShouldFailIfEndTimeIsBeforeStartTime() {
         BlockCreateDTO dto = new BlockCreateDTO(futureDate, LocalTime.of(15, 0), LocalTime.of(14, 0), "Invalid", null);
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, 
                 () -> blockingService.createBlock(dto, false));
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("posterior a la de inicio"));
+        assertTrue(exception.getMessage().contains("posterior a la de inicio"));
     }
 
     @Test
@@ -89,11 +86,9 @@ class BlockingServiceTimeRangeTest {
         LocalDate pastDate = ZonedDateTime.now(ZONE).toLocalDate().minusDays(1);
         BlockCreateDTO dto = new BlockCreateDTO(pastDate, LocalTime.of(10, 0), LocalTime.of(11, 0), "Past", null);
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+        InvalidDomainException exception = assertThrows(InvalidDomainException.class, 
                 () -> blockingService.createBlock(dto, false));
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("fechas pasadas"));
+        assertTrue(exception.getMessage().contains("fechas pasadas"));
     }
 
     @Test
@@ -103,11 +98,9 @@ class BlockingServiceTimeRangeTest {
         when(blockRepository.existsByProviderAndDateAndStartTimeIsNullAndEmployeeIsNull(provider, futureDate))
                 .thenReturn(true);
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+        DuplicateResourceException exception = assertThrows(DuplicateResourceException.class,
                 () -> blockingService.createBlock(dto, false));
-
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("día completo"));
+        assertTrue(exception.getMessage().contains("día completo"));
     }
 
     @Test
@@ -120,10 +113,8 @@ class BlockingServiceTimeRangeTest {
                 .thenReturn(false);
         when(blockRepository.findByProviderAndDate(provider, futureDate)).thenReturn(List.of(existingRange));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+        DuplicateResourceException exception = assertThrows(DuplicateResourceException.class, 
                 () -> blockingService.createBlock(dto, false));
-
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        assertTrue(exception.getReason().contains("solapa"));
+        assertTrue(exception.getMessage().contains("solapa"));
     }
 }

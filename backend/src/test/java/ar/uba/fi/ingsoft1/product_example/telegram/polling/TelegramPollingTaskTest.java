@@ -79,7 +79,7 @@ class TelegramPollingTaskTest {
     void pollTelegramUpdatesHandlesExceptionDuringFetch() {
         when(apiClient.getUpdates(anyLong())).thenThrow(new RuntimeException("Connection refused"));
 
-        // Aseguramos que la tarea @Scheduled no tire abajo la aplicación por un error de red
+        // We ensure that the @Scheduled task does not crash the application due to a network error.
         assertDoesNotThrow(() -> pollingTask.pollTelegramUpdates());
         verify(commandHandler, never()).handle(anyLong(), anyString());
     }

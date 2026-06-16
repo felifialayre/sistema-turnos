@@ -101,6 +101,11 @@ public class User implements UserDetails, UserCredentials {
     }
 
     @Override
+    public String getPassword() {
+        return this.password;
+    }
+
+    @Override
     public String username() {
         return this.username;
     }
